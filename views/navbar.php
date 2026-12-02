@@ -1,4 +1,6 @@
 <?php
+require_once __DIR__ . '/../components/helpers.php';
+
 $rbacInitialPayload = null;
 if (is_array($rbacInitialAccess ?? null)) {
     $rbacAllowedKeys = [];
@@ -10,11 +12,15 @@ if (is_array($rbacInitialAccess ?? null)) {
     $rbacInitialPayload = [
         'admin' => !empty($rbacInitialAccess['admin']),
         'allowed' => $rbacAllowedKeys,
+        'permissions' => $rbacInitialAccess['permissions'] ?? [],
     ];
 }
 ?>
 <style id="monbisRbacPreloadStyle">
   /* Jangan tampilkan menu sebelum permission terbaru selesai dimuat. */
+  @media (min-width:768px) {
+    #sidebar:not(.is-expanded) .sidebar-section-label { display:none; }
+  }
   html.monbis-rbac-pending #sidebar nav > a,
   html.monbis-rbac-pending #sidebar nav > .accordion-group {
     visibility:hidden !important;
@@ -43,6 +49,22 @@ if (is_array($rbacInitialAccess ?? null)) {
   :root[data-monbis-theme="dark"] .bg-blue-50 { background-color:#172554 !important; }
   :root[data-monbis-theme="dark"] .shadow-sm,
   :root[data-monbis-theme="dark"] .shadow-lg { box-shadow:0 14px 32px rgba(0,0,0,.35) !important; }
+  #mainNavbar button#monbisThemeToggle.monbis-theme-toggle {
+    display:inline-flex; align-items:center; justify-content:center;
+    width:36px; height:36px; flex:0 0 36px; padding:0;
+    border:0 !important; border-radius:6px !important;
+    background:transparent !important; box-shadow:none !important;
+    color:#64748b; cursor:pointer; transition:color .15s ease;
+  }
+  #mainNavbar button#monbisThemeToggle.monbis-theme-toggle:hover { color:#1d4ed8 !important; background:transparent !important; transform:none !important; box-shadow:none !important; }
+  #mainNavbar button#monbisThemeToggle:focus-visible { outline:2px solid #93c5fd; outline-offset:2px; }
+  #mainNavbar button#monbisThemeToggle[hidden] { display:none !important; }
+  #mainNavbar button#monbisThemeToggle svg { width:18px; height:18px; }
+  :root[data-monbis-theme="dark"] #mainNavbar button#monbisThemeToggle { color:#cbd5e1; }
+  :root[data-monbis-theme="dark"] #mainNavbar button#monbisThemeToggle:hover { color:#bfdbfe !important; }
+  @media (prefers-reduced-motion:reduce) {
+    #mainNavbar button#monbisThemeToggle.monbis-theme-toggle { transition:none; }
+  }
   .dashboard-navbar-filter-toggle {
     display:inline-flex; align-items:center; justify-content:center;
     width:36px; height:36px; border:1px solid #dbe3ee; border-radius:10px;
@@ -188,14 +210,58 @@ if (is_array($rbacInitialAccess ?? null)) {
   #reportNplNavbarFilterPanel {
     display:flex;
     flex-direction:column;
-    width:min(760px, calc(100vw - 24px));
+    width:min(460px, calc(100vw - 24px));
+    max-width:460px;
+    padding:12px;
+    gap:8px;
   }
   #reportNplNavbarFilterPanel.hidden { display:none !important; }
-  #reportNplNavbarFilterPanel .dashboard-navbar-filter__fields { grid-template-columns:repeat(4, minmax(0, 1fr)); }
+  #reportNplNavbarFilterPanel .dashboard-navbar-filter__fields { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; }
+  #reportNplNavbarFilterPanel .report-npl-filter-actions { padding-top:8px; border-top:1px solid #e4e4e7; }
+  #reportNplNavbarFilterPanel .report-npl-filter-apply { display:inline-flex; align-items:center; justify-content:center; min-width:86px; height:36px; padding:0 14px; border:1px solid #2563eb; border-radius:8px; background:#2563eb; color:#fff; font-family:inherit; font-size:11px; font-weight:700; line-height:1; cursor:pointer; }
+  #reportNplNavbarFilterPanel .report-npl-filter-apply:hover { background:#1d4ed8; border-color:#1d4ed8; }
+  #reportNplNavbarFilterPanel .report-npl-filter-apply:focus-visible { outline:2px solid #64748b; outline-offset:2px; }
+  #reportNplNavbarFilterPanel .report-npl-filter-apply:disabled { opacity:.6; cursor:wait; }
   @media (max-width:767px) {
-    #reportNplNavbarFilterPanel { right:8px; width:calc(100vw - 16px); padding:13px; }
+    #reportNplNavbarFilterPanel { right:8px; width:calc(100vw - 16px); max-width:460px; padding:12px; }
     #reportNplNavbarFilterPanel .dashboard-navbar-filter__fields { grid-template-columns:repeat(2, minmax(0, 1fr)); }
   }
+  :root[data-monbis-theme="dark"] #reportNplNavbarFilterPanel .report-npl-filter-actions { border-top-color:#334155; }
+  #reportRecoveryNavbarFilterPanel {
+    display:flex; flex-direction:column; width:min(460px, calc(100vw - 24px)); max-width:460px;
+    padding:12px; gap:8px;
+  }
+  #reportRecoveryNavbarFilterPanel.hidden { display:none !important; }
+  #reportRecoveryNavbarFilterPanel .dashboard-navbar-filter__fields { grid-template-columns:repeat(2, minmax(0, 1fr)); gap:8px; }
+  #reportRecoveryNavbarFilterPanel .report-recovery-filter-actions { padding-top:8px; border-top:1px solid #e4e4e7; }
+  #reportRecoveryNavbarFilterPanel .report-recovery-filter-apply { display:inline-flex; align-items:center; justify-content:center; min-width:86px; height:36px; padding:0 14px; border:1px solid #2563eb; border-radius:8px; background:#2563eb; color:#fff; font-family:inherit; font-size:11px; font-weight:700; line-height:1; cursor:pointer; }
+  #reportRecoveryNavbarFilterPanel .report-recovery-filter-apply:hover { background:#1d4ed8; border-color:#1d4ed8; }
+  #reportRecoveryNavbarFilterPanel .report-recovery-filter-apply:focus-visible { outline:2px solid #64748b; outline-offset:2px; }
+  #reportRecoveryNavbarFilterPanel .report-recovery-filter-apply:disabled { opacity:.6; cursor:wait; }
+  #reportRecoveryNavbarFilterPanel .report-recovery-filter-export { display:inline-flex; align-items:center; justify-content:center; width:36px; height:36px; padding:0; border:1px solid #dbe3ee; border-radius:10px; background:#fff; color:#334155; cursor:pointer; }
+  #reportRecoveryNavbarFilterPanel .report-recovery-filter-export[hidden] { display:none !important; }
+  #reportRecoveryNavbarFilterPanel .report-recovery-filter-export:hover { background:#f4f4f5; border-color:#d4d4d8; color:#18181b; }
+  #reportRecoveryNavbarFilterPanel .report-recovery-filter-export:focus-visible { outline:2px solid #64748b; outline-offset:2px; }
+  #reportRecoveryNavbarFilterPanel .report-recovery-filter-export svg { width:17px; height:17px; }
+  #reportRecoveryNavbarFilterPanel .report-recovery-area-combobox { position:relative; min-width:0; }
+  #reportRecoveryNavbarFilterPanel .report-recovery-area-combobox[hidden] { display:none !important; }
+  #reportRecoveryNavbarFilterPanel .report-recovery-area-combobox__options { position:absolute; top:calc(100% + 4px); left:0; right:0; z-index:160; max-height:220px; overflow:auto; padding:4px; border:1px solid #e4e4e7; border-radius:6px; background:#fff; box-shadow:0 8px 18px rgba(24,24,27,.12); }
+  #reportRecoveryNavbarFilterPanel .report-recovery-area-combobox__option { display:block; width:100%; padding:7px 8px; border:0; border-radius:4px; background:transparent; color:#27272a; font:inherit; font-size:12px; text-align:left; cursor:pointer; }
+  #reportRecoveryNavbarFilterPanel .report-recovery-area-combobox__option:hover,
+  #reportRecoveryNavbarFilterPanel .report-recovery-area-combobox__option:focus-visible { background:#f4f4f5; outline:2px solid #2563eb; outline-offset:-2px; }
+  #reportRecoveryNavbarFilterPanel .report-recovery-area-combobox__empty { padding:8px; color:#71717a; font-size:11px; }
+  @media (max-width:767px) {
+    #reportRecoveryNavbarFilterPanel { right:8px; width:calc(100vw - 16px); max-width:460px; padding:12px; }
+    #reportRecoveryNavbarFilterPanel .dashboard-navbar-filter__fields { grid-template-columns:repeat(2, minmax(0, 1fr)); }
+  }
+  :root[data-monbis-theme="dark"] #reportRecoveryNavbarFilterPanel .report-recovery-filter-actions { border-top-color:#334155; }
+  :root[data-monbis-theme="dark"] #reportRecoveryNavbarFilterPanel .report-recovery-filter-export { border-color:#475569; background:#111827; color:#cbd5e1; }
+  :root[data-monbis-theme="dark"] #reportRecoveryNavbarFilterPanel .report-recovery-filter-export:hover { border-color:#64748b; background:#1f2937; color:#f4f4f5; }
+  :root[data-monbis-theme="dark"] #reportRecoveryNavbarFilterPanel .report-recovery-area-combobox__options { border-color:#3f3f46; background:#18181b; box-shadow:0 8px 18px rgba(0,0,0,.35); }
+  :root[data-monbis-theme="dark"] #reportRecoveryNavbarFilterPanel .report-recovery-area-combobox__option { color:#e4e4e7; }
+  :root[data-monbis-theme="dark"] #reportRecoveryNavbarFilterPanel .report-recovery-area-combobox__option:hover,
+  :root[data-monbis-theme="dark"] #reportRecoveryNavbarFilterPanel .report-recovery-area-combobox__option:focus-visible { background:#27272a; outline-color:#60a5fa; }
+  :root[data-monbis-theme="dark"] #reportRecoveryNavbarFilterPanel .report-recovery-area-combobox__empty { color:#a1a1aa; }
   #npl25NavbarFilterPanel { width:min(440px, calc(100vw - 24px)); }
   #npl25NavbarFilterPanel .dashboard-navbar-filter__fields { grid-template-columns:minmax(0, 1fr); }
   @media (max-width:767px) {
@@ -472,10 +538,13 @@ if (is_array($rbacInitialAccess ?? null)) {
     padding:14px 10px 18px !important;
     overflow-x:hidden;
     overflow-y:auto;
-    scrollbar-width:none;
-    -ms-overflow-style:none;
+    scrollbar-width:thin;
+    scrollbar-color:#cbd5e1 transparent;
+    -ms-overflow-style:auto;
   }
-  #sidebar nav::-webkit-scrollbar { display:none; width:0; height:0; }
+  #sidebar nav::-webkit-scrollbar { width:3px; height:3px; }
+  #sidebar nav::-webkit-scrollbar-track { background:transparent; }
+  #sidebar nav::-webkit-scrollbar-thumb { background:#cbd5e1; border-radius:3px; }
   .monbis-sidebar-promo {
     margin:10px;
     min-height:78px;
@@ -519,9 +588,6 @@ if (is_array($rbacInitialAccess ?? null)) {
     animation:none;
     flex:0 0 auto;
   }
-  .monbis-sidebar-promo__spark--chat { display:none; }
-  .monbis-sidebar-promo.is-ai-access .monbis-sidebar-promo__spark--electric { display:none; }
-  .monbis-sidebar-promo.is-ai-access .monbis-sidebar-promo__spark--chat { display:inline-flex; }
   .monbis-sidebar-promo__text {
     min-width:0;
     opacity:1;
@@ -834,6 +900,7 @@ if (is_array($rbacInitialAccess ?? null)) {
     color:#93c5fd !important;
   }
   @media (max-width:767px) {
+    #mainNavbar { position:sticky; top:0; z-index:100; }
     #sidebar {
       position:absolute;
       top:0;
@@ -908,15 +975,19 @@ if (is_array($rbacInitialAccess ?? null)) {
 </style>
 <script>
   (function () {
-    const key = 'monbisTheme';
+    const allowedPegId = '102-119';
+    const key = `monbisTheme:${allowedPegId}`;
     const root = document.documentElement;
+    let activeTheme = 'light';
 
     function readUser() {
-      if (typeof window.getUser === 'function') {
-        const direct = window.getUser();
-        if (direct) return direct;
-      }
       if (window.__USER) return window.__USER;
+      if (typeof window.getUser === 'function') {
+        try {
+          const direct = window.getUser();
+          if (direct) return direct;
+        } catch (error) {}
+      }
       for (const storageKey of ['dpk_user', 'app_user', 'user']) {
         try {
           const parsed = JSON.parse(localStorage.getItem(storageKey) || 'null');
@@ -924,6 +995,15 @@ if (is_array($rbacInitialAccess ?? null)) {
         } catch (error) {}
       }
       return null;
+    }
+
+    function resolvePegId(user) {
+      const keys = ['id_peg', 'idPeg', 'id_pegawai', 'idPegawai', 'employee_id'];
+      for (const field of keys) {
+        const value = String(user?.[field] || '').trim();
+        if (value === allowedPegId) return value;
+      }
+      return '';
     }
 
     function isOperasional(user) {
@@ -942,19 +1022,50 @@ if (is_array($rbacInitialAccess ?? null)) {
       try { return localStorage.getItem(key) === 'dark' ? 'dark' : 'light'; }
       catch (error) { return 'light'; }
     }
-    let activeTheme = readSavedTheme();
 
-    function sync() {
-      root.setAttribute('data-monbis-theme', activeTheme);
+    function renderToggle(allowed) {
+      const button = document.getElementById('monbisThemeToggle');
+      if (!button) return;
+      button.hidden = !allowed;
+      button.setAttribute('aria-pressed', String(activeTheme === 'dark'));
+      const label = activeTheme === 'dark' ? 'Aktifkan mode terang' : 'Aktifkan mode gelap';
+      button.setAttribute('aria-label', label);
+      button.title = label;
+      button.querySelector('[data-theme-icon="moon"]')?.classList.toggle('hidden', activeTheme === 'dark');
+      button.querySelector('[data-theme-icon="sun"]')?.classList.toggle('hidden', activeTheme !== 'dark');
     }
 
-    root.setAttribute('data-monbis-theme', activeTheme);
+    function sync(user) {
+      const allowed = resolvePegId(user || readUser()) === allowedPegId;
+      activeTheme = allowed ? readSavedTheme() : 'light';
+      root.setAttribute('data-monbis-theme', activeTheme);
+      renderToggle(allowed);
+    }
+
+    function toggle() {
+      const user = readUser();
+      if (resolvePegId(user) !== allowedPegId) {
+        sync(user);
+        return;
+      }
+      activeTheme = activeTheme === 'dark' ? 'light' : 'dark';
+      try { localStorage.setItem(key, activeTheme); } catch (error) {}
+      sync(user);
+      document.dispatchEvent(new CustomEvent('monbis-theme-change', { detail:{ theme:activeTheme } }));
+    }
+
+    root.setAttribute('data-monbis-theme', 'light');
     window.MonbisTheme = window.MonbisTheme || {};
     window.MonbisTheme.sync = sync;
     window.MonbisTheme.isOperasional = isOperasional;
+    window.MonbisTheme.toggle = toggle;
+
+    document.addEventListener('click', event => {
+      if (event.target instanceof Element && event.target.closest('#monbisThemeToggle')) toggle();
+    });
 
     if (document.readyState === 'loading') {
-      document.addEventListener('DOMContentLoaded', sync, { once:true });
+      document.addEventListener('DOMContentLoaded', () => sync(), { once:true });
     } else {
       sync();
     }
@@ -1268,7 +1379,10 @@ if (is_array($rbacInitialAccess ?? null)) {
     <div class="sidebar-header h-16 flex items-center px-4 border-b border-slate-200 shrink-0 whitespace-nowrap">
       <div class="sidebar-brand flex items-center min-w-0">
         <img src="./img/monbis-icon.webp?v=1" class="monbis-logo--icon h-8 w-8 object-contain shrink-0" alt="Monbis">
-        <img src="./img/monbis-judul.webp?v=1" class="monbis-logo--wordmark object-contain shrink-0" alt="Monbis Monitoring Bisnis">
+        <div class="monbis-logo--wordmark shrink-0" role="img" aria-label="Monbis Monitoring Bisnis">
+          <img src="./img/monbis-icon.webp?v=1" class="monbis-logo--wordmark-icon" alt="">
+          <span class="monbis-logo--wordmark-copy"><strong>MONBIS</strong><small>Monitoring Bisnis</small></span>
+        </div>
       </div>
       <button id="btnToggleSidebarInside" data-sidebar-toggle-control type="button" class="sidebar-toggle-control" aria-label="Buka sidebar" title="Buka sidebar" aria-expanded="false" aria-controls="sidebar">
         <svg data-sidebar-toggle-icon="closed" class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"></rect><path d="M9 4v16m4-11 3 3-3 3"></path></svg>
@@ -1445,6 +1559,7 @@ if (is_array($rbacInitialAccess ?? null)) {
           <a href="pipelane_monitoring_kredit" class="block px-2 py-2 text-[11px] truncate text-slate-600 rounded-md hover:text-blue-600 hover:bg-blue-50">Monitoring Pipeline Kredit</a>
           <a href="prospek" class="block px-2 py-2 text-[11px] truncate text-slate-600 rounded-md hover:text-blue-600 hover:bg-blue-50">Pipelane Prospek</a>
           <a href="gambaran_kredit_cabang" class="block px-2 py-2 text-[11px] truncate text-slate-600 rounded-md hover:text-blue-600 hover:bg-blue-50">Gambaran Kredit Cabang</a>
+          <a href="cs_call" class="block px-2 py-2 text-[11px] truncate text-slate-600 rounded-md hover:text-blue-600 hover:bg-blue-50">CS Call</a>
         </div>
       </div>
 
@@ -1504,8 +1619,8 @@ if (is_array($rbacInitialAccess ?? null)) {
     <div id="monbisSidebarPromo" class="monbis-sidebar-promo" role="button" tabindex="0" aria-label="Buka Asisten Data">
       <div class="monbis-sidebar-promo__inner">
         <div class="monbis-sidebar-promo__spark" aria-hidden="true">
-          <svg class="w-5 h-5 monbis-sidebar-promo__spark--electric" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z"></path></svg>
-          <svg class="w-5 h-5 monbis-sidebar-promo__spark--chat" fill="none" stroke="currentColor" viewBox="0 0 24 24"><rect x="4" y="7" width="16" height="13" rx="3" stroke-width="2"></rect><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 7V4h3M15 7V4h-3M2 13h2m16 0h2M9 13h.01M15 13h.01M9 17h6"></path></svg>
+          <svg class="w-4 h-4 monbis-sidebar-promo__icon--data" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 19V5m0 14h16M8 15v-4m4 4V8m4 7V6"></path></svg>
+          <svg class="w-4 h-4 monbis-sidebar-promo__icon--bot" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M12 8V4H8"></path><rect x="4" y="8" width="16" height="12" rx="3"></rect><path stroke-linecap="round" stroke-width="1.8" d="M2 14h2m16 0h2M9 13h.01M15 13h.01M9 17h6"></path></svg>
         </div>
         <div class="monbis-sidebar-promo__text">
           <strong id="monbisSidebarPromoTitle">Semangat kerja</strong>
@@ -1615,46 +1730,6 @@ if (is_array($rbacInitialAccess ?? null)) {
               <option value="update">Update</option>
               <option value="download">Download</option>
             </select>
-          </div>
-        </div>
-      </form>
-      <?php endif; ?>
-
-      <?php if (($page ?? '') === 'dashboard'): ?>
-      <form id="formFilterMaster" class="dashboard-navbar-filter hidden flex-col" aria-label="Filter dashboard">
-        <div class="dashboard-navbar-filter__head">
-          <div>
-            <span class="dashboard-navbar-filter__eyebrow">Filter</span>
-            <strong class="dashboard-navbar-filter__title">Atur filter halaman</strong>
-          </div>
-          <div class="dashboard-navbar-filter__head-actions">
-            <button type="submit" id="btnApplyDashboardFilter" class="dashboard-navbar-filter__submit" aria-label="Cari dan terapkan filter" title="Cari dan terapkan filter">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5"></circle><path d="m16 16 4.5 4.5"></path></svg>
-            </button>
-            <button type="button" id="btnCloseFilter" class="dashboard-navbar-filter__close" aria-label="Tutup filter" title="Tutup filter">
-              <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6L6 18"></path></svg>
-            </button>
-          </div>
-        </div>
-        <div class="dashboard-navbar-filter__fields">
-          <div class="dashboard-navbar-filter__field">
-            <label for="filter_closing">Closing M-1</label>
-            <input type="date" id="filter_closing" onclick="this.showPicker && this.showPicker()">
-          </div>
-          <div class="dashboard-navbar-filter__field">
-            <label for="filter_harian">Harian / Actual</label>
-            <input type="date" id="filter_harian" onclick="this.showPicker && this.showPicker()">
-          </div>
-          <div class="dashboard-navbar-filter__field">
-            <label for="filter_nominal">Basis Nominal</label>
-            <select id="filter_nominal">
-              <option value="saldo_bank" selected>Saldo Bank</option>
-              <option value="baki_debet">Baki Debet</option>
-            </select>
-          </div>
-          <div class="dashboard-navbar-filter__field">
-            <label for="filter_kantor">Area / Cabang</label>
-            <select id="filter_kantor" data-monbis-global-area></select>
           </div>
         </div>
       </form>
@@ -1822,35 +1897,72 @@ if (is_array($rbacInitialAccess ?? null)) {
 
       <?php if (($page ?? '') === 'report_npl'): ?>
       <div id="reportNplNavbarFilterPanel" class="dashboard-navbar-filter hidden" role="region" aria-label="Filter report NPL">
-        <div class="dashboard-navbar-filter__head">
-          <div>
-            <span class="dashboard-navbar-filter__eyebrow">Filter</span>
-            <strong class="dashboard-navbar-filter__title">Atur filter report NPL</strong>
-          </div>
-          <button type="button" id="reportNplNavbarFilterClose" class="dashboard-navbar-filter__close" aria-label="Tutup filter" title="Tutup filter">
-            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"></path></svg>
-          </button>
-        </div>
         <div class="dashboard-navbar-filter__fields" role="group" aria-label="Filter report NPL">
+          <div id="reportNplClosingField" class="dashboard-navbar-filter__field hidden">
+            <label for="reportNplClosing">Closing (M-1)</label>
+            <input type="date" id="reportNplClosing" required onclick="this.showPicker && this.showPicker()">
+          </div>
           <div class="dashboard-navbar-filter__field">
-            <label for="reportNplSaldo">Tipe Saldo</label>
+            <label for="reportNplActual">Actual (Harian)</label>
+            <input type="date" id="reportNplActual" required onclick="this.showPicker && this.showPicker()">
+          </div>
+          <div class="dashboard-navbar-filter__field">
+            <label for="reportNplSaldo">Basis Nominal</label>
             <select id="reportNplSaldo">
               <option value="baki_debet" selected>Baki Debet</option>
               <option value="saldo_bank">Saldo Bank</option>
             </select>
           </div>
-          <div id="reportNplClosingField" class="dashboard-navbar-filter__field hidden">
-            <label for="reportNplClosing">Closing (M-1)</label>
-            <input type="date" id="reportNplClosing" onclick="this.showPicker && this.showPicker()">
+          <div class="dashboard-navbar-filter__field">
+            <label for="reportNplAreaSearch">Kantor</label>
+            <div id="reportNplAreaCombo" class="report-npl-area-combobox" hidden>
+              <input type="search" id="reportNplAreaSearch" placeholder="Cari kantor atau kode..." autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="reportNplAreaOptions" aria-label="Cari kantor atau kode">
+              <div id="reportNplAreaOptions" class="report-npl-area-combobox__options" role="listbox" aria-label="Hasil kantor" hidden></div>
+            </div>
+            <select id="reportNplArea" aria-label="Kantor"><option value="ALL">Konsolidasi</option></select>
+          </div>
+        </div>
+        <div class="dashboard-navbar-filter__actions report-npl-filter-actions">
+          <button type="button" id="reportNplExport" class="report-npl-filter-export" aria-label="Ekspor tabel ke Excel" title="Ekspor tabel ke Excel" <?= !empty($rbacInitialAccess['permissions']['page:report_npl']['can_export']) ? '' : 'hidden' ?>>
+            <?= mb_svg('excel') ?>
+          </button>
+          <button type="button" id="reportNplApplyFilter" class="report-npl-filter-apply">Terapkan</button>
+        </div>
+      </div>
+      <?php endif; ?>
+
+      <?php if (($page ?? '') === 'report_recovery_npl'): ?>
+      <div id="reportRecoveryNavbarFilterPanel" class="dashboard-navbar-filter hidden" role="region" aria-label="Filter Recovery NPL">
+        <div class="dashboard-navbar-filter__fields" role="group" aria-label="Filter Recovery NPL">
+          <div class="dashboard-navbar-filter__field">
+            <label for="reportRecoveryClosing">Closing (M-1)</label>
+            <input type="date" id="reportRecoveryClosing" required onclick="this.showPicker && this.showPicker()">
           </div>
           <div class="dashboard-navbar-filter__field">
-            <label for="reportNplActual">Actual (Harian)</label>
-            <input type="date" id="reportNplActual" onclick="this.showPicker && this.showPicker()">
+            <label for="reportRecoveryActual">Actual (Harian)</label>
+            <input type="date" id="reportRecoveryActual" required onclick="this.showPicker && this.showPicker()">
           </div>
           <div class="dashboard-navbar-filter__field">
-            <label for="reportNplArea">Area / Cabang</label>
-            <select id="reportNplArea"><option value="ALL">Konsolidasi</option></select>
+            <label for="reportRecoveryNominal">Basis Nominal</label>
+            <select id="reportRecoveryNominal">
+              <option value="saldo_bank" selected>Saldo Bank</option>
+              <option value="baki_debet">Baki Debet</option>
+            </select>
           </div>
+          <div class="dashboard-navbar-filter__field">
+            <label for="reportRecoveryArea">Kantor</label>
+            <div id="reportRecoveryAreaCombo" class="report-recovery-area-combobox" hidden>
+              <input type="search" id="reportRecoveryAreaSearch" placeholder="Cari kantor atau kode..." autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="reportRecoveryAreaOptions" aria-label="Cari kantor atau kode">
+              <div id="reportRecoveryAreaOptions" class="report-recovery-area-combobox__options" role="listbox" aria-label="Hasil kantor" hidden></div>
+            </div>
+            <select id="reportRecoveryArea" aria-label="Kantor"><option value="ALL">Konsolidasi</option></select>
+          </div>
+        </div>
+        <div class="dashboard-navbar-filter__actions report-recovery-filter-actions">
+          <button type="button" id="reportRecoveryExport" class="report-recovery-filter-export" aria-label="Ekspor rekap Excel" title="Ekspor rekap Excel" <?= !empty($rbacInitialAccess['permissions']['page:report_recovery_npl']['can_export']) ? '' : 'hidden' ?>>
+            <?= mb_svg('excel') ?>
+          </button>
+          <button type="button" id="reportRecoveryApplyFilter" class="report-recovery-filter-apply">Terapkan</button>
         </div>
       </div>
       <?php endif; ?>
@@ -2640,11 +2752,6 @@ if (is_array($rbacInitialAccess ?? null)) {
       
       <!-- Area Lonceng & Profile -->
       <div class="flex items-center gap-4 sm:gap-6 ml-auto">
-        <?php if (($page ?? '') === 'dashboard'): ?>
-        <button type="button" id="btnToggleFilter" class="dashboard-navbar-filter-toggle" aria-label="Buka filter" title="Buka filter" aria-expanded="false">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4h16l-6.5 7.5v6l-3 2v-8L4 4Z"></path></svg>
-        </button>
-        <?php endif; ?>
         <?php if (($page ?? '') === 'audit_log'): ?>
         <button type="button" id="auditNavbarFilterToggle" class="dashboard-navbar-filter-toggle" aria-label="Buka filter Audit Log" title="Buka filter Audit Log" aria-expanded="false" aria-controls="auditFilters">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4h16l-6.5 7.5v6l-3 2v-8L4 4Z"></path></svg>
@@ -2676,8 +2783,13 @@ if (is_array($rbacInitialAccess ?? null)) {
         </button>
         <?php endif; ?>
         <?php if (($page ?? '') === 'report_npl'): ?>
-        <button type="button" id="reportNplNavbarFilterToggle" class="dashboard-navbar-filter-toggle" aria-label="Buka filter report NPL" title="Buka filter report NPL" aria-expanded="false" aria-controls="reportNplNavbarFilterPanel">
-          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4h16l-6.5 7.5v6l-3 2v-8L4 4Z"></path></svg>
+        <button type="button" id="reportNplNavbarFilterToggle" class="dashboard-navbar-filter-toggle" aria-label="Buka filter report NPL" title="Buka filter report NPL" aria-expanded="false" aria-controls="reportNplNavbarFilterPanel" hidden>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4h-7m-4 0H3m18 8h-9m-4 0H3m18 8h-5m-4 0H3"></path><path d="M14 2v4M8 10v4M16 18v4"></path></svg>
+        </button>
+        <?php endif; ?>
+        <?php if (($page ?? '') === 'report_recovery_npl'): ?>
+        <button type="button" id="reportRecoveryNavbarFilterToggle" class="dashboard-navbar-filter-toggle" aria-label="Buka filter Recovery NPL" title="Buka filter Recovery NPL" aria-expanded="false" aria-controls="reportRecoveryNavbarFilterPanel" hidden>
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4h-7m-4 0H3m18 8h-9m-4 0H3m18 8h-5m-4 0H3"></path><path d="M14 2v4M8 10v4M16 18v4"></path></svg>
         </button>
         <?php endif; ?>
         <?php if (($page ?? '') === 'npl_25_besar'): ?>
@@ -2805,6 +2917,10 @@ if (is_array($rbacInitialAccess ?? null)) {
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4h16l-6.5 7.5v6l-3 2v-8L4 4Z"></path></svg>
         </button>
         <?php endif; ?>
+        <button type="button" id="monbisThemeToggle" class="monbis-theme-toggle" hidden aria-label="Aktifkan mode gelap" title="Aktifkan mode gelap" aria-pressed="false">
+          <svg data-theme-icon="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.2A8.5 8.5 0 0 1 9.8 3.5 8.5 8.5 0 1 0 20.5 14.2Z"></path></svg>
+          <svg data-theme-icon="sun" class="hidden" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path></svg>
+        </button>
         <div class="h-8 border-l border-slate-200"></div>
         
         <div class="relative flex items-center gap-3">

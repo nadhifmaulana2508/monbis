@@ -36,7 +36,7 @@ if ($endpoint !== '' && $endpoint !== 'auth') {
 
 // Dashboard memuat beberapa endpoint bersamaan. Lepas kunci sesi setelah
 // autentikasi selesai agar request tersebut tidak antre sampai query selesai.
-if (in_array($endpoint, ['date', 'kode', 'dashboard', 'lapkeu'], true)
+if (in_array($endpoint, ['date', 'kode', 'dashboard', 'lapkeu', 'cs_call'], true)
     && session_status() === PHP_SESSION_ACTIVE) {
     session_write_close();
 }
@@ -69,6 +69,9 @@ switch ($endpoint) {
         break;
     case 'flow_par':
         require __DIR__ . '/routes/flow_par.php';
+        break;
+    case 'cs_call':
+        require __DIR__ . '/routes/cs_call.php';
         break;
     case 'npl':
         require __DIR__ . '/routes/npl.php';
