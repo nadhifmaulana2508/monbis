@@ -1,35 +1,65 @@
-<div class="max-w-full mx-auto px-2 md:px-4 py-4 md:py-5 h-[calc(100vh-80px)] flex flex-col bg-slate-50 font-sans relative" id="SD_root">
+<?php
+require_once __DIR__ . '/../components/bootstrap.php';
+mb_ui_assets('.');
 
-  <section class="sd-report-head">
-    <div class="sd-heading">
-      <span class="sd-title-icon" aria-hidden="true">
-        <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-          <circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path>
-        </svg>
-      </span>
-      <div class="sd-title-copy">
-        <h1>Search Debitur</h1>
-      </div>
-    </div>
-    <div class="sd-head-actions">
-      <div class="sd-search-wrap">
-        <button type="button" id="SD_searchToggle" class="sd-search-trigger" aria-label="Buka pencarian" aria-expanded="false" title="Cari debitur">
-          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path>
-          </svg>
-        </button>
-        <label id="SD_searchPanel" class="sd-head-search" for="SD_search">
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path>
-        </svg>
-        <input id="SD_search" type="search" placeholder="Cari nama / rekening..." autocomplete="off" aria-label="Cari nama atau nomor rekening">
-        </label>
-      </div>
-      <button type="button" onclick="SD_exportExcelAll()" class="sd-export-btn" title="Download Excel" aria-label="Download Excel">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 20h14"></path></svg>
-      </button>
-    </div>
-  </section>
+$sdHeaderLabels = [
+    'KC', 'Debitur / Rekening', 'Alamat', 'Kankas / AO Kredit', 'Kecamatan / Kelurahan',
+    'Produk / Kolek', 'JT', 'DPD / HMP / HMB', 'Plafon', 'Nilai CKPN',
+    'Baki Debet / M-1', 'Tunggakan', 'Kewajiban Angsuran', 'Kew. Pokok', 'Kew. Bunga',
+    'VA Mandiri', 'VA Permata', 'Tabungan', 'Transaksi Lalu', 'Transaksi Sekarang', 'Status Bayar',
+    'Pipeline', 'Tindakan', 'Plan AO Rem', 'Nom PTP', 'Tgl PTP', 'Status Bucket', 'Keterangan',
+];
+$sdHeaderWidths = [40, 210, 190, 176, 180, 130, 112, 112, 96, 96, 136, 152, 160, 96, 96, 144, 144, 112, 160, 128, 128, 96, 80, 112, 96, 80, 112, 128];
+$sdHiddenHeaders = [13, 14, 15, 16, 21, 22, 23, 24, 25, 26, 27];
+$sdHeaderClasses = [
+    0 => 'hide-mobile sd-col-kc',
+    1 => 'sd-col-nas',
+    10 => 'sd-current-nominal-col',
+    17 => 'sd-savings-sensitive',
+];
+$sdColumns = array_map(static fn(string $label): array => ['label' => $label], $sdHeaderLabels);
+foreach ($sdColumns as $index => &$column) {
+    $column['attrs'] = ['style' => 'width:' . $sdHeaderWidths[$index] . 'px'];
+    if (isset($sdHeaderClasses[$index])) $column['class'] = $sdHeaderClasses[$index];
+    if (in_array($index, $sdHiddenHeaders, true)) $column['class'] = trim(($column['class'] ?? '') . ' sd-temporary-hidden');
+    if (in_array($index, [8, 9, 10, 11, 12, 13, 14, 17, 18, 19, 24], true)) {
+        $column['class'] = trim(($column['class'] ?? '') . ' sd-text-right');
+    }
+}
+unset($column);
+$sdColumns[10]['attrs']['id'] = 'SD_header_nominal';
+$sdTableHead = mb_build_grouped_thead($sdColumns);
+$sdPagination = '<div class="sd-pagination"><span id="SD_pageInfo">Total: 0 debitur</span><div class="sd-pagination__actions"><button type="button" onclick="SD_changePage(-1)" id="SD_btnPrev" aria-label="Halaman sebelumnya">‹ Prev</button><span id="SD_pageCurrent">Hal 1 / 1</span><button type="button" onclick="SD_changePage(1)" id="SD_btnNext" aria-label="Halaman berikutnya">Next ›</button></div></div>';
+
+mb_render_report_page([
+    'id' => 'SD_root',
+    'class' => 'sd-report-page sd-hide-savings',
+    'header' => [
+        'id' => 'SD_header',
+        'hidden' => true,
+        'title' => 'Search Debitur',
+        'subtitle' => 'Hasil filter',
+        'filter_toggle_id' => 'SD_headerFilterToggle',
+        'filter_panel_id' => 'SD_headerFilterPanel',
+    ],
+    'toolbar' => [
+        'title' => 'Search Debitur',
+        'title_id' => 'SD_tableTitle',
+        'search' => ['id' => 'SD_search', 'placeholder' => 'Cari nama / rekening...'],
+    ],
+    'table' => [
+        'wrapper_id' => 'SD_tableContainer',
+        'table_id' => 'SD_table',
+        'loading_id' => 'SD_tableLoading',
+        'loading_text' => 'Mencari data debitur...',
+        'table_attrs' => ['style' => 'width:max-content;min-width:1450px;table-layout:fixed'],
+        'thead_html' => $sdTableHead,
+        'thead_class' => 'sd-table-head',
+        'tbody_ids' => ['SD_totalRow', 'SD_tbody'],
+        'footer_html' => $sdPagination,
+    ],
+]);
+?>
 
   <div id="SD_panelFilter" class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm mb-3 shrink-0 transition-all origin-top">
     <div class="grid grid-cols-2 md:grid-cols-4 xl:grid-cols-8 gap-3 items-end">
@@ -47,9 +77,23 @@
         <label class="text-[9px] font-bold text-slate-500 uppercase tracking-wider ml-1">Kantor</label>
         <select id="SD_optKantor" class="inp w-full cursor-pointer"><option value="">Semua</option></select>
       </div>
-      <div class="field flex flex-col gap-1">
+      <div id="SD_filterKankasField" class="field flex flex-col gap-1 hidden">
         <label class="text-[9px] font-bold text-slate-500 uppercase tracking-wider ml-1">Kankas</label>
         <select id="SD_optKankas" class="w-full cursor-pointer"><option value="">Semua</option></select>
+      </div>
+      <div id="SD_filterAOField" class="field flex flex-col gap-1 hidden">
+        <label class="text-[9px] font-bold text-slate-500 uppercase tracking-wider ml-1">AO Kredit</label>
+        <select id="SD_optAOFilter" class="w-full cursor-pointer"><option value="">Semua AO</option></select>
+      </div>
+      <div class="field flex flex-col gap-1">
+        <label class="text-[9px] font-bold text-slate-500 uppercase tracking-wider ml-1">Minggu Tanggal Tagih</label>
+        <select id="SD_optMingguTagih" class="inp w-full cursor-pointer">
+          <option value="">Semua Minggu</option>
+          <option value="1">Minggu 1 (tanggal 1-7)</option>
+          <option value="2">Minggu 2 (tanggal 8-14)</option>
+          <option value="3">Minggu 3 (tanggal 15-21)</option>
+          <option value="4">Minggu 4 (tanggal 22-31)</option>
+        </select>
       </div>
       <div class="field flex flex-col gap-1">
         <label class="text-[9px] font-bold text-slate-500 uppercase tracking-wider ml-1">Kecamatan</label>
@@ -119,73 +163,6 @@
           <option value="saldo_bank">Saldo Bank</option>
         </select>
       </div>
-    </div>
-  </div>
-
-  <div class="flex-1 min-h-0 relative flex flex-col bg-white border border-slate-200 rounded-xl shadow-sm overflow-hidden z-[1]">
-    <div class="flex-1 overflow-auto custom-scrollbar relative" id="SD_tableContainer">
-      <table id="SD_table" class="min-w-full text-left text-[11px] table-fixed border-collapse">
-        <thead class="bg-slate-50 text-slate-600 uppercase text-[9px] tracking-wider sticky top-0 shadow-sm border-b border-slate-200" style="z-index: 10;">
-          <tr>
-            <th class="px-2 py-2.5 border-r border-slate-200 text-center hide-mobile sd-col-kc">KC</th>
-            <th class="px-2 py-2.5 border-r border-slate-200 text-center hide-mobile sd-col-rek">No Rekening</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 sd-col-nas">Nama Debitur</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 w-40">Alamat</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 w-28">Kankas</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 w-32">AO Kredit</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 w-24">Kecamatan</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 w-24">Kelurahan</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 w-16 text-center">Produk</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 w-20 text-center">JT</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 w-12 text-center bg-yellow-50">Kolek Awal</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 w-12 text-center">Kolek</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 w-12 text-center">DPD</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 w-12 text-center">HMP</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 w-12 text-center">HMB</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 w-24 text-right bg-blue-50/50">Plafon</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 w-24 text-right bg-blue-50/50">Nilai CKPN</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 w-28 text-right bg-emerald-50/50">Baki Debet M-1</th>
-            <th id="SD_header_baki_debet" class="sd-baki-debet-col px-3 py-2.5 border-r border-slate-200 w-24 text-right bg-emerald-50/50">Baki Debet</th>
-            <th id="SD_header_saldo_bank" class="sd-saldo-bank-col px-3 py-2.5 border-r border-slate-200 w-24 text-right bg-cyan-50/50">Saldo Bank</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 w-24 text-right bg-orange-50/50">T. Pokok</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 w-24 text-right bg-orange-50/50">T. Bunga</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 w-24 text-right bg-red-50/50">Totung</th>
-            <th class="sd-temporary-hidden px-3 py-2.5 border-r border-slate-200 w-28 text-right bg-indigo-50/50">Kew. Angsuran</th>
-            <th class="sd-temporary-hidden px-3 py-2.5 border-r border-slate-200 w-24 text-right bg-indigo-50/50">Kew. Pokok</th>
-            <th class="sd-temporary-hidden px-3 py-2.5 border-r border-slate-200 w-24 text-right bg-indigo-50/50">Kew. Bunga</th>
-            <th class="sd-temporary-hidden px-3 py-2.5 border-r border-slate-200 w-36 text-center bg-indigo-50/50">VA Mandiri</th>
-            <th class="sd-temporary-hidden px-3 py-2.5 border-r border-slate-200 w-36 text-center bg-indigo-50/50">VA Permata</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 w-24 text-right">Tabungan</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 w-20 text-center bg-slate-100">Tgl Trx Lalu</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 w-24 text-right bg-slate-100">Pokok Lalu</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 w-24 text-right bg-slate-100">Bunga Lalu</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 w-20 text-center bg-blue-50">Tgl Trx Skrg</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 w-24 text-right bg-blue-50">Bayar Skrg</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 w-32 text-center bg-blue-50">Status Bayar</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 w-24 text-center bg-purple-50 text-purple-700 sd-temporary-hidden">Pipeline</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 w-20 text-center bg-purple-50 text-purple-700 sd-temporary-hidden">Tindakan</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 w-28 text-center bg-purple-50 text-purple-700 sd-temporary-hidden">Plan AO Rem</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 w-24 text-right bg-purple-50 text-purple-700 sd-temporary-hidden">Nom PTP</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 w-20 text-center bg-purple-50 text-purple-700 sd-temporary-hidden">Tgl PTP</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 w-28 text-center bg-purple-50 text-purple-700 sd-temporary-hidden">Status Bucket</th>
-            <th class="px-3 py-2.5 border-r border-slate-200 w-32 bg-purple-50 text-purple-700 sd-temporary-hidden">Keterangan</th>
-            <!-- <th class="px-3 py-2.5 w-20 text-center bg-slate-100">Aksi</th> -->
-          </tr>
-        </thead>
-        <tbody id="SD_totalRow" class="sticky top-[33px] font-bold bg-blue-50/95 text-blue-800 border-b-2 border-blue-200 text-[10px] backdrop-blur-sm" style="z-index: 9;"></tbody>
-        <tbody id="SD_tbody" class="text-slate-700 divide-y divide-slate-100">
-          <tr><td colspan="37" class="px-4 py-12 text-center text-slate-400 font-medium text-xs">Mencari data debitur otomatis...</td></tr>
-        </tbody>
-      </table>
-    </div>
-
-    <div class="bg-slate-50 border-t border-slate-200 p-2.5 flex flex-col md:flex-row items-center justify-between gap-3 shrink-0">
-        <span class="text-[10px] md:text-xs text-slate-500 font-medium" id="SD_pageInfo">Total: 0 Debitur</span>
-        <div class="flex items-center gap-1.5">
-            <button onclick="SD_changePage(-1)" id="SD_btnPrev" class="px-2.5 py-1 bg-white border border-slate-300 rounded hover:bg-slate-100 text-slate-600 disabled:opacity-50 transition text-[10px] font-bold shadow-sm">« Prev</button>
-            <span class="text-[10px] md:text-[11px] font-bold text-slate-700 px-2" id="SD_pageCurrent">Hal 1 / 1</span>
-            <button onclick="SD_changePage(1)" id="SD_btnNext" class="px-2.5 py-1 bg-white border border-slate-300 rounded hover:bg-slate-100 text-slate-600 disabled:opacity-50 transition text-[10px] font-bold shadow-sm">Next »</button>
-        </div>
     </div>
   </div>
 
@@ -380,38 +357,11 @@
           </div>
       </div>
   </div>
-</div>
 
 <link href="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/css/tom-select.css" rel="stylesheet">
 <script src="https://cdn.jsdelivr.net/npm/tom-select@2.3.1/dist/js/tom-select.complete.min.js"></script>
 
 <style>
-  .sd-report-head, .sd-report-head * { box-sizing:border-box; }
-  .sd-report-head { position:relative; display:flex; align-items:center; justify-content:space-between; gap:16px; padding:15px 18px; margin-bottom:12px; background:#fff; border:1px solid #dbe4ef; border-radius:16px; box-shadow:0 8px 24px rgba(15,23,42,.05); }
-  .sd-heading, .sd-head-actions { display:flex; align-items:center; min-width:0; }
-  .sd-heading { gap:12px; }
-  .sd-title-icon { display:grid; place-items:center; flex:0 0 40px; width:40px; height:40px; border-radius:11px; color:#fff; background:#2563eb; box-shadow:0 6px 14px rgba(37,99,235,.18); }
-  .sd-title-icon svg { width:21px; height:21px; }
-  .sd-title-copy { min-width:0; }
-  .sd-title-copy h1 { margin:0; color:#172033; font-size:20px; line-height:1.2; font-weight:800; letter-spacing:-.02em; }
-  .sd-title-copy p { margin:4px 0 0; overflow:hidden; color:#64748b; font-size:11px; line-height:1.35; text-overflow:ellipsis; white-space:nowrap; }
-  .sd-head-actions { position:relative; gap:8px; flex:0 0 auto; justify-content:flex-end; }
-  .sd-search-wrap { position:relative; }
-  /* Lock header SVG geometry before the stylesheet finishes loading. */
-  .sd-report-head svg { display:block; flex:0 0 auto; }
-  .sd-search-trigger { display:grid; place-items:center; width:38px; height:38px; padding:0; color:#2563eb; background:#eff6ff; border:1px solid #bfdbfe; border-radius:10px; cursor:pointer; transition:background .15s ease, border-color .15s ease, transform .15s ease; }
-  .sd-search-trigger:hover, .sd-search-trigger[aria-expanded="true"] { background:#dbeafe; border-color:#93c5fd; transform:translateY(-1px); }
-  .sd-search-trigger svg { width:17px !important; height:17px !important; }
-  .sd-head-search { position:absolute; z-index:40; top:calc(100% + 8px); right:0; display:none; align-items:center; gap:7px; width:min(320px, calc(100vw - 32px)); height:38px; padding:0 10px; color:#94a3b8; background:#fff; border:1px solid #bfdbfe; border-radius:10px; box-shadow:0 12px 28px rgba(15,23,42,.14); }
-  .sd-head-search.is-open { display:flex; }
-  .sd-head-search:focus-within { border-color:#93c5fd; box-shadow:0 0 0 3px rgba(59,130,246,.12); }
-  .sd-head-search svg { flex:0 0 16px; width:16px !important; height:16px !important; }
-  .sd-head-search input { width:100%; min-width:0; height:100%; padding:0; color:#172033; background:transparent; border:0; outline:0; font:600 11px/1.2 inherit; }
-  .sd-head-search input::placeholder { color:#94a3b8; font-weight:500; }
-  .sd-export-btn { display:grid; place-items:center; width:38px; height:38px; padding:0; border:0; border-radius:10px; color:#fff; background:#059669; cursor:pointer; box-shadow:0 5px 12px rgba(5,150,105,.18); transition:background .15s ease, transform .15s ease; }
-  .sd-export-btn:hover { background:#047857; transform:translateY(-1px); }
-  .sd-export-btn svg { width:17px !important; height:17px !important; }
-
   .custom-scrollbar { scrollbar-width:thin; scrollbar-color:#94a3b8 transparent; }
   .custom-scrollbar::-webkit-scrollbar { height: 4px; width: 4px; }
   .custom-scrollbar::-webkit-scrollbar-track { background: #f8fafc; border-radius: 4px; }
@@ -422,18 +372,24 @@
   .inp:disabled { background-color: #f1f5f9; cursor: not-allowed; color: #94a3b8; }
   #SD_table th, #SD_table td { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .sd-temporary-hidden { display:none !important; }
-  .sd-debtor-account { display:none; }
+  .sd-compact-cell > strong { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .sd-cell-detail { display:block; margin-top:2px; color:#64748b; font-size:9px; font-weight:500; line-height:1.1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .sd-installment-detail { display:block; margin-top:2px; color:#64748b; font-size:9px; font-weight:500; line-height:1.1; white-space:nowrap; }
+  .sd-balance-status { display:inline-flex; align-items:center; margin-top:3px; padding:1px 5px; border:1px solid; border-radius:999px; font-size:9px; font-weight:700; line-height:1.25; white-space:nowrap; }
+  .sd-balance-status.is-sufficient { color:#166534; background:#f0fdf4; border-color:#bbf7d0; }
+  .sd-balance-status.is-insufficient { color:#9f1239; background:#fff1f2; border-color:#fecdd3; }
+  :root[data-monbis-theme="dark"] .sd-balance-status.is-sufficient { color:#bbf7d0; background:#14532d; border-color:#166534; }
+  :root[data-monbis-theme="dark"] .sd-balance-status.is-insufficient { color:#fecdd3; background:#881337; border-color:#9f1239; }
+  .sd-debtor-account { display:block; margin-top:2px; color:#64748b; font-size:9px; font-weight:600; line-height:1.1; }
   @media (max-width: 767px) { .hide-mobile { display: none !important; } }
 
-  .sd-col-kc { position: sticky !important; left: 0 !important; z-index: 5; background-color: #fff; width: 40px; min-width: 40px; max-width: 40px; box-shadow: inset -1px 0 0 #e2e8f0; }
-  .sd-col-rek { position: sticky !important; left: 40px !important; z-index: 5; background-color: #fff; width: 90px; min-width: 90px; max-width: 90px; box-shadow: inset -1px 0 0 #e2e8f0; }
-  .sd-col-nas { position: sticky !important; left: 0 !important; z-index: 5; background-color: #fff; width: 180px; min-width: 180px; max-width: 180px; box-shadow: 2px 0 4px -2px rgba(0,0,0,0.1); }
-  @media (min-width: 768px) { .sd-col-nas { left: 130px !important; box-shadow: 2px 0 4px -2px rgba(0,0,0,0.1); } }
+  .sd-col-kc { position: sticky !important; left: 0 !important; z-index: 5; background-color: #fff; width: 40px; min-width: 40px; max-width: 40px; }
+  .sd-col-nas { position: sticky !important; left: 40px !important; z-index: 5; background-color: #fff; width: 210px; min-width: 210px; max-width: 210px; box-shadow:none !important; }
 
-  #SD_table thead th.sd-col-kc, #SD_table thead th.sd-col-rek, #SD_table thead th.sd-col-nas { z-index: 15 !important; background-color: #f8fafc !important; }
-  #SD_totalRow td.sd-col-kc, #SD_totalRow td.sd-col-rek, #SD_totalRow td.sd-col-nas { z-index: 10 !important; background-color: #eff6ff !important; box-shadow: inset -1px 0 0 #bfdbfe, inset 0 1px 0 #bfdbfe !important; }
+  #SD_table thead th.sd-col-kc, #SD_table thead th.sd-col-nas { z-index: 15 !important; background-color: #f8fafc !important; }
+  #SD_totalRow td.sd-col-kc, #SD_totalRow td.sd-col-nas { z-index: 10 !important; background-color: #eff6ff !important; }
   #SD_tbody tr:hover td { background-color: #f8fafc !important; }
-  #SD_tbody tr:hover td.sd-col-kc, #SD_tbody tr:hover td.sd-col-rek, #SD_tbody tr:hover td.sd-col-nas { filter: brightness(0.97); background-color: #f8fafc !important; }
+  #SD_tbody tr:hover td.sd-col-kc, #SD_tbody tr:hover td.sd-col-nas { filter: brightness(0.97); background-color: #f8fafc !important; }
 
   /* Tom Select FIX MULTI-SELECT & Z-INDEX */
   .ts-control { border: 1px solid #e2e8f0; border-radius: 0.5rem; padding: 0.35rem 0.5rem; font-size: 11px; background: #fff; box-shadow: inset 0 1px 2px rgba(0,0,0,0.02); min-height: 32px; font-family: inherit; }
@@ -459,10 +415,8 @@
   #SD_tbody tr:nth-child(even) td { background:#fbfcfd; }
   #SD_tbody tr:hover td { background:#f5f8fb !important; }
   #SD_tbody tr:hover td.sd-col-kc,
-  #SD_tbody tr:hover td.sd-col-rek,
   #SD_tbody tr:hover td.sd-col-nas { background:#f5f8fb !important; filter:none; }
   #SD_table .sd-col-kc,
-  #SD_table .sd-col-rek,
   #SD_table .sd-col-nas { background-clip:padding-box; }
   #SD_table .sd-hidden-nominal,
   #SD_totalRow .sd-hidden-nominal { display:none !important; }
@@ -473,30 +427,182 @@
   #SD_panelFilter { display:none; }
   @media (max-width:767px) {
     #SD_root { height:calc(100dvh - 54px); padding:8px; }
-    .sd-report-head { gap:10px; padding:11px 12px; margin-bottom:8px; border-radius:14px; }
-    .sd-heading { flex:0 1 auto; gap:9px; }
-    .sd-title-icon { flex-basis:36px; width:36px; height:36px; border-radius:10px; }
-    .sd-title-icon svg { width:19px; height:19px; }
-    .sd-title-copy h1 { font-size:15px; }
-    .sd-title-copy h1 { white-space:nowrap; }
-    .sd-head-actions { flex:0 0 auto; gap:6px; }
-    .sd-search-trigger { width:36px; height:36px; border-radius:9px; }
-    .sd-head-search { top:calc(100% + 7px); width:min(280px, calc(100vw - 24px)); height:36px; padding:0 8px; border-radius:9px; }
-    .sd-head-search input { font-size:10px; }
-    .sd-export-btn { width:36px; height:36px; border-radius:9px; }
     #SD_table { min-width:1120px; }
     #SD_table th, #SD_table td { padding:5px 6px; font-size:9px; }
-    #SD_table .sd-col-kc,
-    #SD_table .sd-col-rek { display:none !important; }
+    #SD_table .sd-col-kc { display:none !important; }
     #SD_table .sd-col-nas { left:0 !important; width:145px; min-width:145px; max-width:145px; }
     #SD_table .sd-col-nas { white-space:normal !important; line-height:1.15; }
     #SD_table .sd-debtor-name,
     #SD_table .sd-debtor-account { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
     #SD_table .sd-debtor-account { margin-top:2px; color:#64748b; font-size:8px; font-weight:700; }
     #SD_table thead th.sd-col-nas { z-index:16 !important; }
-    #SD_totalRow { top:30px !important; }
+    #SD_totalRow { top:36px !important; }
     #SD_modalKomitmen { padding:8px; }
     #SD_modalKomitmen > div { max-height:calc(100dvh - 16px); border-radius:14px; }
+  }
+</style>
+
+<style>
+  main:has(> #SD_root) { display:flex; flex-direction:column; min-height:0; padding:0 !important; overflow:hidden !important; }
+  #SD_root { flex:1 1 auto; width:100%; height:100% !important; min-height:0; padding:0 !important; gap:0 !important; overflow:hidden; }
+  #SD_root .mb-report-card--grow { flex:1 1 0%; height:auto !important; min-height:0 !important; border-radius:0 !important; }
+  #SD_root .mb-table-region { display:flex; flex-direction:column; min-height:0; overflow:hidden; }
+  #SD_root .mb-table-wrap { flex:1 1 0%; height:auto; min-height:0; overflow:auto; border-radius:0 !important; }
+  #SD_root .mb-report-toolbar { min-height:48px; }
+  #SD_root .mb-report-toolbar__title { display:flex; flex-direction:column; align-items:flex-start; gap:3px; min-width:0; overflow:visible; white-space:normal; }
+  #SD_root .sd-toolbar-title { margin:0; color:#172033; font-size:13px; font-weight:900; line-height:1.1; }
+  #SD_root .sd-toolbar-subtitle { margin:0; color:#64748b; font-size:9px; font-weight:650; line-height:1.25; white-space:normal; }
+  #SD_root .mb-report-toolbar__tools { display:grid; grid-template-columns:34px 34px; gap:5px; }
+  #SD_root .mb-report-toolbar__tools.has-search-open { grid-template-columns:minmax(160px,1fr) 34px; gap:2px; align-items:center; }
+  #SD_root .mb-report-toolbar__tools.has-search-open > .sd-search-control { grid-column:1; width:100%; min-width:0; }
+  #SD_root .mb-report-toolbar__tools.has-search-open > .sd-filter-toggle { grid-column:2; justify-self:end; }
+  #SD_root .sd-search-control { display:flex; align-items:center; justify-content:flex-end; gap:2px; min-width:0; }
+  #SD_root .sd-search-toggle, #SD_root .sd-search-close, #SD_root .sd-filter-toggle { display:grid; place-items:center; width:34px; min-width:34px; height:34px; padding:0; color:#475569; border:1px solid #dbe3ee; border-radius:9px; background:#fff; cursor:pointer; }
+  #SD_root .sd-search-toggle:hover, #SD_root .sd-search-close:hover, #SD_root .sd-filter-toggle:hover, #SD_root .sd-filter-toggle.is-active { color:#2563eb; border-color:#bfdbfe; background:#eff6ff; }
+  #SD_root .sd-search-toggle:focus-visible, #SD_root .sd-search-close:focus-visible, #SD_root .sd-filter-toggle:focus-visible { outline:2px solid #64748b; outline-offset:2px; }
+  #SD_root .sd-search-toggle svg, #SD_root .sd-search-close svg { width:17px; height:17px; }
+  #SD_root .sd-filter-toggle svg { display:block; width:18px !important; height:18px !important; flex:none; overflow:visible; }
+  #SD_root .sd-search-control .mb-search { flex:1 1 auto; width:100%; min-width:0; }
+  #SD_root .sd-search-control .mb-search[hidden] { display:none !important; }
+  #SD_root .sd-search-control .mb-field-control { width:100%; }
+  #SD_root .sd-search-toggle[hidden], #SD_root .sd-search-close[hidden] { display:none !important; }
+  #SD_table { width:max-content; min-width:1450px; table-layout:fixed; }
+  #SD_table th, #SD_table td { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  #SD_table th { height:36px; padding:5px 7px; background:#f4f4f5; color:#52525b; border-color:#e4e4e7; font-size:9px; font-weight:900; text-align:center; }
+  #SD_table th.sd-text-right { text-align:right; }
+  #SD_table tbody td { height:39px; padding:5px 7px; border-color:#edf1f5; font-size:10px; }
+  #SD_table tbody#SD_totalRow { position:sticky; top:34px; z-index:20; background:#f4f4f5; color:#18181b; }
+  #SD_table tbody#SD_totalRow td { background:#f4f4f5; color:#18181b; border-color:#e4e4e7; box-shadow:0 4px 8px rgba(15,23,42,.05); }
+  #SD_table tbody#SD_tbody tr:nth-child(even) td { background:#fbfcfd; }
+  #SD_table tbody#SD_tbody tr:hover td { background:#f5f8fb !important; }
+  #SD_table .sd-temporary-hidden { display:none !important; }
+  #SD_table th.sd-col-kc, #SD_table td.sd-col-kc { left:0 !important; }
+  #SD_table th.sd-col-nas, #SD_table td.sd-col-nas { left:40px !important; width:210px; min-width:210px; max-width:210px; box-shadow:none !important; }
+  #SD_root.sd-hide-savings #SD_table .sd-savings-sensitive { display:none !important; }
+  #SD_table .sd-installment-detail { display:block; margin-top:2px; color:#64748b; font-size:9px; font-weight:600; line-height:1.1; white-space:nowrap; }
+  #SD_table .sd-due-priority { display:block; width:max-content; margin:3px auto 0; padding:2px 5px; color:#9f1239; background:#fff1f2; border:1px solid #fecdd3; border-radius:5px; font-size:8px; font-weight:800; line-height:1.1; }
+  #SD_table .sd-balance-status { display:flex; width:max-content; margin:3px 0 0 auto; padding:1px 5px; border:1px solid; border-radius:999px; font-size:9px; font-weight:750; line-height:1.25; white-space:nowrap; }
+  #SD_table .sd-balance-status.is-sufficient { color:#166534; background:#f0fdf4; border-color:#bbf7d0; }
+  #SD_table .sd-balance-status.is-insufficient { color:#9f1239; background:#fff1f2; border-color:#fecdd3; }
+  .sd-pagination { display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:42px; padding:5px 10px; color:#64748b; background:#fff; border-top:1px solid #e2e8f0; font-size:10px; font-weight:700; }
+  .sd-pagination__actions { display:flex; align-items:center; gap:6px; color:#334155; }
+  .sd-pagination__actions button { min-height:30px; padding:4px 9px; color:#475569; border:1px solid #dbe3ee; border-radius:7px; background:#fff; font:700 10px/1 inherit; cursor:pointer; }
+  .sd-pagination__actions button:hover:not(:disabled) { border-color:#bfdbfe; background:#eff6ff; color:#1d4ed8; }
+  .sd-pagination__actions button:focus-visible { outline:2px solid #64748b; outline-offset:2px; }
+  .sd-pagination__actions button:disabled { opacity:.45; cursor:not-allowed; }
+  /* Header, total, dan garis tabel mengikuti report NPL untuk menjaga pola lintas halaman. */
+  #SD_table > thead th,
+  #SD_table > thead th.sd-col-kc,
+  #SD_table > thead th.sd-col-nas { background:#f4f4f5 !important; color:#52525b !important; border-right:1.5px solid #d4d4d8 !important; border-bottom:2px solid #d4d4d8 !important; box-shadow:0 1px 0 #e4e4e7; }
+  #SD_table tbody#SD_totalRow { background:#f4f4f5 !important; color:#18181b !important; }
+  #SD_table tbody#SD_totalRow td,
+  #SD_table tbody#SD_totalRow td.sd-col-kc,
+  #SD_table tbody#SD_totalRow td.sd-col-nas { background:#f4f4f5 !important; color:#18181b !important; border-color:#e4e4e7 !important; border-bottom:1px solid #e4e4e7 !important; box-shadow:0 4px 8px rgba(15,23,42,.05) !important; }
+  #SD_table tbody#SD_tbody td { background:#fff; border-color:#e8eef5 !important; }
+  #SD_table tbody#SD_tbody tr:nth-child(even) td { background:#fff; }
+  #SD_table tbody#SD_tbody tr:hover td,
+  #SD_table tbody#SD_tbody tr:hover td.sd-col-kc,
+  #SD_table tbody#SD_tbody tr:hover td.sd-col-nas { background:#f8fbff !important; }
+  #SD_table > thead > tr > th { z-index:30 !important; border-bottom:0 !important; box-shadow:inset 0 -2px 0 #d4d4d8 !important; }
+  #SD_table > thead > tr > th.sd-col-kc,
+  #SD_table > thead > tr > th.sd-col-nas { z-index:35 !important; }
+  #SD_table > tbody#SD_totalRow { top:36px !important; z-index:20 !important; }
+  #searchDebiturNavbarFilterPanel { width:min(640px, calc(100vw - 16px)) !important; max-width:640px !important; }
+  #searchDebiturNavbarFilterPanel .dashboard-navbar-filter__head { display:none !important; }
+  #searchDebiturNavbarFilterPanel .dashboard-navbar-filter__fields { grid-template-columns:repeat(2, minmax(0, 1fr)) !important; }
+  #searchDebiturNavbarFilterPanel .dashboard-navbar-filter__actions { position:sticky; bottom:-16px; margin:2px -16px -16px; padding:12px 16px 16px; border-top:1px solid #e2e8f0; background:rgba(255,255,255,.98); }
+  #searchDebiturNavbarFilterPanel .dashboard-navbar-filter__submit { display:inline-flex !important; min-width:130px; min-height:48px; padding:0 22px; border:1px solid #111827 !important; border-radius:11px; color:#fff !important; background:#111827 !important; box-shadow:none !important; font-size:13px; }
+  #searchDebiturNavbarFilterPanel .dashboard-navbar-filter__submit:hover { color:#fff !important; background:#020617 !important; }
+  :root[data-monbis-theme="dark"] #searchDebiturNavbarFilterPanel .dashboard-navbar-filter__actions { border-color:#334155; background:rgba(15,23,42,.98); }
+  :root[data-monbis-theme="dark"] #searchDebiturNavbarFilterPanel .dashboard-navbar-filter__submit { color:#111827 !important; background:#e2e8f0 !important; border-color:#e2e8f0 !important; }
+  :root[data-monbis-theme="dark"] #searchDebiturNavbarFilterPanel .dashboard-navbar-filter__submit:hover { color:#020617 !important; background:#fff !important; }
+  body > #searchDebiturNavbarFilterPanel { position:fixed !important; right:auto !important; z-index:9990; box-sizing:border-box; max-height:calc(100vh - 16px); max-height:calc(100dvh - 16px); overflow-y:auto; overscroll-behavior:contain; }
+  #searchDebiturNavbarFilterPanel .dashboard-navbar-filter__field label { color:#64748b; }
+  #searchDebiturNavbarFilterPanel .dashboard-navbar-filter__field select.inp { min-width:0; width:100%; }
+  #searchDebiturNavbarFilterPanel .ts-control { min-height:38px; border-color:#dbe3ee; background:#f8fafc; color:#1e3a5f; }
+  #searchDebiturNavbarFilterPanel .ts-control input { color:inherit; }
+  #searchDebiturNavbarFilterPanel .ts-dropdown { color:#1e293b; background:#fff; }
+  #searchDebiturNavbarFilterPanel #SD_filterAOField { min-width:0; position:relative; }
+  #searchDebiturNavbarFilterPanel #SD_filterAOField .ts-wrapper { width:100%; min-width:0; }
+  #searchDebiturNavbarFilterPanel #SD_filterAOField .ts-control { width:100%; min-width:0; height:38px; padding:0 28px 0 10px; }
+  #searchDebiturNavbarFilterPanel #SD_filterAOField .ts-control input { min-width:0; }
+  #searchDebiturNavbarFilterPanel #SD_filterAOField .ts-dropdown { width:100% !important; max-width:100%; max-height:230px; overflow:hidden; z-index:10020 !important; }
+  #searchDebiturNavbarFilterPanel #SD_filterAOField .ts-dropdown-content { max-height:228px !important; overflow-x:hidden; overflow-y:auto !important; overscroll-behavior:contain; scrollbar-width:thin; -webkit-overflow-scrolling:touch; }
+  #searchDebiturNavbarFilterPanel #SD_filterAOField .ts-dropdown .option { min-height:34px; padding:8px 10px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; cursor:pointer; }
+  #searchDebiturNavbarFilterPanel #SD_filterAOField .ts-dropdown .option.active { color:#1e3a8a; background:#eff6ff; }
+  @media (max-width:767px) {
+    #searchDebiturNavbarFilterPanel { width:calc(100vw - 16px) !important; max-width:640px !important; }
+  }
+  :root[data-monbis-theme="dark"] #SD_root .sd-toolbar-title { color:#e2e8f0; }
+  :root[data-monbis-theme="dark"] #SD_root .sd-toolbar-subtitle { color:#94a3b8; }
+  :root[data-monbis-theme="dark"] #SD_root .sd-search-toggle,
+  :root[data-monbis-theme="dark"] #SD_root .sd-search-close,
+  :root[data-monbis-theme="dark"] #SD_root .sd-filter-toggle,
+  :root[data-monbis-theme="dark"] .sd-pagination__actions button { color:#cbd5e1; border-color:#475569; background:#0f172a; }
+  :root[data-monbis-theme="dark"] #SD_root .sd-search-toggle:hover,
+  :root[data-monbis-theme="dark"] #SD_root .sd-search-close:hover,
+  :root[data-monbis-theme="dark"] #SD_root .sd-filter-toggle:hover,
+  :root[data-monbis-theme="dark"] #SD_root .sd-filter-toggle.is-active { color:#bfdbfe; border-color:#60a5fa; background:#172554; }
+  :root[data-monbis-theme="dark"] #SD_table th,
+  :root[data-monbis-theme="dark"] #SD_table tbody#SD_totalRow td { background:#1f2937; color:#e2e8f0; border-color:#334155; }
+  :root[data-monbis-theme="dark"] #SD_table > thead th,
+  :root[data-monbis-theme="dark"] #SD_table > thead th.sd-col-kc,
+  :root[data-monbis-theme="dark"] #SD_table > thead th.sd-col-nas { background:#1f2937 !important; color:#e2e8f0 !important; border-right-color:#475569 !important; border-bottom-color:#475569 !important; box-shadow:0 1px 0 #475569; }
+  :root[data-monbis-theme="dark"] #SD_table tbody#SD_totalRow { background:#1b2638 !important; color:#f4f4f5 !important; }
+  :root[data-monbis-theme="dark"] #SD_table tbody#SD_totalRow td,
+  :root[data-monbis-theme="dark"] #SD_table tbody#SD_totalRow td.sd-col-kc,
+  :root[data-monbis-theme="dark"] #SD_table tbody#SD_totalRow td.sd-col-nas { background:#1b2638 !important; color:#f4f4f5 !important; border-color:#334155 !important; border-top:1px solid #334155 !important; border-bottom:1px solid #475569 !important; box-shadow:0 4px 8px rgba(0,0,0,.18) !important; }
+  :root[data-monbis-theme="dark"] #SD_table tbody#SD_tbody td { color:#cbd5e1 !important; background:#111827 !important; border-color:#243044 !important; }
+  :root[data-monbis-theme="dark"] #SD_table tbody#SD_tbody tr:nth-child(even) td { background:#111827 !important; }
+  :root[data-monbis-theme="dark"] #SD_table tbody#SD_tbody tr:hover td,
+  :root[data-monbis-theme="dark"] #SD_table tbody#SD_tbody tr:hover td.sd-col-kc,
+  :root[data-monbis-theme="dark"] #SD_table tbody#SD_tbody tr:hover td.sd-col-nas { background:#172033 !important; }
+  :root[data-monbis-theme="dark"] #SD_table > thead > tr > th { box-shadow:inset 0 -2px 0 #475569 !important; }
+  :root[data-monbis-theme="dark"] #SD_table .sd-status-neutral { color:#e2e8f0 !important; background:#334155 !important; border-color:#475569 !important; }
+  :root[data-monbis-theme="dark"] #SD_table .sd-status-success { color:#bbf7d0 !important; background:#14532d !important; border-color:#166534 !important; }
+  :root[data-monbis-theme="dark"] #SD_table .sd-status-info { color:#bfdbfe !important; background:#1e3a8a !important; border-color:#1d4ed8 !important; }
+  :root[data-monbis-theme="dark"] #SD_table .sd-status-warning { color:#fde68a !important; background:#78350f !important; border-color:#b45309 !important; }
+  :root[data-monbis-theme="dark"] #SD_table .sd-status-danger { color:#fecdd3 !important; background:#881337 !important; border-color:#9f1239 !important; }
+  :root[data-monbis-theme="dark"] #SD_table .sd-status-teal { color:#99f6e4 !important; background:#134e4a !important; border-color:#0f766e !important; }
+  :root[data-monbis-theme="dark"] #SD_table .sd-status-indigo { color:#c7d2fe !important; background:#312e81 !important; border-color:#4338ca !important; }
+  :root[data-monbis-theme="dark"] #SD_table .sd-status-orange { color:#fed7aa !important; background:#7c2d12 !important; border-color:#c2410c !important; }
+  :root[data-monbis-theme="dark"] #SD_table .sd-installment-detail { color:#94a3b8; }
+  :root[data-monbis-theme="dark"] #SD_table .sd-cell-detail { color:#94a3b8; }
+  :root[data-monbis-theme="dark"] #SD_table .sd-due-priority { color:#fecdd3; background:#881337; border-color:#9f1239; }
+  :root[data-monbis-theme="dark"] #searchDebiturNavbarFilterPanel .dashboard-navbar-filter__field label { color:#94a3b8; }
+  :root[data-monbis-theme="dark"] #searchDebiturNavbarFilterPanel .ts-control { border-color:#475569; background:#111827; color:#e2e8f0; }
+  :root[data-monbis-theme="dark"] #searchDebiturNavbarFilterPanel .ts-control.focus { border-color:#60a5fa; background:#0f172a; }
+  :root[data-monbis-theme="dark"] #searchDebiturNavbarFilterPanel .ts-dropdown { border-color:#475569; color:#e2e8f0; background:#111827; }
+  :root[data-monbis-theme="dark"] #searchDebiturNavbarFilterPanel .ts-dropdown .option { color:#e2e8f0; }
+  :root[data-monbis-theme="dark"] #searchDebiturNavbarFilterPanel .ts-dropdown .active { color:#f8fafc; background:#1e3a5f; }
+  :root[data-monbis-theme="dark"] #searchDebiturNavbarFilterPanel #SD_filterAOField .ts-dropdown .option.active { color:#f8fafc; background:#1e3a5f; }
+  :root[data-monbis-theme="dark"] #SD_modalKomitmen > div { color:#e2e8f0; background:#111827; border:1px solid #334155; }
+  :root[data-monbis-theme="dark"] #SD_modalKomitmen > div > div { border-color:#334155; }
+  :root[data-monbis-theme="dark"] #SD_modalKomitmen .bg-white { color:#e2e8f0; background:#111827; }
+  :root[data-monbis-theme="dark"] #SD_modalKomitmen .inp { color:#e2e8f0; border-color:#475569; background:#0f172a; }
+  :root[data-monbis-theme="dark"] #SD_modalKomitmen .text-slate-600,
+  :root[data-monbis-theme="dark"] #SD_modalKomitmen .text-slate-700 { color:#cbd5e1; }
+  :root[data-monbis-theme="dark"] #SD_modalKomitmen .text-slate-400 { color:#94a3b8; }
+  :root[data-monbis-theme="dark"] #SD_table .sd-balance-status.is-sufficient { color:#bbf7d0; background:#14532d; border-color:#166534; }
+  :root[data-monbis-theme="dark"] #SD_table .sd-balance-status.is-insufficient { color:#fecdd3; background:#881337; border-color:#9f1239; }
+  :root[data-monbis-theme="dark"] .sd-pagination { color:#94a3b8; background:#111827; border-color:#334155; }
+  :root[data-monbis-theme="dark"] .sd-pagination__actions { color:#cbd5e1; }
+  @media (max-width:767px) {
+    #SD_root .mb-report-toolbar { align-items:stretch; flex-direction:column; padding:7px; }
+    #SD_root .mb-report-toolbar__title { font-size:11px; }
+    #SD_root .mb-report-toolbar__tools { width:100%; }
+    #SD_root .mb-report-toolbar__tools.has-search-open { grid-template-columns:minmax(0,1fr) 34px; gap:2px; align-items:center; }
+    #SD_root .mb-report-card--grow { height:calc(100dvh - 154px); min-height:320px; overflow:hidden; }
+    #SD_root .mb-table-region { min-height:0; height:100%; overflow:hidden; }
+    #SD_root .mb-table-wrap { min-height:0; height:auto; overflow:auto; }
+    #SD_table { min-width:1120px; }
+    #SD_table th, #SD_table td { padding:5px 6px; font-size:9px; }
+    #SD_table .sd-col-kc { display:none !important; }
+    #SD_table th.sd-col-nas, #SD_table td.sd-col-nas { left:0 !important; width:145px; min-width:145px; max-width:145px; white-space:normal; }
+    #SD_table .sd-debtor-name, #SD_table .sd-debtor-account { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    #SD_table .sd-debtor-account { margin-top:2px; color:#64748b; font-size:8px; font-weight:700; }
+    .sd-pagination { align-items:flex-start; flex-direction:column; padding:7px 9px; }
+    .sd-pagination__actions { width:100%; justify-content:flex-end; }
   }
 </style>
 
@@ -505,16 +611,23 @@
       minimumFractionDigits: 0,
       maximumFractionDigits: 0
   });
+  const SD_CAN_EXPORT = false;
   let SD_currentPage = 1;
-  const SD_limit = 50;
+  const SD_limit = 25;
   let SD_totalPage = 1;
   
-  let tsKankas, tsKecamatan, tsKelurahan, tsModalAO, tsKolek;
+  let tsKankas, tsAOFilter, tsKecamatan, tsKelurahan, tsModalAO, tsKolek;
   let isUpdatingDependent = false; 
+  let SD_dependentFilterRequestId = 0;
   let searchTimeout = null;
   let SD_requestController = null;
+  let SD_canViewSavings = false;
 
   const cut = (s, n) => { s = String(s || ''); return s.length <= n ? s : (s.slice(0, n).trimEnd() + '…'); };
+  const cutWords = (s, n) => {
+      const words = String(s || '').trim().split(/\s+/).filter(Boolean);
+      return words.length > n ? `${words.slice(0, n).join(' ')}…` : words.join(' ');
+  };
 
   // FUNGSI KONVERSI TANGGAL KE LOKAL
   function getLocalDateString(dateObj) {
@@ -552,66 +665,208 @@
       const panel = document.getElementById('searchDebiturNavbarFilterPanel');
       const toggle = document.getElementById('searchDebiturNavbarFilterToggle');
       const close = document.getElementById('searchDebiturNavbarFilterClose');
-      if (!panel || !toggle || toggle.dataset.bound === '1') return;
-      const setOpen = open => {
+      const apply = document.getElementById('searchDebiturNavbarFilterApply');
+      if (!panel || !toggle || panel.dataset.bound === '1') return;
+      panel.setAttribute('role', 'dialog');
+      panel.setAttribute('aria-label', 'Filter Search Debitur Kredit');
+      toggle.setAttribute('aria-controls', panel.id);
+
+      const positionPanel = () => {
+          if (panel.classList.contains('hidden')) return;
+          const margin = 8;
+          const viewportWidth = document.documentElement.clientWidth || window.innerWidth;
+          const viewportHeight = window.innerHeight;
+          const anchor = toggle.getBoundingClientRect();
+          const panelRect = panel.getBoundingClientRect();
+          const panelWidth = panelRect.width;
+          const panelHeight = panelRect.height;
+          const left = Math.min(Math.max(margin, anchor.right - panelWidth), Math.max(margin, viewportWidth - panelWidth - margin));
+          const below = anchor.bottom + 8;
+          const top = below + panelHeight <= viewportHeight - margin
+              ? below
+              : Math.max(margin, anchor.top - panelHeight - 8);
+          panel.style.left = `${left}px`;
+          panel.style.top = `${Math.min(top, Math.max(margin, viewportHeight - panelHeight - margin))}px`;
+      };
+
+      const setOpen = (open, restoreFocus = false) => {
           panel.classList.toggle('hidden', !open);
           panel.classList.toggle('flex', open);
           toggle.classList.toggle('is-active', open);
           toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+          toggle.setAttribute('aria-label', open ? 'Tutup filter Search Debitur Kredit' : 'Buka filter Search Debitur Kredit');
+          toggle.title = open ? 'Tutup filter' : 'Filter';
+          if (open) {
+              positionPanel();
+              panel.querySelector('#SD_closing_date, input:not([type="hidden"]), select, button')?.focus({ preventScroll: true });
+          } else if (restoreFocus) {
+              toggle.focus({ preventScroll: true });
+          }
       };
       toggle.addEventListener('click', event => {
           event.stopPropagation();
           setOpen(panel.classList.contains('hidden'));
       });
-      close?.addEventListener('click', () => setOpen(false));
+      close?.addEventListener('click', () => setOpen(false, true));
+      apply?.addEventListener('click', () => {
+          clearTimeout(searchTimeout);
+          fetchDataSD(1);
+          setOpen(false, true);
+      });
       document.addEventListener('click', event => {
           if (!panel.contains(event.target) && !toggle.contains(event.target)) setOpen(false);
       });
-      toggle.dataset.bound = '1';
-  }
-
-  function SD_bindSearchToggle() {
-      const wrap = document.querySelector('.sd-search-wrap');
-      const toggle = document.getElementById('SD_searchToggle');
-      const panel = document.getElementById('SD_searchPanel');
-      const input = document.getElementById('SD_search');
-      if (!wrap || !toggle || !panel || toggle.dataset.bound === '1') return;
-
-      const setOpen = open => {
-          panel.classList.toggle('is-open', open);
-          toggle.setAttribute('aria-expanded', open ? 'true' : 'false');
-          toggle.setAttribute('aria-label', open ? 'Tutup pencarian' : 'Buka pencarian');
-          if (open) requestAnimationFrame(() => input?.focus());
-      };
-
-      toggle.addEventListener('click', event => {
-          event.stopPropagation();
-          setOpen(!panel.classList.contains('is-open'));
-      });
-      input?.addEventListener('keydown', event => {
-          if (event.key === 'Escape') {
-              setOpen(false);
-              toggle.focus();
+      document.addEventListener('keydown', event => {
+          if (event.key === 'Escape' && !panel.classList.contains('hidden')) {
+              event.preventDefault();
+              setOpen(false, true);
           }
       });
-      document.addEventListener('click', event => {
-          if (!wrap.contains(event.target)) setOpen(false);
+      window.addEventListener('resize', positionPanel, { passive: true });
+      window.addEventListener('scroll', positionPanel, { passive: true, capture: true });
+      panel.dataset.bound = '1';
+  }
+
+  function SD_prepareToolbar() {
+      const header = document.getElementById('SD_header');
+      const title = document.getElementById('SD_tableTitle');
+      const titleText = header?.querySelector('.mb-page-header__title');
+      const toolbar = title?.closest('.mb-report-toolbar');
+      const tools = toolbar?.querySelector('.mb-report-toolbar__tools');
+      let filterToggle = document.getElementById('searchDebiturNavbarFilterToggle');
+      let filterPanel = document.getElementById('searchDebiturNavbarFilterPanel');
+
+      if (tools && !filterToggle) {
+          filterToggle = document.createElement('button');
+          filterToggle.type = 'button';
+          filterToggle.id = 'searchDebiturNavbarFilterToggle';
+          filterToggle.className = 'dashboard-navbar-filter-toggle sd-filter-toggle';
+          filterToggle.setAttribute('aria-label', 'Buka filter Search Debitur Kredit');
+          filterToggle.setAttribute('aria-expanded', 'false');
+          filterToggle.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3"/><path d="M14 2v4M8 10v4M16 18v4"/></svg>';
+      }
+      if (tools && !filterPanel) {
+          filterPanel = document.createElement('div');
+          filterPanel.id = 'searchDebiturNavbarFilterPanel';
+          filterPanel.className = 'dashboard-navbar-filter hidden flex-col';
+          filterPanel.setAttribute('aria-label', 'Filter Search Debitur Kredit');
+          filterPanel.innerHTML = '<div class="dashboard-navbar-filter__head"><div><span class="dashboard-navbar-filter__eyebrow">Filter</span><strong class="dashboard-navbar-filter__title">Atur filter Search Debitur</strong></div><button type="button" id="searchDebiturNavbarFilterClose" class="dashboard-navbar-filter__close" aria-label="Tutup filter" title="Tutup filter"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="dashboard-navbar-filter__fields" id="searchDebiturNavbarFilterFields"></div><div class="dashboard-navbar-filter__actions"><button type="button" id="searchDebiturNavbarFilterApply" class="dashboard-navbar-filter__submit">Terapkan</button></div>';
+      }
+
+      if (tools && filterToggle) {
+          filterToggle.classList.add('sd-filter-toggle');
+          filterToggle.setAttribute('aria-label', 'Buka filter Search Debitur Kredit');
+          filterToggle.setAttribute('title', 'Filter');
+          filterToggle.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3"/><path d="M14 2v4M8 10v4M16 18v4"/></svg>';
+          if (filterToggle.parentElement !== tools) tools.append(filterToggle);
+          filterToggle.hidden = false;
+      }
+      if (filterPanel && filterPanel.parentElement !== document.body) document.body.append(filterPanel);
+      if (filterPanel) {
+          SD_mountNavbarFilter();
+          const filterTitle = filterPanel.querySelector('.dashboard-navbar-filter__title');
+          if (filterTitle) filterTitle.textContent = 'Atur filter Search Debitur';
+          let actions = filterPanel.querySelector('.dashboard-navbar-filter__actions');
+          if (!actions) {
+              actions = document.createElement('div');
+              actions.className = 'dashboard-navbar-filter__actions';
+              filterPanel.appendChild(actions);
+          }
+          if (!actions.querySelector('#searchDebiturNavbarFilterApply')) {
+              const apply = document.createElement('button');
+              apply.type = 'button';
+              apply.id = 'searchDebiturNavbarFilterApply';
+              apply.className = 'dashboard-navbar-filter__submit';
+              apply.textContent = 'Terapkan';
+              actions.appendChild(apply);
+          }
+      }
+
+      if (titleText && title) {
+          titleText.id = 'SD_pageTitle';
+          titleText.className = 'sd-toolbar-title';
+          titleText.textContent = title.textContent.trim();
+          const subtitle = header.querySelector('.mb-page-header__subtitle');
+          if (subtitle) {
+              subtitle.className = 'sd-toolbar-subtitle';
+              title.replaceChildren(titleText, subtitle);
+          } else {
+              title.replaceChildren(titleText);
+          }
+      }
+
+      if (!tools) {
+          header?.remove();
+          return;
+      }
+
+      const searchInput = document.getElementById('SD_search');
+      const searchLabel = searchInput?.closest('.mb-search');
+      if (!searchInput || !searchLabel || tools.querySelector('.sd-search-control')) {
+          header?.remove();
+          return;
+      }
+      const searchControl = document.createElement('div');
+      searchControl.className = 'sd-search-control';
+      const searchToggle = document.createElement('button');
+      searchToggle.type = 'button';
+      searchToggle.className = 'sd-search-toggle';
+      searchToggle.setAttribute('aria-controls', 'SD_search');
+      searchToggle.setAttribute('aria-label', 'Buka pencarian');
+      searchToggle.setAttribute('aria-expanded', 'false');
+      searchToggle.title = 'Buka pencarian';
+      searchToggle.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.2 4.2"/></svg>';
+      const searchClose = document.createElement('button');
+      searchClose.type = 'button';
+      searchClose.className = 'sd-search-close';
+      searchClose.setAttribute('aria-label', 'Tutup pencarian');
+      searchClose.title = 'Tutup pencarian';
+      searchClose.hidden = true;
+      searchClose.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+      searchLabel.hidden = true;
+      searchInput.setAttribute('aria-label', searchInput.placeholder || 'Cari nama atau rekening');
+      searchControl.append(searchToggle, searchLabel, searchClose);
+      tools.insertBefore(searchControl, tools.firstChild);
+
+      const setSearchOpen = open => {
+          searchControl.classList.toggle('is-open', open);
+          tools.classList.toggle('has-search-open', open);
+          searchLabel.hidden = !open;
+          searchClose.hidden = !open;
+          searchToggle.hidden = open;
+          searchToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+          if (open) searchInput.focus();
+          else {
+              searchInput.value = '';
+              fetchDataSD(1);
+              searchToggle.focus();
+          }
+      };
+      searchToggle.addEventListener('click', () => setSearchOpen(true));
+      searchClose.addEventListener('click', () => setSearchOpen(false));
+      searchInput.addEventListener('keydown', event => {
+          if (event.key === 'Escape') {
+              event.preventDefault();
+              setSearchOpen(false);
+          }
       });
-      toggle.dataset.bound = '1';
+      header?.remove();
   }
 
   window.addEventListener('DOMContentLoaded', async () => {
       SD_mountNavbarFilter();
+      SD_prepareToolbar();
       SD_bindNavbarFilter();
-      SD_bindSearchToggle();
       // SET DEFAULT TANGGAL HARIAN & CLOSING (MENGGUNAKAN LOCAL TIME)
       const tglSkrg = new Date();
       const akhirBulanLalu = new Date(tglSkrg.getFullYear(), tglSkrg.getMonth(), 0);
       
+      document.getElementById('SD_tbody').innerHTML = '<tr><td colspan="28" class="px-4 py-12 text-center text-slate-400 font-medium">Mencari data debitur...</td></tr>';
       document.getElementById('SD_harian_date').value = getLocalDateString(tglSkrg);
       document.getElementById('SD_closing_date').value = getLocalDateString(akhirBulanLalu);
 
-      tsKankas = new TomSelect('#SD_optKankas', { create: false, placeholder: "Semua Kankas", sortField: {field: "text", direction: "asc"} });
+      tsKankas = new TomSelect('#SD_optKankas', { create: false, placeholder: "Cari kankas...", searchField: ['text'], sortField: {field: "text", direction: "asc"} });
+      tsAOFilter = new TomSelect('#SD_optAOFilter', { create: false, placeholder: "Cari AO...", searchField: ['text'], sortField: {field: "text", direction: "asc"} });
       tsKecamatan = new TomSelect('#SD_optKecamatan', { create: false, placeholder: "Semua Kecamatan", sortField: {field: "text", direction: "asc"} });
       tsKelurahan = new TomSelect('#SD_optKelurahan', { create: false, placeholder: "Semua Kelurahan", sortField: {field: "text", direction: "asc"} });
       tsKolek = new TomSelect('#SD_optKolek', { plugins: ['remove_button'], placeholder: "Semua Kolek..." });
@@ -658,6 +913,7 @@
       document.getElementById('SD_search').addEventListener('input', triggerAutoSearch);
       document.getElementById('SD_totung').addEventListener('input', triggerAutoSearch);
       document.getElementById('SD_optStatusJT').addEventListener('change', triggerAutoSearch);
+      document.getElementById('SD_optMingguTagih').addEventListener('change', triggerAutoSearch);
       document.getElementById('SD_nominal_field').addEventListener('change', () => {
           SD_syncNominalBasisUI();
           triggerAutoSearch();
@@ -671,12 +927,15 @@
       });
 
       tsKankas.on('change', () => triggerAutoSearch());
+      tsAOFilter.on('change', () => triggerAutoSearch());
       tsKolek.on('change', () => triggerAutoSearch());
       
       tsKecamatan.on('change', async (val) => {
           if (isUpdatingDependent) return;
+          const requestId = SD_dependentFilterRequestId;
           isUpdatingDependent = true;
-          await loadKelurahan(document.getElementById('SD_optKantor').value, val);
+          await loadKelurahan(document.getElementById('SD_optKantor').value, val, requestId);
+          if (requestId !== SD_dependentFilterRequestId) return;
           isUpdatingDependent = false;
           triggerAutoSearch();
       });
@@ -717,12 +976,8 @@
 
   function SD_syncNominalBasisUI() {
       const basis = document.getElementById('SD_nominal_field')?.value === 'saldo_bank' ? 'saldo_bank' : 'baki_debet';
-      document.querySelectorAll('#SD_table .sd-baki-debet-col, #SD_totalRow .sd-baki-debet-col').forEach(el => {
-          el.classList.toggle('sd-hidden-nominal', basis !== 'baki_debet');
-      });
-      document.querySelectorAll('#SD_table .sd-saldo-bank-col, #SD_totalRow .sd-saldo-bank-col').forEach(el => {
-          el.classList.toggle('sd-hidden-nominal', basis !== 'saldo_bank');
-      });
+      const header = document.getElementById('SD_header_nominal');
+      if (header) header.textContent = basis === 'saldo_bank' ? 'Saldo Bank / M-1' : 'Baki Debet / M-1';
   }
 
   async function populateKantorSD() {
@@ -735,29 +990,102 @@
       } catch(e) {}
   }
 
-  async function loadFiltersKankasKecKel(kodeKantor) {
-      isUpdatingDependent = true;
+  async function loadAoKreditFilter(kodeKantor, requestId = SD_dependentFilterRequestId) {
+      if (!tsAOFilter || requestId !== SD_dependentFilterRequestId) return;
+      const previous = tsAOFilter.getValue();
+      tsAOFilter.clear();
+      tsAOFilter.clearOptions();
+      tsAOFilter.addOption({ value: '', text: 'Semua AO' });
+      tsAOFilter.disable();
+      if (!kodeKantor) return;
       try {
-          if (!kodeKantor || kodeKantor === "") {
+          const res = await fetch('./api/kode/', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ type: 'kode_ao_kredit', kode_kantor: kodeKantor || '' })
+          });
+          const json = await res.json();
+          if (requestId !== SD_dependentFilterRequestId) return;
+          const seen = new Set();
+          (json.data || []).forEach(item => {
+              const office = String(item.kode_kantor || '').trim().padStart(3, '0');
+              const code = String(item.kode_group2 || '').trim();
+              const employeeId = String(item.id_peg || '').trim();
+              const name = String(item.nama_ao || '').trim();
+              if (!office || (!code && !employeeId) || !name) return;
+              const value = JSON.stringify([office, code, employeeId]);
+              if (seen.has(value)) return;
+              seen.add(value);
+              const label = `${name} (${code || employeeId})`;
+              tsAOFilter.addOption({ value, text: label });
+          });
+          const hasPrevious = previous && tsAOFilter.options[previous];
+          tsAOFilter.setValue(hasPrevious ? previous : '', true);
+          tsAOFilter.enable();
+      } catch (error) {
+          if (requestId !== SD_dependentFilterRequestId) return;
+          tsAOFilter.addOption({ value: '__unavailable__', text: 'Daftar AO tidak tersedia' });
+          tsAOFilter.setValue('__unavailable__', true);
+      }
+  }
+
+  async function loadKankasFilter(kodeKantor, requestId) {
+      try {
+          const res = await fetch('./api/kode/', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ type: 'kode_kankas', kode_kantor: kodeKantor })
+          });
+          const json = await res.json();
+          if (requestId !== SD_dependentFilterRequestId) return;
+          tsKankas.clear();
+          tsKankas.clearOptions();
+          tsKankas.addOption({ value: '', text: 'Semua Kankas' });
+          (json.data || []).forEach(item => tsKankas.addOption({
+              value: item.kode_group1,
+              text: `${item.kode_group1} - ${item.deskripsi_group1 || item.nama_kankas}`
+          }));
+          tsKankas.setValue('', true);
+          tsKankas.enable();
+      } catch (error) {
+          if (requestId !== SD_dependentFilterRequestId) return;
+          tsKankas.clear();
+          tsKankas.clearOptions();
+          tsKankas.addOption({ value: '', text: 'Daftar kankas tidak tersedia' });
+          tsKankas.setValue('', true);
+          tsKankas.disable();
+      }
+  }
+
+  async function loadFiltersKankasKecKel(kodeKantor) {
+      const requestId = ++SD_dependentFilterRequestId;
+      isUpdatingDependent = true;
+      const hasBranch = Boolean(kodeKantor);
+      document.getElementById('SD_filterKankasField')?.classList.toggle('hidden', !hasBranch);
+      document.getElementById('SD_filterAOField')?.classList.toggle('hidden', !hasBranch);
+      try {
+          if (!hasBranch) {
               tsKankas.clear(); tsKankas.clearOptions(); tsKankas.addOption({value: "", text: "Semua Kankas"});
               tsKankas.setValue(""); tsKankas.disable();
           } else {
               tsKankas.enable();
-              fetch('./api/kode/', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({type:'kode_kankas', kode_kantor: kodeKantor})})
-              .then(res => res.json()).then(json => {
-                  tsKankas.clear(); tsKankas.clearOptions(); tsKankas.addOption({value: "", text: "Semua Kankas"});
-                  (json.data || []).forEach(it => tsKankas.addOption({value: it.kode_group1, text: `${it.kode_group1} - ${it.deskripsi_group1 || it.nama_kankas}`}));
-              }).catch(()=>{});
           }
-          await loadKecamatan(kodeKantor);
-          await loadKelurahan(kodeKantor, "");
-      } finally { isUpdatingDependent = false; }
+          await Promise.all([
+              hasBranch ? loadKankasFilter(kodeKantor, requestId) : Promise.resolve(),
+              loadKecamatan(kodeKantor, requestId),
+              loadKelurahan(kodeKantor, "", requestId),
+              loadAoKreditFilter(kodeKantor, requestId)
+          ]);
+      } finally {
+          if (requestId === SD_dependentFilterRequestId) isUpdatingDependent = false;
+      }
   }
 
-  async function loadKecamatan(kodeKantor) {
+  async function loadKecamatan(kodeKantor, requestId = SD_dependentFilterRequestId) {
       try {
           const res = await fetch('./api/kode/', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({type:'kecamatan', kode_kantor: kodeKantor})});
           const json = await res.json();
+          if (requestId !== SD_dependentFilterRequestId) return;
           const currentVal = tsKecamatan.getValue(); 
           tsKecamatan.clear(); tsKecamatan.clearOptions(); tsKecamatan.addOption({value: "", text: "Semua Kecamatan"});
           (json.data || []).forEach(it => tsKecamatan.addOption({value: it.deskripsi_kode_kecamatan, text: it.deskripsi_kode_kecamatan}));
@@ -765,10 +1093,11 @@
       } catch(e) {}
   }
 
-  async function loadKelurahan(kodeKantor, kecamatan) {
+  async function loadKelurahan(kodeKantor, kecamatan, requestId = SD_dependentFilterRequestId) {
       try {
           const res = await fetch('./api/kode/', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({type:'kelurahan', kode_kantor: kodeKantor, kecamatan: kecamatan})});
           const json = await res.json();
+          if (requestId !== SD_dependentFilterRequestId) return;
           const currentVal = tsKelurahan.getValue(); 
           tsKelurahan.clear(); tsKelurahan.clearOptions(); tsKelurahan.addOption({value: "", text: "Semua Kelurahan"});
           (json.data || []).forEach(it => tsKelurahan.addOption({value: it.deskripsi_kode_kelurahan, text: it.deskripsi_kode_kelurahan}));
@@ -778,6 +1107,9 @@
 
   async function fetchDataSD(pageTarget) {
       SD_currentPage = pageTarget;
+      SD_canViewSavings = false;
+      document.getElementById('SD_root')?.classList.add('sd-hide-savings');
+      document.querySelectorAll('#SD_totalRow .sd-savings-sensitive, #SD_tbody .sd-savings-sensitive').forEach(cell => cell.replaceChildren());
 
       // Jangan biarkan request lama menumpuk saat user mengetik atau mengganti
       // filter dengan cepat. Request terakhir saja yang boleh mengisi tabel.
@@ -798,6 +1130,8 @@
           hitung_berdasarkan: document.getElementById('SD_nominal_field').value,
           harian_date: document.getElementById('SD_harian_date').value,
           closing_date: document.getElementById('SD_closing_date').value,
+          ...SD_getAoFilterPayload(),
+          jt_week: document.getElementById('SD_optMingguTagih').value,
           kode_group1: tsKankas.getValue(), kecamatan: tsKecamatan.getValue(), kelurahan: tsKelurahan.getValue(),
           page: SD_currentPage, limit: SD_limit, include_hidden_details: false
       };
@@ -806,16 +1140,33 @@
           const res = await fetch('./api/flow_par/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: requestController.signal });
           const json = await res.json();
           if (json.status === 200 && json.data) {
+              SD_canViewSavings = json.data.permissions?.can_view_savings === true || Number(json.data.permissions?.can_view_savings) === 1;
+              document.getElementById('SD_root')?.classList.toggle('sd-hide-savings', !SD_canViewSavings);
               renderTableSD(json.data.data); renderTotalRowSD(json.data.summary, json.data.data); SD_syncNominalBasisUI();
               updateSummarySD(json.data.summary); updatePaginationSD(json.data.pagination);
           } else { throw new Error(json.message); }
       } catch(e) {
           if (e.name === 'AbortError') return;
-          document.getElementById('SD_tbody').innerHTML = `<tr><td colspan="37" class="px-4 py-12 text-center text-red-500 font-bold">${e.message}</td></tr>`;
+          document.getElementById('SD_tbody').innerHTML = `<tr><td colspan="28" class="px-4 py-12 text-center text-red-500 font-bold">${e.message}</td></tr>`;
       } finally {
           if (SD_requestController === requestController) {
               SD_requestController = null;
           }
+      }
+  }
+
+  function SD_getAoFilterPayload() {
+      const value = document.getElementById('SD_optAOFilter')?.value || '';
+      if (!value) return { ao_kode_kantor: '', kode_group2: '', ao_id_peg: '' };
+      try {
+          const [office, code, employeeId] = JSON.parse(value);
+          return {
+              ao_kode_kantor: String(office || ''),
+              kode_group2: String(code || ''),
+              ao_id_peg: String(employeeId || '')
+          };
+      } catch (error) {
+          return { ao_kode_kantor: '', kode_group2: '', ao_id_peg: '' };
       }
   }
 
@@ -825,46 +1176,40 @@
       
       let totalPlafon = 0, totalCkpn = 0, totalBdH1 = 0, totalBd = 0, totalSaldoBankAct = 0, totalTotung = 0, totalTab = 0, totalTPokok = 0, totalTBunga = 0;
       let totalKewajiban = 0, totalKewajibanPokok = 0, totalKewajibanBunga = 0;
-      let sumPokokLalu = 0, sumBungaLalu = 0, sumBayarSkrg = 0, sumNomPTP = 0;
+      let sumPokokLalu = 0, sumBungaLalu = 0, sumPokokSkrg = 0, sumBungaSkrg = 0, sumNomPTP = 0;
 
       dataList.forEach(d => {
           totalPlafon += Number(d.plafon || 0); totalCkpn += Number(d.nilai_ckpn || 0); 
           totalBdH1 += Number(d.baki_debet_m1 || 0); totalBd += Number(d.baki_debet || 0); totalSaldoBankAct += Number(d.saldo_bank_actual || 0);
-          totalTotung += Number(d.totung || 0); totalTab += Number(d.saldo_tabungan || 0);
+          totalTotung += Number(d.totung || 0); if (SD_canViewSavings) totalTab += Number(d.saldo_tabungan || 0);
           totalTPokok += Number(d.tunggakan_pokok || 0); totalTBunga += Number(d.tunggakan_bunga || 0);
           totalKewajiban += Number(d.kewajiban_angsuran || 0);
           totalKewajibanPokok += Number(d.kewajiban_angsuran_pokok || 0);
           totalKewajibanBunga += Number(d.kewajiban_angsuran_bunga || 0);
           sumPokokLalu += Number(d.pokok_lalu || 0); sumBungaLalu += Number(d.bunga_lalu || 0);
-          sumBayarSkrg += Number(d.total_bayar_sekarang || 0); sumNomPTP += Number(d.nom_ptp || 0);
+          sumPokokSkrg += Number(d.pokok_sekarang || 0); sumBungaSkrg += Number(d.bunga_sekarang || 0);
+          sumNomPTP += Number(d.nom_ptp || 0);
       });
 
-      // COLSPAN SUDAH DIPERBAIKI (12) AGAR SEJAJAR LURUS
+      const basis = document.getElementById('SD_nominal_field')?.value === 'saldo_bank' ? 'saldo_bank' : 'baki_debet';
+      const currentNominalTotal = basis === 'saldo_bank' ? totalSaldoBankAct : totalBd;
       el.innerHTML = `
         <tr>
           <td class="px-2 py-2 border-r text-center hide-mobile sd-col-kc">ALL</td>
-          <td class="px-2 py-2 border-r text-center hide-mobile sd-col-rek">-</td>
-          <td class="px-3 py-2 border-r sd-col-nas">TOTAL KESELURUHAN</td>
-          <td colspan="12" class="border-r text-center opacity-30">-</td>
+          <td class="px-3 py-2 border-r sd-col-nas">SUBTOTAL HALAMAN</td>
+          <td colspan="6" class="border-r text-center opacity-30">-</td>
           <td class="px-3 py-2 border-r text-right bg-blue-100/50">${nf.format(totalPlafon)}</td>
           <td class="px-3 py-2 border-r text-right bg-blue-100/50">${nf.format(totalCkpn)}</td>
-          <td class="px-3 py-2 border-r text-right">${nf.format(totalBdH1)}</td>
-          <td class="sd-baki-debet-col px-3 py-2 border-r text-right">${nf.format(totalBd)}</td>
-          <td class="sd-saldo-bank-col px-3 py-2 border-r text-right">${nf.format(totalSaldoBankAct)}</td>
-          <td class="px-3 py-2 border-r text-right">${nf.format(totalTPokok)}</td>
-          <td class="px-3 py-2 border-r text-right">${nf.format(totalTBunga)}</td>
-          <td class="px-3 py-2 border-r text-right text-red-700">${nf.format(totalTotung)}</td>
-          <td class="sd-temporary-hidden px-3 py-2 border-r text-right text-indigo-700">${nf.format(totalKewajiban)}</td>
+          <td class="sd-compact-cell sd-current-nominal-col px-3 py-2 border-r text-right"><strong>${nf.format(currentNominalTotal)}</strong><small class="sd-cell-detail">M-1: ${nf.format(totalBdH1)}</small></td>
+          <td class="sd-compact-cell px-3 py-2 border-r text-right text-red-700"><strong>${nf.format(totalTotung)}</strong><small class="sd-cell-detail">P: ${nf.format(totalTPokok)} · B: ${nf.format(totalTBunga)}</small></td>
+          <td class="px-3 py-2 border-r text-right text-indigo-700 font-bold">${nf.format(totalKewajiban)}<small class="sd-installment-detail">P ${nf.format(totalKewajibanPokok)} / B ${nf.format(totalKewajibanBunga)}</small></td>
           <td class="sd-temporary-hidden px-3 py-2 border-r text-right text-indigo-700">${nf.format(totalKewajibanPokok)}</td>
           <td class="sd-temporary-hidden px-3 py-2 border-r text-right text-indigo-700">${nf.format(totalKewajibanBunga)}</td>
           <td class="sd-temporary-hidden px-3 py-2 border-r text-center text-slate-500">-</td>
           <td class="sd-temporary-hidden px-3 py-2 border-r text-center text-slate-500">-</td>
-          <td class="px-3 py-2 border-r text-right">${nf.format(totalTab)}</td>
-          <td class="px-3 py-2 border-r text-center bg-slate-100/50">-</td>
-          <td class="px-3 py-2 border-r text-right bg-slate-100/50">${nf.format(sumPokokLalu)}</td>
-          <td class="px-3 py-2 border-r text-right bg-slate-100/50">${nf.format(sumBungaLalu)}</td>
-          <td class="px-3 py-2 border-r text-center bg-blue-50/50">-</td>
-          <td class="px-3 py-2 border-r text-right bg-blue-50/50">${nf.format(sumBayarSkrg)}</td>
+          <td class="sd-savings-sensitive px-3 py-2 border-r text-right">${SD_canViewSavings ? nf.format(totalTab) : ''}</td>
+          <td class="sd-compact-cell px-3 py-2 border-r text-right bg-slate-100/50"><strong>P: ${nf.format(sumPokokLalu)}</strong><small class="sd-cell-detail">B: ${nf.format(sumBungaLalu)}</small></td>
+          <td class="sd-compact-cell px-3 py-2 border-r text-right bg-blue-50/50"><strong>P: ${nf.format(sumPokokSkrg)}</strong><small class="sd-cell-detail">B: ${nf.format(sumBungaSkrg)}</small></td>
           <td class="px-3 py-2 border-r text-center bg-blue-50/50">-</td>
           <td class="px-3 py-2 border-r text-center bg-purple-50/50 sd-temporary-hidden">-</td>
           <td class="px-3 py-2 border-r text-center bg-purple-50/50 sd-temporary-hidden">-</td>
@@ -878,13 +1223,82 @@
          // <td class="px-3 py-2 text-center bg-slate-100/50">-</td>
   }
 
+  function SD_getDayOfMonth(value) {
+      const text = String(value ?? '').trim();
+      const isoDate = text.match(/^\d{4}-\d{1,2}-(\d{1,2})(?:$|[T\s])/);
+      const dayFirstDate = text.match(/^(\d{1,2})[/.\-]\d{1,2}[/.\-]\d{4}$/);
+      const dayOnly = text.match(/^\d{1,2}$/);
+      const day = isoDate ? Number(isoDate[1]) : dayFirstDate ? Number(dayFirstDate[1]) : dayOnly ? Number(dayOnly[0]) : null;
+      return day !== null && day >= 1 && day <= 31 ? day : null;
+  }
+
+  function SD_getSavingsRule(debitur) {
+      const dueDate = String(debitur.tgl_jatuh_tempo || '').slice(0, 10);
+      const actualDate = String(document.getElementById('SD_harian_date')?.value || '').slice(0, 10);
+      const dueDay = SD_getDayOfMonth(dueDate);
+      const harianDay = SD_getDayOfMonth(actualDate);
+      if (dueDay === null || harianDay === null) {
+          return { dueReached: false, label: 'Tanggal JT atau harian tidak terbaca: saldo dibandingkan dengan total tunggakan + kewajiban angsuran.' };
+      }
+      const hasIsoDates = /^\d{4}-\d{2}-\d{2}$/.test(dueDate) && /^\d{4}-\d{2}-\d{2}$/.test(actualDate);
+      const dueReached = hasIsoDates
+          ? dueDate.slice(0, 7) < actualDate.slice(0, 7) || (dueDate.slice(0, 7) === actualDate.slice(0, 7) && dueDay <= harianDay)
+          : dueDay <= harianDay;
+      return {
+          dueReached,
+          label: dueReached
+              ? 'JT sudah tiba: saldo dibandingkan dengan total tunggakan.'
+              : 'JT belum tiba: saldo dibandingkan dengan total tunggakan + kewajiban angsuran.'
+      };
+  }
+
+  function SD_getSavingsNeed(debitur, jatuhTempoSudahTiba) {
+      const totalTunggakan = Number(debitur.totung) || 0;
+      const kewajibanAngsuran = Number(debitur.kewajiban_angsuran) || 0;
+      return totalTunggakan + (jatuhTempoSudahTiba ? 0 : kewajibanAngsuran);
+  }
+
+  function SD_getDueStatusLabel(value) {
+      const dueDate = String(value || '').slice(0, 10);
+      const actualDate = String(document.getElementById('SD_harian_date')?.value || '').slice(0, 10);
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(dueDate) || !/^\d{4}-\d{2}-\d{2}$/.test(actualDate)) return '';
+      if (actualDate < dueDate) return '';
+      if (actualDate === dueDate) return 'Wajib lunas';
+
+      const [dueYear, dueMonth, dueDay] = dueDate.split('-').map(Number);
+      const [actualYear, actualMonth, actualDay] = actualDate.split('-').map(Number);
+      let monthsLate = (actualYear - dueYear) * 12 + actualMonth - dueMonth;
+      if (actualDay < dueDay) monthsLate--;
+      if (monthsLate >= 12) {
+          const yearsLate = Math.floor(monthsLate / 12);
+          const remainingMonths = monthsLate % 12;
+          const duration = [`${yearsLate} tahun`];
+          if (remainingMonths > 0) duration.push(`${remainingMonths} bulan`);
+          return `Sudah lewat ${duration.join(' ')}`;
+      }
+      if (monthsLate >= 1) return `Sudah lewat ${monthsLate} bulan`;
+
+      const dueTime = Date.UTC(dueYear, dueMonth - 1, dueDay);
+      const actualTime = Date.UTC(actualYear, actualMonth - 1, actualDay);
+      const daysLate = Math.max(1, Math.floor((actualTime - dueTime) / 86400000));
+      return `Sudah lewat ${daysLate} hari`;
+  }
+
   function renderTableSD(list) {
       const tbody = document.getElementById('SD_tbody');
       if (!list || list.length === 0) {
-          tbody.innerHTML = `<tr><td colspan="37" class="px-4 py-12 text-center text-slate-400 font-medium">Debitur tidak ditemukan.</td></tr>`;
+          tbody.innerHTML = `<tr><td colspan="28" class="px-4 py-12 text-center text-slate-400 font-medium">Debitur tidak ditemukan.</td></tr>`;
           return;
       }
       tbody.innerHTML = list.map(d => {
+        const saldoTabungan = Number(d.saldo_tabungan) || 0;
+        const nominalBasis = document.getElementById('SD_nominal_field')?.value === 'saldo_bank' ? 'saldo_bank' : 'baki_debet';
+        const currentNominal = Number(nominalBasis === 'saldo_bank' ? d.saldo_bank_actual : d.baki_debet) || 0;
+        const aturanSaldo = SD_getSavingsRule(d);
+        const kebutuhanSaldo = SD_getSavingsNeed(d, aturanSaldo.dueReached);
+        const saldoCukup = saldoTabungan >= kebutuhanSaldo;
+        const saldoStatus = saldoCukup ? 'Saldo cukup' : 'Saldo kurang';
+        const saldoStatusClass = saldoCukup ? 'is-sufficient' : 'is-insufficient';
         let badgeClass = "bg-slate-100 text-slate-600 border-slate-200";
         if(d.status_bayar_berjalan === 'OTP (Sesuai JT)') badgeClass = "bg-emerald-100 text-emerald-700 border-emerald-200";
         else if(d.status_bayar_berjalan === 'Lunas' || d.status_bayar_berjalan === 'Recovery NPL') badgeClass = "bg-blue-100 text-blue-700 border-blue-200";
@@ -895,7 +1309,17 @@
         else if(d.status_bayar_berjalan === 'Restruktur') badgeClass = "bg-indigo-100 text-indigo-700 border-indigo-200";
         else if(d.status_bayar_berjalan === 'Byr, Ada Tunggakan') badgeClass = "bg-orange-100 text-orange-700 border-orange-200";
 
-        const badgeStatus = `<span class="px-2 py-0.5 border ${badgeClass} rounded text-[9px] uppercase tracking-wider font-bold whitespace-nowrap">${d.status_bayar_berjalan||'-'}</span>`;
+        const statusBayar = String(d.status_bayar_berjalan || '');
+        const dueStatusLabel = SD_getDueStatusLabel(d.tgl_jatuh_tempo);
+        const duePriority = dueStatusLabel ? `<small class="sd-due-priority">${dueStatusLabel}</small>` : '';
+        const statusTone = statusBayar === 'OTP (Sesuai JT)' ? 'success'
+            : statusBayar === 'Lunas' || statusBayar === 'Recovery NPL' ? 'info'
+            : statusBayar === 'OTP (Tidak Sesuai JT)' || statusBayar === 'Flow Par' ? 'warning'
+            : statusBayar === 'JT Potensi NPL' || statusBayar === 'Blm Byr, Lewat JT' ? 'danger'
+            : statusBayar === 'Realisasi Baru' ? 'teal'
+            : statusBayar === 'Restruktur' ? 'indigo'
+            : statusBayar === 'Byr, Ada Tunggakan' ? 'orange' : 'neutral';
+        const badgeStatus = `<span class="sd-status-badge sd-status-${statusTone} px-2 py-0.5 border ${badgeClass} rounded text-[9px] uppercase tracking-wider font-bold whitespace-nowrap">${statusBayar || '-'}</span>`;
         
         // HIGHLIGHT ROW JIKA JT POTENSI NPL (Garis Merah Pudar)
         let trClass = "transition border-b border-slate-100 hover:bg-slate-50";
@@ -906,40 +1330,26 @@
         return `
         <tr class="${trClass}">
           <td class="px-2 py-2 border-r text-center text-slate-400 font-mono hide-mobile sd-col-kc bg-white">${d.kode_cabang || '-'}</td>
-          <td class="px-2 py-2 border-r text-center font-mono text-slate-500 hide-mobile sd-col-rek bg-white">${d.no_rekening||'-'}</td>
-          <td class="px-3 py-2 border-r font-bold text-slate-700 truncate sd-col-nas bg-white" title="${d.nama_nasabah}"><span class="sd-debtor-name">${d.nama_nasabah||'-'}</span><span class="sd-debtor-account">${d.no_rekening||'-'}</span></td>
-          <td class="px-3 py-2 border-r text-slate-600 truncate" title="${d.alamat||''}">${cut(d.alamat, 20)||'-'}</td>
-          <td class="px-3 py-2 border-r text-slate-600 truncate" title="${d.nama_kankas||''}">${d.nama_kankas||'-'}</td>
-          <td class="px-3 py-2 border-r text-slate-600 truncate" title="${d.nama_ao||''}">${d.nama_ao||'-'}</td>
-          <td class="px-3 py-2 border-r text-slate-600 truncate">${d.deskripsi_kode_kecamatan||'-'}</td>
-          <td class="px-3 py-2 border-r text-slate-600 truncate">${d.deskripsi_kode_kelurahan||'-'}</td>
-          <td class="px-3 py-2 border-r text-center text-slate-500">${d.kode_produk||'-'}</td>
-          <td class="px-3 py-2 border-r text-center text-slate-500 font-bold">${d.tgl_jatuh_tempo||'-'}</td>
-          <td class="px-3 py-2 border-r text-center font-bold text-slate-400 bg-yellow-50/30">${d.kolek_lalu||'-'}</td>
-          <td class="px-3 py-2 border-r text-center font-bold">${d.kolek||'-'}</td>
-          <td class="px-3 py-2 border-r text-center">${d.dpd||'0'}</td>
-          <td class="px-3 py-2 border-r text-center">${d.hmp||'0'}</td>
-          <td class="px-3 py-2 border-r text-center">${d.hmb||'0'}</td>
+          <td class="px-3 py-2 border-r font-bold text-slate-700 sd-col-nas bg-white" title="${d.nama_nasabah||'-'} / ${d.no_rekening||'-'}"><span class="sd-debtor-name">${cutWords(d.nama_nasabah, 3)||'-'}</span><span class="sd-debtor-account">${d.no_rekening||'-'}</span></td>
+          <td class="px-3 py-2 border-r text-slate-600 truncate" title="${d.alamat||''}">${cut(d.alamat, 25)||'-'}</td>
+          <td class="sd-compact-cell px-3 py-2 border-r text-slate-600" title="Kankas: ${d.nama_kankas||'-'} · AO Kredit: ${d.nama_ao||'-'}"><strong>${d.nama_kankas||'-'}</strong><small class="sd-cell-detail">AO: ${cut(d.nama_ao, 15)||'-'}</small></td>
+          <td class="sd-compact-cell px-3 py-2 border-r text-slate-600" title="Kecamatan: ${d.deskripsi_kode_kecamatan||'-'} · Kelurahan: ${d.deskripsi_kode_kelurahan||'-'}"><strong>${d.deskripsi_kode_kecamatan||'-'}</strong><small class="sd-cell-detail">Kelurahan: ${d.deskripsi_kode_kelurahan||'-'}</small></td>
+          <td class="sd-compact-cell px-3 py-2 border-r text-slate-600" title="Produk: ${d.nama_produk||d.kode_produk||'-'} · Kolek closing → actual: ${d.kolek_lalu||'-'} → ${d.kolek||'Lunas'}"><strong>${cut(d.nama_produk||d.kode_produk, 18)||'-'}</strong><small class="sd-cell-detail">${d.kolek_lalu||'-'} → ${d.kolek||'Lunas'}</small></td>
+          <td class="px-3 py-2 border-r text-center text-slate-500 font-bold">${d.tgl_jatuh_tempo||'-'}${duePriority}</td>
+          <td class="sd-compact-cell px-3 py-2 border-r text-center"><strong>${d.dpd||'0'}</strong><small class="sd-cell-detail">HMP: ${d.hmp||'0'} · HMB: ${d.hmb||'0'}</small></td>
           <td class="px-3 py-2 border-r text-right text-blue-700 font-bold bg-blue-50/20">${nf.format(d.plafon||0)}</td>
           <td class="px-3 py-2 border-r text-right text-blue-700 font-bold bg-blue-50/20">${nf.format(d.nilai_ckpn||0)}</td>
-          <td class="px-3 py-2 border-r text-right text-emerald-700 font-bold bg-emerald-50/20">${nf.format(d.baki_debet_m1||0)}</td>
-          <td class="sd-baki-debet-col px-3 py-2 border-r text-right text-emerald-700 font-bold bg-emerald-50/20">${nf.format(d.baki_debet||0)}</td>
-          <td class="sd-saldo-bank-col px-3 py-2 border-r text-right text-cyan-700 font-bold bg-cyan-50/20">${nf.format(d.saldo_bank_actual||0)}</td>
-          <td class="px-3 py-2 border-r text-right text-orange-700 font-bold bg-orange-50/20">${nf.format(d.tunggakan_pokok||0)}</td>
-          <td class="px-3 py-2 border-r text-right text-orange-700 font-bold bg-orange-50/20">${nf.format(d.tunggakan_bunga||0)}</td>
-          <td class="px-3 py-2 border-r text-right text-red-600 font-bold bg-red-50/20">${nf.format(d.totung||0)}</td>
-          <td class="sd-temporary-hidden px-3 py-2 border-r text-right text-indigo-700 font-bold bg-indigo-50/20">${nf.format(d.kewajiban_angsuran||0)}</td>
+          <td class="sd-compact-cell sd-current-nominal-col px-3 py-2 border-r text-right text-emerald-700 font-bold bg-emerald-50/20"><strong>${nf.format(currentNominal)}</strong><small class="sd-cell-detail">M-1: ${nf.format(d.baki_debet_m1||0)}</small></td>
+          <td class="sd-compact-cell px-3 py-2 border-r text-right text-red-600 font-bold bg-red-50/20"><strong>${nf.format(d.totung||0)}</strong><small class="sd-cell-detail">P: ${nf.format(d.tunggakan_pokok||0)} · B: ${nf.format(d.tunggakan_bunga||0)}</small></td>
+          <td class="px-3 py-2 border-r text-right text-indigo-700 font-bold bg-indigo-50/20">${nf.format(d.kewajiban_angsuran||0)}<small class="sd-installment-detail">P ${nf.format(d.kewajiban_angsuran_pokok||0)} / B ${nf.format(d.kewajiban_angsuran_bunga||0)}</small></td>
           <td class="sd-temporary-hidden px-3 py-2 border-r text-right text-indigo-700 bg-indigo-50/20">${nf.format(d.kewajiban_angsuran_pokok||0)}</td>
           <td class="sd-temporary-hidden px-3 py-2 border-r text-right text-indigo-700 bg-indigo-50/20">${nf.format(d.kewajiban_angsuran_bunga||0)}</td>
           <td class="sd-temporary-hidden px-3 py-2 border-r text-center text-slate-600 font-mono text-[9px] bg-indigo-50/20 truncate" title="${d.va_mandiri||''}">${d.va_mandiri||'-'}</td>
           <td class="sd-temporary-hidden px-3 py-2 border-r text-center text-slate-600 font-mono text-[9px] bg-indigo-50/20 truncate" title="${d.va_permata||''}">${d.va_permata||'-'}</td>
-          <td class="px-3 py-2 border-r text-right text-slate-600">${nf.format(d.saldo_tabungan||0)}</td>
+          <td class="sd-savings-sensitive px-3 py-2 border-r text-right text-slate-600" title="${aturanSaldo.label}">${SD_canViewSavings ? `${nf.format(saldoTabungan)}<small class="sd-balance-status ${saldoStatusClass}">${saldoStatus}</small>` : ''}</td>
           
-          <td class="px-3 py-2 border-r text-center text-slate-500 bg-slate-50/50">${d.tgl_trans_lalu||'-'}</td>
-          <td class="px-3 py-2 border-r text-right text-slate-700 font-bold bg-slate-50/50">${nf.format(d.pokok_lalu||0)}</td>
-          <td class="px-3 py-2 border-r text-right text-slate-700 font-bold bg-slate-50/50">${nf.format(d.bunga_lalu||0)}</td>
-          <td class="px-3 py-2 border-r text-center text-slate-500 bg-blue-50/20">${d.tgl_trans_sekarang||'-'}</td>
-          <td class="px-3 py-2 border-r text-right text-blue-700 font-bold bg-blue-50/20">${nf.format(d.total_bayar_sekarang||0)}</td>
+          <td class="sd-compact-cell px-3 py-2 border-r text-right text-slate-700 bg-slate-50/50"><strong>P ${nf.format(d.pokok_lalu||0)} · B ${nf.format(d.bunga_lalu||0)}</strong><small class="sd-cell-detail">Tgl: ${d.tgl_trans_lalu||'-'}</small></td>
+          <td class="sd-compact-cell px-3 py-2 border-r text-right text-blue-700 bg-blue-50/20" title="Tgl transaksi: ${d.tgl_trans_sekarang||'-'}"><strong>P: ${nf.format(d.pokok_sekarang||0)}</strong><small class="sd-cell-detail">B: ${nf.format(d.bunga_sekarang||0)}</small><small class="sd-cell-detail">Tgl: ${d.tgl_trans_sekarang||'-'}</small></td>
           <td class="px-3 py-2 border-r text-center bg-blue-50/20">${badgeStatus}</td>
           
           <td class="px-3 py-2 border-r text-center text-slate-600 bg-purple-50/20 truncate font-bold sd-temporary-hidden">${d.pipeline||'-'}</td>
@@ -971,6 +1381,7 @@
   window.SD_changePage = (dir) => { let n = SD_currentPage + dir; if (n >= 1 && n <= SD_totalPage) fetchDataSD(n); };
 
   window.SD_exportExcelAll = async function() {
+      if (!SD_CAN_EXPORT) return;
       const btn = document.querySelector('.sd-export-btn');
       const original = btn.innerHTML;
       btn.innerHTML = `<div class="animate-spin h-4 w-4 border-2 border-white border-t-transparent rounded-full"></div>`;
@@ -984,6 +1395,7 @@
               search: document.getElementById('SD_search').value.trim(), totung: document.getElementById('SD_totung').value,
               hitung_berdasarkan: document.getElementById('SD_nominal_field').value,
               harian_date: document.getElementById('SD_harian_date').value, closing_date: document.getElementById('SD_closing_date').value,
+              ...SD_getAoFilterPayload(), jt_week: document.getElementById('SD_optMingguTagih').value,
               kode_group1: tsKankas.getValue(), kecamatan: tsKecamatan.getValue(), kelurahan: tsKelurahan.getValue(),
               page: 1, limit: 1000000, include_hidden_details: true
           };

@@ -74,9 +74,9 @@ class KodeController {
         $kode_kantor = $input['kode_kantor'] ?? null;
 
         try {
-            $cacheKey = 'kode_ao_kredit_' . (empty($kode_kantor) ? 'all' : $kode_kantor);
+            $cacheKey = 'kode_ao_kredit_v2_' . (empty($kode_kantor) ? 'all' : $kode_kantor);
             $data = $this->remember($cacheKey, 1800, function () use ($kode_kantor) {
-                $sql = "SELECT kode_group2, nama_ao, kode_kantor FROM ao_kredit WHERE 1=1";
+                $sql = "SELECT kode_group2, id_peg, nama_ao, kode_kantor FROM ao_kredit WHERE 1=1";
 
                 if (!empty($kode_kantor) && $kode_kantor !== '000' && $kode_kantor !== '099') {
                     $sql .= " AND kode_kantor = :kc";
