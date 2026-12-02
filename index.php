@@ -396,7 +396,7 @@ if ($isLoggedIn && $page === 'login') {
 // tetap tidak dapat dibuka langsung tanpa hak akses matrix.
 if ($isLoggedIn && !in_array($page, ['login', 'tv', 'tv_cabang'], true)) {
     try {
-        require_once __DIR__ . '/api/controllers/config/database.php';
+        require_once __DIR__ . '/api/config/database.php';
         require_once __DIR__ . '/api/helpers/rbac.php';
         rbacEnsureSchema($pdo);
         $rbacInitialUser = rbacFindUserByEmployeeId($pdo, $webAuthUser['employee_id']);
@@ -436,7 +436,7 @@ if ($isLoggedIn && !in_array($page, ['login', 'tv', 'tv_cabang'], true) && is_ar
 
 if ($isLoggedIn && in_array($page, ['tv', 'tv_cabang'], true)) {
     try {
-        require_once __DIR__ . '/api/controllers/config/database.php';
+        require_once __DIR__ . '/api/config/database.php';
         require_once __DIR__ . '/api/helpers/rbac.php';
         rbacEnsureSchema($pdo);
         $auditUser = rbacFindUserByEmployeeId($pdo, $webAuthUser['employee_id'] ?? '');

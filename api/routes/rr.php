@@ -7,7 +7,7 @@ if (!defined('API_ROUTER_ENTRY')) { http_response_code(404); exit; }
 
 // 1. Load Dependencies (Gunakan require_once ke helper pusat)
 require_once __DIR__ . '/../helpers/response.php';
-require_once __DIR__ . '/../controllers/config/database.php';
+require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../controllers/RepaymentRateController.php';
 
 // 2. Init Database (Cara Aman agar $pdo tidak null)

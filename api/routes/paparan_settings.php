@@ -3,7 +3,7 @@ if (!defined('API_ROUTER_ENTRY')) { http_response_code(404); exit; }
 
 require_once __DIR__ . '/../helpers/response.php';
 require_once __DIR__ . '/../helpers/sso_guard.php';
-require_once __DIR__ . '/../controllers/config/database.php';
+require_once __DIR__ . '/../config/database.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     sendResponse(405, 'Gunakan metode POST.');

@@ -1,7 +1,7 @@
 <?php
 if (!defined('API_ROUTER_ENTRY')) { http_response_code(404); exit; }
 
-require_once __DIR__ . '/../controllers/config/database.php';
+require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../helpers/rbac.php';
 require_once __DIR__ . '/../controllers/KomitmenController.php';
 

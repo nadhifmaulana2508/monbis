@@ -413,7 +413,7 @@ if (in_array($endpoint, ['update-profile', 'change-password'], true) && $method 
         sendResponse(503, 'Validasi keamanan akun sedang tidak tersedia. Silakan coba lagi.');
     }
     if ($endpoint === 'change-password') {
-        require_once __DIR__ . '/../controllers/config/database.php';
+        require_once __DIR__ . '/../config/database.php';
         require_once __DIR__ . '/../helpers/rbac.php';
         rbacEnsureSchema($pdo);
     }

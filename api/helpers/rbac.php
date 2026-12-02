@@ -383,7 +383,7 @@ function rbacSimpegPdo(): PDO
         return $simpegPdo;
     }
 
-    require_once __DIR__ . '/../controllers/config/database_simpeg.php';
+    require_once __DIR__ . '/../config/database_simpeg.php';
     if (!($pdoSimpeg instanceof PDO)) {
         throw new RuntimeException('Koneksi database Simpeg belum tersedia.');
     }
