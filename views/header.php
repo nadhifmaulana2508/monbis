@@ -34,10 +34,33 @@
   <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css" rel="stylesheet">
   <link href="https://cdn.jsdelivr.net/npm/flowbite@3.1.2/dist/flowbite.min.css" rel="stylesheet" />
   <script src="https://cdn.jsdelivr.net/npm/flowbite@3.1.2/dist/flowbite.min.js"></script>
+  <style>
+    :root { --monbis-scrollbar-thumb:#cbd5e1; --monbis-scrollbar-hover:#94a3b8; }
+    :root[data-monbis-theme="dark"] { --monbis-scrollbar-thumb:#475569; --monbis-scrollbar-hover:#64748b; }
+    :is(body, #sidebar, main),
+    :is(body, #sidebar, main) * {
+      scrollbar-width:thin !important;
+      scrollbar-color:var(--monbis-scrollbar-thumb) transparent !important;
+    }
+    :is(body, #sidebar, main)::-webkit-scrollbar,
+    :is(body, #sidebar, main) *::-webkit-scrollbar { width:3px !important; height:3px !important; }
+    :is(body, #sidebar, main) *::-webkit-scrollbar-track,
+    :is(body, #sidebar, main)::-webkit-scrollbar-track { background:transparent !important; }
+    :is(body, #sidebar, main) *::-webkit-scrollbar-thumb,
+    :is(body, #sidebar, main)::-webkit-scrollbar-thumb {
+      border-radius:3px !important;
+      background:var(--monbis-scrollbar-thumb) !important;
+    }
+    :is(body, #sidebar, main) *::-webkit-scrollbar-thumb:hover,
+    :is(body, #sidebar, main)::-webkit-scrollbar-thumb:hover { background:var(--monbis-scrollbar-hover) !important; }
+    :is(body, #sidebar, main) *::-webkit-scrollbar-corner,
+    :is(body, #sidebar, main)::-webkit-scrollbar-corner { background:transparent !important; }
+  </style>
   <?php if (($page ?? '') === 'login'): ?>
     <link rel="stylesheet" href="./assets/css/login.css?v=3">
     <script src="./assets/js/login-showcase.js?v=1" defer></script>
   <?php endif; ?>
+  <?php if (!in_array(($page ?? ''), ['login', 'tv', 'tv_cabang'], true)) require __DIR__ . '/components/sidebar_behavior.php'; ?>
   <title>MONBIS</title>
 </head>
 <body class="bg-sky-50<?= !empty($forcePasswordChange) ? ' monbis-force-password-change' : '' ?>">
