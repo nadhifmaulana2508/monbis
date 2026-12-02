@@ -9,6 +9,9 @@ docs/*
 !docs/prd-refactor-ui.md
 !docs/prd-migrasi-php-react.md
 !docs/react-server-build.md
+!docs/prd-ui-consistency.md
+!docs/prd-cs-call.md
+!docs/prd-simulasi-proyeksi-rr-npl.md
 
 api-tests
 
