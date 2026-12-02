@@ -356,12 +356,13 @@ class KreditController {
                 $realisasiSql = "
                     SELECT n.kode_cabang, n.kode_group1,
                            COUNT(DISTINCT n.no_rekening) AS noa_realisasi,
-                           SUM(COALESCE(n.saldo_bank, 0)) AS saldo_bank
+                           SUM(COALESCE(n.jml_pinjaman, 0)) AS nominal_realisasi
                     FROM nominatif n
                     WHERE n.created = :realisasi_snapshot_date
-                      AND n.tgl_realisasi > :realisasi_closing_date
-                      AND n.tgl_realisasi <= :realisasi_harian_date
-                      AND UPPER(TRIM(COALESCE(n.status_restruk, ''))) = 'NON RESTRUK'
+                      AND STR_TO_DATE(REPLACE(CAST(n.tgl_realisasi AS CHAR), '-', ''), '%Y%m%d')
+                          > STR_TO_DATE(:realisasi_closing_date, '%Y-%m-%d')
+                      AND STR_TO_DATE(REPLACE(CAST(n.tgl_realisasi AS CHAR), '-', ''), '%Y%m%d')
+                          <= STR_TO_DATE(:realisasi_harian_date, '%Y-%m-%d')
                       {$portfolioFilterSql}
                       AND TRIM(COALESCE(n.no_rekening, '')) <> ''
                     GROUP BY n.kode_cabang, n.kode_group1
@@ -391,7 +392,7 @@ class KreditController {
                         $saldoBankRealisasiByUnit[$unitKey] = ['noa' => 0, 'nominal' => 0.0];
                     }
                     $saldoBankRealisasiByUnit[$unitKey]['noa'] += (int)$realisasiRow['noa_realisasi'];
-                    $saldoBankRealisasiByUnit[$unitKey]['nominal'] += (float)$realisasiRow['saldo_bank'];
+                    $saldoBankRealisasiByUnit[$unitKey]['nominal'] += (float)$realisasiRow['nominal_realisasi'];
                 }
 
                 $closingSnapshotFilter = buildBankFilters($b, 'c');
@@ -484,7 +485,9 @@ class KreditController {
                 'saldo_bank_closing' => 0,
                 'saldo_bank_actual'  => 0,
                 'nominal_closing' => 0,
-                'nominal_actual'  => 0
+                'nominal_actual'  => 0,
+                'portofolio_closing' => 0,
+                'portofolio_harian'  => 0
             ];
 
             $cleanedRows = [];
@@ -567,6 +570,8 @@ class KreditController {
                 $grandTotal['saldo_bank_actual']  += $saldoActual;
                 $grandTotal['nominal_closing'] += $saldoClosing;
                 $grandTotal['nominal_actual']  += $saldoActual;
+                $grandTotal['portofolio_closing'] += $saldoClosing;
+                $grandTotal['portofolio_harian']  += $saldoActual;
             }
 
             sendResponse(200, "Sukses Realisasi & Growth ($displayMode)", [
@@ -598,6 +603,26 @@ class KreditController {
         $limit  = isset($b['limit']) ? max(1, (int)$b['limit']) : 20;
         $offset = ($page - 1) * $limit;
 
+        // kode_group2 pada data rekening bisa berisi kode AO atau id_peg.
+        // Satukan keduanya sebagai key lookup supaya join tidak menggandakan detail.
+        $aoMasterSql = "(
+            SELECT ao_names.kode_kantor, ao_names.ao_key, MAX(ao_names.nama_ao) AS nama_ao
+            FROM (
+                SELECT LPAD(CAST(ao.kode_kantor AS CHAR), 3, '0') AS kode_kantor,
+                       NULLIF(TRIM(CAST(ao.kode_group2 AS CHAR)), '') AS ao_key,
+                       NULLIF(TRIM(ao.nama_ao), '') AS nama_ao
+                FROM ao_kredit ao
+                WHERE NULLIF(TRIM(CAST(ao.kode_group2 AS CHAR)), '') IS NOT NULL
+                UNION ALL
+                SELECT LPAD(CAST(ao.kode_kantor AS CHAR), 3, '0') AS kode_kantor,
+                       NULLIF(TRIM(CAST(ao.id_peg AS CHAR)), '') AS ao_key,
+                       NULLIF(TRIM(ao.nama_ao), '') AS nama_ao
+                FROM ao_kredit ao
+                WHERE NULLIF(TRIM(CAST(ao.id_peg AS CHAR)), '') IS NOT NULL
+            ) ao_names
+            GROUP BY ao_names.kode_kantor, ao_names.ao_key
+        ) ao";
+
         if (strtolower(trim((string)($b['nominal_field'] ?? ''))) === 'saldo_bank' && (string)$kode_trans === '110') {
             $filterData = buildBankFilters($b, 'n');
             $filterSql = str_replace(
@@ -615,9 +640,10 @@ class KreditController {
             $paramsBind[':harian_date'] = $harian_date;
 
             $where = "WHERE n.created = :snapshot_date
-                      AND n.tgl_realisasi > :closing_date
-                      AND n.tgl_realisasi <= :harian_date
-                      AND UPPER(TRIM(COALESCE(n.status_restruk, ''))) = 'NON RESTRUK'
+                      AND STR_TO_DATE(REPLACE(CAST(n.tgl_realisasi AS CHAR), '-', ''), '%Y%m%d')
+                          > STR_TO_DATE(:closing_date, '%Y-%m-%d')
+                      AND STR_TO_DATE(REPLACE(CAST(n.tgl_realisasi AS CHAR), '-', ''), '%Y%m%d')
+                          <= STR_TO_DATE(:harian_date, '%Y-%m-%d')
                       AND TRIM(COALESCE(n.no_rekening, '')) <> '' {$filterSql}";
 
             try {
@@ -628,15 +654,17 @@ class KreditController {
 
                 $detailSql = "
                     SELECT n.no_rekening, n.nama_nasabah,
-                           n.saldo_bank AS plafond, n.baki_debet,
+                           n.jml_pinjaman AS plafond, n.baki_debet,
                            n.tgl_realisasi, n.tgl_jatuh_tempo,
                            n.kode_cabang AS kode_cabang, 110 AS kode_trans,
                            COALESCE(k.deskripsi_group1, COALESCE(NULLIF(TRIM(n.kode_group1), ''), CONCAT(n.kode_cabang, '000'))) AS nama_kankas,
-                           COALESCE(ao.nama_ao, n.kode_group2) AS nama_ao,
+                           COALESCE(NULLIF(TRIM(ao.nama_ao), ''), '-') AS nama_ao,
                            n.alamat
                     FROM nominatif n
                     LEFT JOIN kankas k ON k.kode_group1 = COALESCE(NULLIF(TRIM(n.kode_group1), ''), CONCAT(n.kode_cabang, '000'))
-                    LEFT JOIN ao_kredit ao ON n.kode_group2 = ao.kode_group2 AND n.kode_cabang = ao.kode_kantor
+                    LEFT JOIN {$aoMasterSql}
+                        ON ao.kode_kantor = LPAD(CAST(n.kode_cabang AS CHAR), 3, '0')
+                        AND ao.ao_key = NULLIF(TRIM(CAST(n.kode_group2 AS CHAR)), '')
                     {$where}
                     ORDER BY n.tgl_realisasi DESC, n.no_rekening ASC
                     LIMIT :limit OFFSET :offset
@@ -719,7 +747,7 @@ class KreditController {
                     t1.kode_trans,
                     
                     COALESCE(k.deskripsi_group1, COALESCE(NULLIF(t1.kode_group1, ''), CONCAT(t1.kode_kantor, '000'))) AS nama_kankas,
-                    COALESCE(ao.nama_ao, t1.kode_group2) AS nama_ao,
+                    COALESCE(NULLIF(TRIM(ao.nama_ao), ''), '-') AS nama_ao,
                     t1.alamat
                 FROM update_realisasi_kredit t1
                 LEFT JOIN (
@@ -728,7 +756,9 @@ class KreditController {
                     WHERE created = :actual_snapshot_date
                 ) n_actual ON n_actual.no_rekening = t1.no_rekening
                 LEFT JOIN kankas k ON k.kode_group1 = COALESCE(NULLIF(t1.kode_group1, ''), CONCAT(t1.kode_kantor, '000'))
-                LEFT JOIN ao_kredit ao ON t1.kode_group2 = ao.kode_group2 AND t1.kode_kantor = ao.kode_kantor
+                LEFT JOIN {$aoMasterSql}
+                    ON ao.kode_kantor = LPAD(CAST(t1.kode_kantor AS CHAR), 3, '0')
+                    AND ao.ao_key = NULLIF(TRIM(CAST(t1.kode_group2 AS CHAR)), '')
                 $where
                 {$filterSql}
                 ORDER BY t1.tanggal_realisasi DESC, t1.no_rekening ASC
