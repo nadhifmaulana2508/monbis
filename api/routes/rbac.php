@@ -21,6 +21,9 @@ switch ($type) {
     case 'me':
         $controller->me();
         break;
+    case 'authorize_report_export':
+        $controller->authorizeReportExport($body);
+        break;
     case 'bootstrap':
         $controller->bootstrap();
         break;

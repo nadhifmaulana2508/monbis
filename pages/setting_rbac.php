@@ -68,14 +68,14 @@ mb_ui_assets('.');
       <div class="rbac-user-list" id="rbacUserList"></div>
     </div>
 
-    <div class="rbac-note" id="rbacRoleNote">Akses jabatan adalah lapisan kedua. Jika belum disimpan, pegawai mengikuti akses divisinya.</div>
-    <div class="rbac-note" id="rbacDivisionNote" hidden>Akses divisi menjadi dasar. Jabatan menimpa divisi, lalu pengaturan pegawai menjadi prioritas paling tinggi.</div>
-    <div class="rbac-note" id="rbacUserNote" hidden>Matrix menampilkan akses efektif pegawai. Simpan untuk membuat override pegawai; reset mengembalikan ke jabatan dan divisi.</div>
+    <div class="rbac-note" id="rbacRoleNote">Akses jabatan adalah lapisan kedua. Izin melihat status dan nominal tabungan Search Debitur/CS Call hanya diatur pada tab Per Divisi.</div>
+    <div class="rbac-note" id="rbacDivisionNote" hidden>Akses menu divisi dapat ditimpa jabatan atau pegawai. Izin status dan nominal tabungan Search Debitur/CS Call khusus mengikuti pengaturan divisi.</div>
+    <div class="rbac-note" id="rbacUserNote" hidden>Matrix menampilkan akses efektif pegawai. Simpan untuk membuat override pegawai; reset mengembalikan ke jabatan dan divisi. Izin tabungan Search Debitur/CS Call mengikuti pengaturan Per Divisi.</div>
 
     <div class="rbac-table-wrap">
       <table class="rbac-table">
-        <thead><tr><th>Fitur / halaman</th><th>Kelompok</th><th class="rbac-access-col">Akses</th></tr></thead>
-        <tbody id="rbacFeatureBody"><tr><td colspan="3" class="rbac-empty">Menyiapkan daftar fitur...</td></tr></tbody>
+        <thead><tr><th>Fitur / halaman</th><th>Kelompok</th><th class="rbac-access-col">Akses</th><th class="rbac-access-col">Ekspor rekap</th><th class="rbac-access-col">Ekspor detail</th><th class="rbac-access-col">Status &amp; nominal tabungan (per divisi)</th></tr></thead>
+        <tbody id="rbacFeatureBody"><tr><td colspan="6" class="rbac-empty">Menyiapkan daftar fitur...</td></tr></tbody>
       </table>
     </div>
 
@@ -98,10 +98,12 @@ mb_ui_assets('.');
   .rbac-toolbar{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;flex-wrap:wrap}.rbac-toolbar__fields{display:flex;align-items:flex-end;gap:8px;min-width:0}.rbac-field{display:flex;flex-direction:column;gap:5px;min-width:270px}.rbac-field--small{min-width:150px}.rbac-field--wide{min-width:290px}.rbac-field span{padding-left:1px;color:#627c93;font-size:8px;font-weight:900;letter-spacing:.06em;text-transform:uppercase}.rbac-field select,.rbac-field input{height:36px;min-width:0;border:1px solid #cbdbe7;border-radius:8px;padding:0 10px;background:#fbfdff;color:#173b5b;font:750 10px Roboto,"Segoe UI",sans-serif;outline:0}.rbac-field select:focus,.rbac-field input:focus{border-color:#6ea5e7;box-shadow:0 0 0 3px rgba(21,101,216,.1)}.rbac-button{min-height:36px;padding:0 11px;border:1px solid transparent;border-radius:8px;font:850 10px Roboto,"Segoe UI",sans-serif;cursor:pointer;transition:background .15s,border-color .15s,color .15s}.rbac-button:disabled{opacity:.55;cursor:not-allowed}.rbac-button--quiet{border-color:#cadbe8;background:#fff;color:#416078}.rbac-button--quiet:hover{border-color:#8db3d5;background:#f2f8fd}.rbac-button--primary{background:var(--rbac-blue);color:#fff;box-shadow:0 4px 10px rgba(21,101,216,.18)}.rbac-button--primary:hover{background:#0e56bd}.rbac-button--danger{border-color:#f1b8b8;background:#fff7f7;color:#b42318}.rbac-button--danger:hover{background:#fff0f0}
   .rbac-combobox{position:relative;width:100%}.rbac-combobox__input{width:100%;height:36px;box-sizing:border-box}.rbac-combobox__options{position:absolute;top:calc(100% + 4px);left:0;right:0;z-index:20;max-height:260px;overflow:auto;border:1px solid #cbdbe7;border-radius:8px;background:#fff;box-shadow:0 10px 24px rgba(19,54,79,.14);padding:4px}.rbac-combobox__option{display:block;width:100%;border:0;border-radius:6px;background:transparent;color:#173b5b;text-align:left;padding:9px 10px;font:750 10px Roboto,"Segoe UI",sans-serif;cursor:pointer}.rbac-combobox__option:hover,.rbac-combobox__option:focus{background:#edf4fb;color:var(--rbac-blue);outline:0}.rbac-combobox__empty{padding:9px 10px;color:#7890a2;font-size:9px}
   .rbac-note{margin:11px 0;padding:9px 10px;border-left:3px solid #91b7df;background:#f5f9fd;color:#567188;font-size:9px;line-height:1.45}.rbac-user-picker{margin-top:12px;border:1px solid var(--rbac-line);border-radius:9px;background:#fbfdff}.rbac-user-picker__head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 10px;border-bottom:1px solid var(--rbac-line);font-size:10px}.rbac-link-button{border:0;background:transparent;color:var(--rbac-blue);font:800 9px Roboto,"Segoe UI",sans-serif;cursor:pointer}.rbac-user-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;max-height:190px;overflow:auto;padding:7px}.rbac-user-option{display:flex;align-items:center;gap:8px;min-width:0;padding:8px;border:1px solid transparent;border-radius:7px;background:#fff;cursor:pointer}.rbac-user-option:hover{border-color:#cfe0ed;background:#f6faff}.rbac-user-option input{width:16px;height:16px;flex:0 0 auto;accent-color:var(--rbac-blue)}.rbac-user-option__text{display:flex;flex-direction:column;min-width:0}.rbac-user-option strong,.rbac-user-option small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.rbac-user-option strong{font-size:9px}.rbac-user-option small{color:#7890a2;font-size:8px}.rbac-selection-info{padding-bottom:9px;color:#5c7690;font-size:9px;font-weight:750;white-space:nowrap}
-  .rbac-table-wrap{max-height:calc(100vh - 330px);min-height:290px;overflow:auto;border:1px solid var(--rbac-line);border-radius:9px;scrollbar-color:#b3c5d1 #f4f7f9;scrollbar-width:thin}.rbac-table{width:100%;min-width:560px;border-collapse:separate;border-spacing:0;table-layout:fixed}.rbac-table th,.rbac-table td{border-right:1px solid var(--rbac-line);border-bottom:1px solid var(--rbac-line)}.rbac-table th:last-child,.rbac-table td:last-child{border-right:0}.rbac-table thead{position:sticky;top:0;z-index:2}.rbac-table th{height:33px;padding:6px 9px;background:#edf4fb;color:#45647d;text-align:left;font-size:9px;font-weight:900}.rbac-table th:nth-child(1){width:52%}.rbac-table th:nth-child(2){width:34%}.rbac-table th:nth-child(3){width:14%;text-align:center}.rbac-table td{height:35px;padding:6px 9px;background:#fff;font-size:9px}.rbac-table tbody tr:nth-child(even) td{background:#fbfdff}.rbac-table tbody tr:hover td{background:#f2f8fe}.rbac-table td:first-child{font-weight:800}.rbac-table td:nth-child(2){color:#6c8498;font-size:8px}.rbac-access-col{text-align:center!important}.rbac-check{display:grid;place-items:center}.rbac-check input{width:17px;height:17px;accent-color:var(--rbac-blue);cursor:pointer}.rbac-module-row td{background:#eaf3ff!important;color:#234d78;font-weight:900}.rbac-module-toggle{display:flex;align-items:center;gap:8px;cursor:pointer}.rbac-module-toggle input{width:17px;height:17px;accent-color:var(--rbac-blue);cursor:pointer}.rbac-module-toggle__text{display:flex;flex-direction:column;gap:2px}.rbac-module-toggle__text strong{font-size:9px}.rbac-module-toggle__text small{color:#6c8498;font-size:8px;font-weight:700}.rbac-module-status{color:#52708a;font-size:8px;font-weight:850}.rbac-feature-name{padding-left:24px!important}.rbac-empty{text-align:center!important;color:#7890a2!important;height:120px!important}.rbac-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 2px 1px;color:#6c8498;font-size:9px;font-weight:800}.rbac-footer__actions{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+  .rbac-table-wrap{max-height:calc(100vh - 330px);min-height:290px;overflow:auto;border:1px solid var(--rbac-line);border-radius:9px;scrollbar-color:#b3c5d1 #f4f7f9;scrollbar-width:thin}.rbac-table{width:100%;min-width:600px;border-collapse:separate;border-spacing:0;table-layout:fixed}.rbac-table th,.rbac-table td{border-right:1px solid var(--rbac-line);border-bottom:1px solid var(--rbac-line)}.rbac-table th:last-child,.rbac-table td:last-child{border-right:0}.rbac-table thead{position:sticky;top:0;z-index:2}.rbac-table th{height:33px;padding:6px 9px;background:#edf4fb;color:#45647d;text-align:left;font-size:9px;font-weight:900}.rbac-table th:nth-child(1){width:45%}.rbac-table th:nth-child(2){width:28%}.rbac-table th:nth-child(3){width:13%;text-align:center}.rbac-table th:nth-child(4){width:14%;text-align:center}.rbac-table td{height:35px;padding:6px 9px;background:#fff;font-size:9px}.rbac-table tbody tr:nth-child(even) td{background:#fbfdff}.rbac-table tbody tr:hover td{background:#f2f8fe}.rbac-table td:first-child{font-weight:800}.rbac-table td:nth-child(2){color:#6c8498;font-size:8px}.rbac-access-col{text-align:center!important}.rbac-check{display:grid;place-items:center}.rbac-check input{width:17px;height:17px;accent-color:var(--rbac-blue);cursor:pointer}.rbac-export-empty{color:#9aa9b5;font-size:10px}.rbac-module-row td{background:#eaf3ff!important;color:#234d78;font-weight:900}.rbac-module-toggle{display:flex;align-items:center;gap:8px;cursor:pointer}.rbac-module-toggle input{width:17px;height:17px;accent-color:var(--rbac-blue);cursor:pointer}.rbac-module-toggle__text{display:flex;flex-direction:column;gap:2px}.rbac-module-toggle__text strong{font-size:9px}.rbac-module-toggle__text small{color:#6c8498;font-size:8px;font-weight:700}.rbac-module-status{color:#52708a;font-size:8px;font-weight:850}.rbac-feature-name{padding-left:24px!important}.rbac-empty{text-align:center!important;color:#7890a2!important;height:120px!important}.rbac-footer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 2px 1px;color:#6c8498;font-size:9px;font-weight:800}.rbac-footer__actions{display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}
+  .rbac-table{min-width:720px}.rbac-table th:nth-child(1){width:38%}.rbac-table th:nth-child(2){width:22%}.rbac-table th:nth-child(3){width:10%}.rbac-table th:nth-child(4){width:15%;text-align:center}.rbac-table th:nth-child(5){width:15%;text-align:center}
   .rbac-toast-region{position:fixed;right:18px;bottom:18px;z-index:1200;display:grid;gap:8px;width:min(340px,calc(100vw - 36px));pointer-events:none}.rbac-toast{border:1px solid #dce6ed;border-left:3px solid #6c8498;border-radius:9px;background:#fff;color:#17324d;box-shadow:0 10px 28px rgba(19,54,79,.16);padding:11px 13px;font-size:10px;font-weight:750;line-height:1.45;opacity:0;transform:translateY(8px);transition:opacity .16s ease,transform .16s ease}.rbac-toast.is-visible{opacity:1;transform:translateY(0)}.rbac-toast--success{border-left-color:#0b8f61}.rbac-toast--error{border-left-color:#c0392b;color:#8d241b}.rbac-toast--info{border-left-color:var(--rbac-blue)}
   @media(max-width:700px){#rbacPage{padding:8px}.rbac-header{align-items:flex-start;flex-direction:column;padding:13px}.rbac-heading h1{font-size:18px}.rbac-state{align-self:stretch;text-align:left}.rbac-panel{padding:10px}.rbac-toolbar__fields{width:100%;flex-direction:column;align-items:stretch}.rbac-field,.rbac-field--small,.rbac-field--wide{width:100%;min-width:0}.rbac-user-list{grid-template-columns:1fr}.rbac-table-wrap{max-height:calc(100vh - 410px);min-height:260px}.rbac-footer{align-items:flex-start;flex-direction:column}.rbac-footer__actions{width:100%}.rbac-footer__actions .rbac-button{flex:1}}
-  @media(max-width:400px){.rbac-tab{padding:0 9px;font-size:9px}.rbac-table{min-width:500px}.rbac-table th:nth-child(1){width:48%}.rbac-table th:nth-child(2){width:38%}}
+  .rbac-table{min-width:820px}.rbac-table th:nth-child(1){width:33%}.rbac-table th:nth-child(2){width:21%}.rbac-table th:nth-child(3){width:9%;text-align:center}.rbac-table th:nth-child(4),.rbac-table th:nth-child(5){width:12%;text-align:center}.rbac-table th:nth-child(6){width:13%;text-align:center}
+  @media(max-width:400px){.rbac-tab{padding:0 9px;font-size:9px}.rbac-table{min-width:860px}.rbac-table th:nth-child(1){width:29%}.rbac-table th:nth-child(2){width:18%}.rbac-table th:nth-child(3){width:8%}.rbac-table th:nth-child(4),.rbac-table th:nth-child(5){width:12%}.rbac-table th:nth-child(6){width:21%}}
 </style>
 
 <script>
@@ -110,7 +112,7 @@ mb_ui_assets('.');
   const ADMIN_EMPLOYEE_ID = '102-119';
   const ADMIN_MATRIX_FEATURE = 'page:setting_rbac';
   const el = id => document.getElementById(id);
-  const state = { mode:'role', menus:[], roles:[], roleOptions:[], offices:[], divisions:[], divisionOptions:[], users:[], selectedUsers:new Set(), currentKeys:new Set(), roleMatrix:null, userMatrix:null };
+  const state = { mode:'role', menus:[], roles:[], roleOptions:[], offices:[], divisions:[], divisionOptions:[], users:[], selectedUsers:new Set(), currentKeys:new Set(), exportKeys:new Set(), detailExportKeys:new Set(), savingsKeys:new Set(), roleMatrix:null, userMatrix:null };
   const escapeHtml = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[char]));
   const headers = () => ({ 'Content-Type':'application/json' });
   const setState = (text, status = '') => { const node = el('rbacState'); node.textContent = text; node.dataset.state = status; };
@@ -131,6 +133,9 @@ mb_ui_assets('.');
   const selectedRole = () => { const role = state.roles.find(item => `${item.job_position}|${item.group_jabatan}` === el('rbacRoleSelect').value); return role || state.roles[0] || {job_position:'',group_jabatan:'',kode:'*'}; };
   const selectedUserIds = () => [...state.selectedUsers];
   const featureKeys = () => [...el('rbacFeatureBody').querySelectorAll('input[data-feature-key]:checked')].map(input => input.dataset.featureKey);
+  const exportFeatureKeys = () => [...state.exportKeys].filter(key => key !== 'page:search_debitur');
+  const detailExportFeatureKeys = () => [...state.detailExportKeys];
+  const savingsFeatureKeys = () => [...el('rbacFeatureBody').querySelectorAll('input[data-savings-feature-key]:checked')].map(input => input.dataset.savingsFeatureKey);
   const isVisibleMatrixFeature = () => true;
 
   async function post(body) {
@@ -290,6 +295,9 @@ mb_ui_assets('.');
 
   function renderMatrix(rows = []) {
     const granted = new Set(rows.filter(row => Number(row.can_view) === 1).map(row => row.feature_key));
+    state.exportKeys = new Set(rows.filter(row => Number(row.can_export) === 1).map(row => row.feature_key));
+    state.detailExportKeys = new Set(rows.filter(row => Number(row.can_export_detail) === 1).map(row => row.feature_key));
+    state.savingsKeys = new Set(rows.filter(row => Number(row.can_view_savings) === 1).map(row => row.feature_key));
     state.currentKeys = granted;
     const groups = new Map();
     state.menus.forEach(menu => {
@@ -302,13 +310,25 @@ mb_ui_assets('.');
       const visibleMenus = menus.filter(isVisibleMatrixFeature);
       const grantedCount = visibleMenus.filter(menu => granted.has(menu.feature_key)).length;
       const moduleHidden = visibleMenus.length ? '' : ' hidden';
-      markup += `<tr class="rbac-module-row"${moduleHidden}><td colspan="2"><label class="rbac-module-toggle"><input type="checkbox" data-module-toggle data-module-key="${escapeHtml(moduleName)}" ${visibleMenus.length > 0 && grantedCount === visibleMenus.length ? 'checked' : ''} aria-label="Akses semua menu ${escapeHtml(moduleName)}"><span class="rbac-module-toggle__text"><strong>Menu ${escapeHtml(moduleName)}</strong><small>${visibleMenus.length} halaman</small></span></label></td><td class="rbac-access-col"><span class="rbac-module-status" data-module-status="${escapeHtml(moduleName)}">${grantedCount}/${visibleMenus.length}</span></td></tr>`;
+      markup += `<tr class="rbac-module-row"${moduleHidden}><td colspan="2"><label class="rbac-module-toggle"><input type="checkbox" data-module-toggle data-module-key="${escapeHtml(moduleName)}" ${visibleMenus.length > 0 && grantedCount === visibleMenus.length ? 'checked' : ''} aria-label="Akses semua menu ${escapeHtml(moduleName)}"><span class="rbac-module-toggle__text"><strong>Menu ${escapeHtml(moduleName)}</strong><small>${visibleMenus.length} halaman</small></span></label></td><td class="rbac-access-col"><span class="rbac-module-status" data-module-status="${escapeHtml(moduleName)}">${grantedCount}/${visibleMenus.length}</span></td><td class="rbac-access-col"></td><td class="rbac-access-col"></td><td class="rbac-access-col"></td></tr>`;
       markup += menus.map(menu => {
         const visible = isVisibleMatrixFeature(menu);
-        return `<tr${visible ? '' : ' hidden'}><td class="rbac-feature-name">${escapeHtml(menu.feature_label)}</td><td>${escapeHtml(moduleName)}</td><td class="rbac-access-col"><label class="rbac-check"><input type="checkbox" data-feature-key="${escapeHtml(menu.feature_key)}" data-module-key="${escapeHtml(moduleName)}" data-matrix-visible="${visible ? '1' : '0'}" ${granted.has(menu.feature_key) ? 'checked' : ''} aria-label="Akses ${escapeHtml(menu.feature_label)}"></label></td></tr>`;
+        const supportsSummaryExport = ['page:report_npl', 'page:report_recovery_npl', 'page:report_mutasi_kredit'].includes(menu.feature_key);
+        const supportsDetailExport = ['page:report_recovery_npl', 'page:report_mutasi_kredit'].includes(menu.feature_key);
+        const supportsSavingsView = state.mode === 'division' && ['page:search_debitur', 'page:cs_call'].includes(menu.feature_key);
+        let exportControl = supportsSummaryExport
+          ? `<label class="rbac-check"><input type="checkbox" data-export-feature-key="${escapeHtml(menu.feature_key)}" ${state.exportKeys.has(menu.feature_key) ? 'checked' : ''} aria-label="Izin ekspor rekap ${escapeHtml(menu.feature_label)}"></label>`
+          : '<span class="rbac-export-empty" aria-hidden="true">—</span>';
+        const detailExportControl = supportsDetailExport
+          ? `<label class="rbac-check"><input type="checkbox" data-detail-export-feature-key="${escapeHtml(menu.feature_key)}" ${state.detailExportKeys.has(menu.feature_key) ? 'checked' : ''} aria-label="Izin ekspor detail ${escapeHtml(menu.feature_label)}"></label>`
+          : '<span class="rbac-export-empty" aria-hidden="true">—</span>';
+        const savingsControl = supportsSavingsView
+          ? `<label class="rbac-check"><input type="checkbox" data-savings-feature-key="${escapeHtml(menu.feature_key)}" ${state.savingsKeys.has(menu.feature_key) ? 'checked' : ''} aria-label="Lihat status dan nominal tabungan ${escapeHtml(menu.feature_label)}"></label>`
+          : '<span class="rbac-export-empty" aria-hidden="true">—</span>';
+        return `<tr${visible ? '' : ' hidden'}><td class="rbac-feature-name">${escapeHtml(menu.feature_label)}</td><td>${escapeHtml(moduleName)}</td><td class="rbac-access-col"><label class="rbac-check"><input type="checkbox" data-feature-key="${escapeHtml(menu.feature_key)}" data-module-key="${escapeHtml(moduleName)}" data-matrix-visible="${visible ? '1' : '0'}" ${granted.has(menu.feature_key) ? 'checked' : ''} aria-label="Akses ${escapeHtml(menu.feature_label)}"></label></td><td class="rbac-access-col">${exportControl}</td><td class="rbac-access-col">${detailExportControl}</td><td class="rbac-access-col">${savingsControl}</td></tr>`;
       }).join('');
     });
-    el('rbacFeatureBody').innerHTML = markup || '<tr><td colspan="3" class="rbac-empty">Daftar fitur belum tersedia.</td></tr>';
+    el('rbacFeatureBody').innerHTML = markup || '<tr><td colspan="6" class="rbac-empty">Daftar fitur belum tersedia.</td></tr>';
     const visibleCount = state.menus.filter(isVisibleMatrixFeature).length;
     el('rbacFeatureCount').textContent = `${visibleCount} fitur ditampilkan dari ${state.menus.length}`;
     syncModuleToggles();
@@ -390,22 +410,25 @@ mb_ui_assets('.');
 
   async function save() {
     const keys = featureKeys();
+    const exportKeys = exportFeatureKeys();
+    const detailExportKeys = detailExportFeatureKeys();
+    const savingsKeys = savingsFeatureKeys();
     const button = el('rbacSave');
     button.disabled = true;
     try {
       if (state.mode === 'role') {
         const role = selectedRole();
-        await post({type:'save_role', scope_type:'jabatan', job_position:role.job_position, group_jabatan:role.group_jabatan, kode_kantor:el('rbacOfficeSelect').value, feature_keys:keys});
+        await post({type:'save_role', scope_type:'jabatan', job_position:role.job_position, group_jabatan:role.group_jabatan, kode_kantor:el('rbacOfficeSelect').value, feature_keys:keys, export_feature_keys:exportKeys, detail_export_feature_keys:detailExportKeys});
       } else if (state.mode === 'division') {
         const unit = el('rbacDivisionSelect').value;
         if (!unit) throw new Error('Pilih divisi terlebih dahulu.');
-        await post({type:'save_role', scope_type:'divisi', unit_kerja:unit, kode_kantor:'*', feature_keys:keys});
+        await post({type:'save_role', scope_type:'divisi', unit_kerja:unit, kode_kantor:'*', feature_keys:keys, export_feature_keys:exportKeys, detail_export_feature_keys:detailExportKeys, savings_feature_keys:savingsKeys});
       } else {
         const ids = selectedUserIds();
         if (!ids.length) throw new Error('Pilih minimal satu ID pegawai.');
         const includesAdmin = ids.includes(ADMIN_EMPLOYEE_ID);
         const sharedKeys = includesAdmin ? keys.filter(key => key !== ADMIN_MATRIX_FEATURE) : keys;
-        const payload = {type:'save_users', employee_ids:ids, feature_keys:sharedKeys};
+        const payload = {type:'save_users', employee_ids:ids, feature_keys:sharedKeys, export_feature_keys:exportKeys, detail_export_feature_keys:detailExportKeys};
         if (includesAdmin) payload.employee_feature_keys = {[ADMIN_EMPLOYEE_ID]:keys};
         await post(payload);
       }
@@ -437,7 +460,7 @@ mb_ui_assets('.');
       state.divisions = data.divisions || [];
       state.users = data.users || [];
       renderRoles(); renderOffices(); renderDivisions(); renderUsers(); renderMatrix([]); await loadMatrix();
-    } catch (error) { setState(error.message, 'error'); showToast(error.message, 'error'); el('rbacFeatureBody').innerHTML = `<tr><td colspan="3" class="rbac-empty">${escapeHtml(error.message)}</td></tr>`; el('rbacSave').disabled = true; }
+    } catch (error) { setState(error.message, 'error'); showToast(error.message, 'error'); el('rbacFeatureBody').innerHTML = `<tr><td colspan="6" class="rbac-empty">${escapeHtml(error.message)}</td></tr>`; el('rbacSave').disabled = true; }
   }
 
   document.querySelectorAll('[data-rbac-mode]').forEach(button => button.addEventListener('click', () => { state.mode = button.dataset.rbacMode; applyMode(); }));
@@ -488,6 +511,16 @@ mb_ui_assets('.');
   el('rbacUserList').addEventListener('change', event => { const input = event.target.closest('input[data-user-id]'); if (!input) return; const id = input.dataset.userId; if (input.checked) state.selectedUsers.add(id); else state.selectedUsers.delete(id); updateSelectionInfo(); loadUserMatrix(); });
   el('rbacToggleUsers').addEventListener('click', () => { const query = String(el('rbacUserSearch').value || '').trim().toLowerCase(); state.users.filter(user => !query || [user.employee_id,user.full_name,user.job_position,user.branch_name].some(value => String(value || '').toLowerCase().includes(query))).forEach(user => state.selectedUsers.add(String(user.employee_id))); renderUsers(); loadUserMatrix(); });
   el('rbacFeatureBody').addEventListener('change', event => {
+    const exportToggle = event.target.closest('input[data-export-feature-key]');
+    if (exportToggle) {
+      if (exportToggle.checked) state.exportKeys.add(exportToggle.dataset.exportFeatureKey);
+      else state.exportKeys.delete(exportToggle.dataset.exportFeatureKey);
+    }
+    const detailExportToggle = event.target.closest('input[data-detail-export-feature-key]');
+    if (detailExportToggle) {
+      if (detailExportToggle.checked) state.detailExportKeys.add(detailExportToggle.dataset.detailExportFeatureKey);
+      else state.detailExportKeys.delete(detailExportToggle.dataset.detailExportFeatureKey);
+    }
     const moduleToggle = event.target.closest('input[data-module-toggle]');
     if (moduleToggle) {
       const moduleKey = moduleToggle.dataset.moduleKey;
