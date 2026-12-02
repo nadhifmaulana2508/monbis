@@ -80,7 +80,6 @@ class NplController {
             ";
 
             $filterHarian = 'AND n.kode_cabang = :kc_harian';
-            $filterClosing = 'AND n.kode_cabang = :kc_closing';
             $totalLabel = 'TOTAL CABANG ' . $kc;
             $scopeLabel = 'cabang ' . $kc;
         } else {
@@ -88,12 +87,9 @@ class NplController {
 
             $masterFilter = "WHERE k.kode_kantor <> '000'";
             $filterHarian = '';
-            $filterClosing = '';
-
             if ($korwilRange) {
                 $masterFilter .= ' AND k.kode_kantor BETWEEN :kw_master_start AND :kw_master_end';
                 $filterHarian = 'AND n.kode_cabang BETWEEN :kw_harian_start AND :kw_harian_end';
-                $filterClosing = 'AND n.kode_cabang BETWEEN :kw_closing_start AND :kw_closing_end';
                 $totalLabel = 'TOTAL KORWIL ' . $korwilInput;
                 $scopeLabel = 'Korwil ' . $korwilInput;
             } else {
@@ -115,51 +111,37 @@ class NplController {
             master_area AS (
                 $masterSql
             ),
-            harian AS (
+            data_nominatif AS (
                 SELECT
                     n.$colKey AS kode_key,
                     n.kolektibilitas,
-                    COALESCE(n.$colValue, 0) AS nilai_nominal
-                FROM nominatif n
-                WHERE n.created = :harian_date
+                    COALESCE(n.$colValue, 0) AS nilai_nominal,
+                    (n.created = :closing_flag_date) AS is_closing,
+                    (n.created = :harian_flag_date) AS is_harian
+                FROM nominatif n FORCE INDEX (idx_nominatif_filter)
+                WHERE n.created IN (:closing_date, :harian_date)
                 $filterHarian
             ),
-            closing AS (
+            rekap AS (
                 SELECT
-                    n.$colKey AS kode_key,
-                    n.kolektibilitas,
-                    COALESCE(n.$colValue, 0) AS nilai_nominal
-                FROM nominatif n
-                WHERE n.created = :closing_date
-                $filterClosing
-            ),
-            rekap_harian AS (
-                SELECT
-                    h.kode_key,
-                    SUM(CASE WHEN h.kolektibilitas IN ('KL', 'D', 'M') THEN h.nilai_nominal ELSE 0 END) AS npl_harian,
-                    SUM(h.nilai_nominal) AS total_harian
-                FROM harian h
-                GROUP BY h.kode_key
-            ),
-            rekap_closing AS (
-                SELECT
-                    c.kode_key,
-                    SUM(CASE WHEN c.kolektibilitas IN ('KL', 'D', 'M') THEN c.nilai_nominal ELSE 0 END) AS npl_closing,
-                    SUM(c.nilai_nominal) AS total_closing
-                FROM closing c
-                GROUP BY c.kode_key
+                    d.kode_key,
+                    SUM(CASE WHEN d.is_closing AND d.kolektibilitas IN ('KL', 'D', 'M') THEN d.nilai_nominal ELSE 0 END) AS npl_closing,
+                    SUM(CASE WHEN d.is_harian AND d.kolektibilitas IN ('KL', 'D', 'M') THEN d.nilai_nominal ELSE 0 END) AS npl_harian,
+                    SUM(CASE WHEN d.is_closing THEN d.nilai_nominal ELSE 0 END) AS total_closing,
+                    SUM(CASE WHEN d.is_harian THEN d.nilai_nominal ELSE 0 END) AS total_harian
+                FROM data_nominatif d
+                GROUP BY d.kode_key
             ),
             gabung AS (
                 SELECT
                     m.kode_key,
                     m.nama_unit,
-                    COALESCE(rc.npl_closing, 0) AS npl_closing,
-                    COALESCE(rh.npl_harian, 0) AS npl_harian,
-                    COALESCE(rc.total_closing, 0) AS total_closing,
-                    COALESCE(rh.total_harian, 0) AS total_harian
+                    COALESCE(r.npl_closing, 0) AS npl_closing,
+                    COALESCE(r.npl_harian, 0) AS npl_harian,
+                    COALESCE(r.total_closing, 0) AS total_closing,
+                    COALESCE(r.total_harian, 0) AS total_harian
                 FROM master_area m
-                LEFT JOIN rekap_closing rc ON rc.kode_key = m.kode_key
-                LEFT JOIN rekap_harian rh ON rh.kode_key = m.kode_key
+                LEFT JOIN rekap r ON r.kode_key = m.kode_key
             ),
             hasil AS (
                 SELECT
@@ -244,19 +226,18 @@ class NplController {
 
             $stmt->bindValue(':closing_date', $closing_date);
             $stmt->bindValue(':harian_date', $harian_date);
+            $stmt->bindValue(':closing_flag_date', $closing_date);
+            $stmt->bindValue(':harian_flag_date', $harian_date);
             $stmt->bindValue(':total_label', $totalLabel);
 
             if ($kc) {
                 $stmt->bindValue(':kc_master', $kc);
                 $stmt->bindValue(':kc_harian', $kc);
-                $stmt->bindValue(':kc_closing', $kc);
             } elseif ($korwilRange) {
                 $stmt->bindValue(':kw_master_start', $korwilRange[0]);
                 $stmt->bindValue(':kw_master_end', $korwilRange[1]);
                 $stmt->bindValue(':kw_harian_start', $korwilRange[0]);
                 $stmt->bindValue(':kw_harian_end', $korwilRange[1]);
-                $stmt->bindValue(':kw_closing_start', $korwilRange[0]);
-                $stmt->bindValue(':kw_closing_end', $korwilRange[1]);
             }
 
             $stmt->execute();
@@ -691,7 +672,7 @@ public function getTop25NplPerCabang($input) {
 
         $awal_date = $closing_date;
         $trxKodeKantor = $kode_kantor ?: ($kode_kankas !== '' ? substr($kode_kankas, 0, 3) : null);
-        $trxScope = $trxKodeKantor ? " AND kode_kantor = :kode_kantor_trx " : "";
+        $trxScope = $trxKodeKantor ? " AND t.kode_kantor = :kode_kantor_trx " : "";
 
         $baseCte = "
             WITH closing AS (
@@ -706,25 +687,11 @@ public function getTop25NplPerCabang($input) {
                 FROM nominatif h
                 WHERE h.created = :harian_date
                 $scopeHarian
-            ),
-            trx AS (
-                SELECT 
-                    no_rekening,
-                    MAX(tgl_trans) AS tgl_trans,
-                    SUM(angsuran_pokok) AS angsuran_pokok,
-                    SUM(angsuran_bunga) AS angsuran_bunga,
-                    SUM(angsuran_denda) AS angsuran_denda
-                FROM transaksi_kredit
-                WHERE tgl_trans > :awal_date AND tgl_trans <= :harian_date_trx
-                $trxScope
-                GROUP BY no_rekening
             )
         ";
 
         if ($type === 'backflow') {
-            $sql = $baseCte . "
-                SELECT $selectCommon
-                FROM (
+            $recoveryRowsSql = "
                     SELECT
                         h.no_rekening,
                         h.nama_nasabah,
@@ -741,14 +708,9 @@ public function getTop25NplPerCabang($input) {
                     JOIN closing c ON h.no_rekening = c.no_rekening
                     WHERE h.kolektibilitas IN ('L', 'DP')
                     $jtFilter
-                ) d
-                LEFT JOIN trx ON d.no_rekening = trx.no_rekening
-                ORDER BY d.recovery_nominal DESC
-            ";
+                ";
         } elseif ($type === 'angsuran') {
-            $sql = $baseCte . "
-                SELECT $selectCommon
-                FROM (
+            $recoveryRowsSql = "
                     SELECT
                         h.no_rekening,
                         h.nama_nasabah,
@@ -764,14 +726,9 @@ public function getTop25NplPerCabang($input) {
                     FROM harian h
                     JOIN closing c ON h.no_rekening = c.no_rekening
                     WHERE c.baki_debet > h.baki_debet
-                ) d
-                LEFT JOIN trx ON d.no_rekening = trx.no_rekening
-                ORDER BY d.recovery_nominal DESC
-            ";
+                ";
         } elseif ($type === 'lunas') {
-            $sql = $baseCte . "
-                SELECT $selectCommon
-                FROM (
+            $recoveryRowsSql = "
                     SELECT
                         c.no_rekening,
                         c.nama_nasabah,
@@ -787,14 +744,9 @@ public function getTop25NplPerCabang($input) {
                     FROM closing c
                     LEFT JOIN harian h ON h.no_rekening = c.no_rekening
                     WHERE h.no_rekening IS NULL
-                ) d
-                LEFT JOIN trx ON d.no_rekening = trx.no_rekening
-                ORDER BY d.recovery_nominal DESC
-            ";
+                ";
         } elseif ($type === 'total_recovery') {
-            $sql = $baseCte . "
-                SELECT $selectCommon
-                FROM (
+            $recoveryRowsSql = "
                     SELECT
                         c.no_rekening,
                         c.nama_nasabah,
@@ -846,10 +798,76 @@ public function getTop25NplPerCabang($input) {
                     FROM harian h
                     JOIN closing c ON h.no_rekening = c.no_rekening
                     WHERE c.baki_debet > h.baki_debet
-                ) d
+                ";
+        }
+
+        $trxCte = ",
+            recovery_rows AS (
+                {$recoveryRowsSql}
+            ),
+            trx AS (
+                SELECT
+                    t.no_rekening,
+                    MAX(t.tgl_trans) AS tgl_trans,
+                    SUM(t.angsuran_pokok) AS angsuran_pokok,
+                    SUM(t.angsuran_bunga) AS angsuran_bunga,
+                    SUM(t.angsuran_denda) AS angsuran_denda
+                FROM (SELECT DISTINCT no_rekening FROM recovery_rows) eligible
+                INNER JOIN transaksi_kredit t ON t.no_rekening = eligible.no_rekening
+                WHERE t.tgl_trans > :awal_date AND t.tgl_trans <= :harian_date_trx
+                $trxScope
+                GROUP BY t.no_rekening
+            ),
+            detail_rows AS (
+                SELECT $selectCommon
+                FROM recovery_rows d
                 LEFT JOIN trx ON d.no_rekening = trx.no_rekening
-                ORDER BY d.recovery_nominal DESC
-            ";
+            )
+        ";
+
+        $paginated = array_key_exists('page', $input);
+        if ($paginated) {
+            $page = max(1, (int)$input['page']);
+            $limit = min(100, max(1, (int)($input['limit'] ?? 20)));
+            $detailKind = strtolower(trim((string)($input['detail_kind'] ?? 'all')));
+            if (!in_array($detailKind, ['all', 'lunas', 'backflow', 'angsuran'], true)) $detailKind = 'all';
+            $kindWhere = $type === 'total_recovery' ? match ($detailKind) {
+                'lunas' => " WHERE jenis_recovery = 'Lunas NPL'",
+                'backflow' => " WHERE jenis_recovery = 'Backflow'",
+                'angsuran' => " WHERE jenis_recovery = 'Angsuran NPL'",
+                default => '',
+            } : '';
+            $search = mb_substr(trim((string)($input['search'] ?? '')), 0, 100);
+            $searchWhere = $search === '' ? '' : " WHERE no_rekening LIKE :search_account OR nama_nasabah LIKE :search_name OR jenis_recovery LIKE :search_kind";
+            $summaryKindRows = $baseCte . $trxCte . ",
+                kind_rows AS (SELECT * FROM detail_rows{$kindWhere}),
+                summary AS (
+                    SELECT COUNT(*) AS total_debitur,
+                        COALESCE(SUM(CASE WHEN COALESCE(recovery_nominal, 0) <> 0 THEN recovery_nominal ELSE COALESCE(baki_debet, 0) END), 0) AS total_recovery,
+                        COALESCE(SUM(baki_debet), 0) AS total_baki_debet,
+                        COALESCE(SUM(angsuran_pokok), 0) AS total_pokok,
+                        COALESCE(SUM(angsuran_bunga), 0) AS total_bunga
+                    FROM kind_rows
+                ),
+                filtered_rows AS (SELECT * FROM kind_rows{$searchWhere}),
+                filtered_count AS (SELECT COUNT(*) AS total_rows FROM filtered_rows),
+                paged_rows AS (
+                    SELECT * FROM filtered_rows
+                    ORDER BY recovery_nominal DESC, no_rekening ASC
+                    LIMIT :page_limit OFFSET :page_offset
+                )
+                SELECT paged_rows.*, filtered_count.total_rows AS __total_rows,
+                    summary.total_debitur AS __total_debitur,
+                    summary.total_recovery AS __total_recovery,
+                    summary.total_baki_debet AS __total_baki_debet,
+                    summary.total_pokok AS __total_pokok,
+                    summary.total_bunga AS __total_bunga
+                FROM summary
+                CROSS JOIN filtered_count
+                LEFT JOIN paged_rows ON 1 = 1";
+            $sql = $summaryKindRows;
+        } else {
+            $sql = $baseCte . $trxCte . " SELECT * FROM detail_rows ORDER BY recovery_nominal DESC";
         }
 
         $stmt = $this->pdo->prepare($sql);
@@ -877,9 +895,40 @@ public function getTop25NplPerCabang($input) {
         if ($type === 'backflow' && in_array($jtStatus, ['sudah', 'belum'], true)) {
             $stmt->bindValue(':harian_jt', $harian_date);
         }
+        if ($paginated) {
+            if ($search !== '') {
+                $searchLike = '%' . $search . '%';
+                $stmt->bindValue(':search_account', $searchLike);
+                $stmt->bindValue(':search_name', $searchLike);
+                $stmt->bindValue(':search_kind', $searchLike);
+            }
+            $stmt->bindValue(':page_limit', $limit, PDO::PARAM_INT);
+            $stmt->bindValue(':page_offset', ($page - 1) * $limit, PDO::PARAM_INT);
+        }
 
         $stmt->execute();
         $data = $stmt->fetchAll(PDO::FETCH_ASSOC);
+        if ($paginated) {
+            $meta = $data[0] ?? [];
+            $rows = [];
+            foreach ($data as $row) {
+                foreach (['__total_rows', '__total_debitur', '__total_recovery', '__total_baki_debet', '__total_pokok', '__total_bunga'] as $key) unset($row[$key]);
+                if (($row['no_rekening'] ?? null) !== null) $rows[] = $row;
+            }
+            sendResponse(200, "Berhasil ambil detail debitur $type", [
+                'rows' => $rows,
+                'total_rows' => (int)($meta['__total_rows'] ?? 0),
+                'page' => $page,
+                'limit' => $limit,
+                'summary' => [
+                    'debitur' => (int)($meta['__total_debitur'] ?? 0),
+                    'recovery' => (float)($meta['__total_recovery'] ?? 0),
+                    'baki_debet' => (float)($meta['__total_baki_debet'] ?? 0),
+                    'pokok' => (float)($meta['__total_pokok'] ?? 0),
+                    'bunga' => (float)($meta['__total_bunga'] ?? 0),
+                ],
+            ]);
+        }
         sendResponse(200, "Berhasil ambil detail debitur $type", $data);
     }
 
@@ -1198,7 +1247,9 @@ public function getTop25NplPerCabang($input) {
                     )
                 ) THEN 1 ELSE 0 END) OVER() AS _summary_safe,
                 SUM(CASE WHEN {$commitmentExistsSql} THEN 1 ELSE 0 END) OVER() AS _summary_committed,
-                SUM(COALESCE(km.nominal, 0)) OVER() AS _summary_promise";
+                SUM(COALESCE(km.nominal, 0)) OVER() AS _summary_promise,
+                SUM(COALESCE(kd.baki_debet_closing, 0)) OVER() AS _summary_closing,
+                SUM(COALESCE(h.baki_debet_harian, 0)) OVER() AS _summary_actual";
         }
         $pageLimitSql = $includePageMeta
             ? ' LIMIT ' . $pageSize . ' OFFSET ' . (($page - 1) * $pageSize)
@@ -1417,6 +1468,8 @@ public function getTop25NplPerCabang($input) {
                     'safe' => (int)($firstRow['_summary_safe'] ?? 0),
                     'committed' => (int)($firstRow['_summary_committed'] ?? 0),
                     'promise' => (float)($firstRow['_summary_promise'] ?? 0),
+                    'closing' => (float)($firstRow['_summary_closing'] ?? 0),
+                    'actual' => (float)($firstRow['_summary_actual'] ?? 0),
                 ];
                 $pagination = [
                     'page' => $page,
@@ -1425,7 +1478,7 @@ public function getTop25NplPerCabang($input) {
                     'total_pages' => max(1, (int)ceil($totalRows / $pageSize)),
                 ];
                 foreach ($rows as &$row) {
-                    unset($row['_page_total'], $row['_summary_safe'], $row['_summary_committed'], $row['_summary_promise']);
+                    unset($row['_page_total'], $row['_summary_safe'], $row['_summary_committed'], $row['_summary_promise'], $row['_summary_closing'], $row['_summary_actual']);
                 }
                 unset($row);
             }
