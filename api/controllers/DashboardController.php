@@ -3243,32 +3243,23 @@ class DashboardController{
 
         $displayMode = 'PUSAT';
         $filterSql_master = '';
-        $filterSql_ao_where = "";
 
         if ($kode_kantor !== '000') {
             $displayMode = 'CABANG';
-            // Filter tambahan untuk WHERE di tabel AO
-            $filterSql_ao_where = " AND ao.kode_kantor = :kode_kantor_master "; 
         } elseif ($korwil !== '') {
-            // Saat filter korwil aktif, batasi juga master cabang/AO.
-            // Kalau hanya tabel nominatif yang difilter, LEFT JOIN akan
-            // menampilkan cabang di luar korwil sebagai baris bernilai nol.
+            // Batasi daftar cabang master sesuai korwil yang dipilih.
             switch ($korwil) {
                 case 'SEMARANG':
                     $filterSql_master = " AND k.kode_kantor BETWEEN '001' AND '007' ";
-                    $filterSql_ao_where = " AND ao.kode_kantor BETWEEN '001' AND '007' ";
                     break;
                 case 'SOLO':
                     $filterSql_master = " AND k.kode_kantor BETWEEN '008' AND '014' ";
-                    $filterSql_ao_where = " AND ao.kode_kantor BETWEEN '008' AND '014' ";
                     break;
                 case 'BANYUMAS':
                     $filterSql_master = " AND k.kode_kantor BETWEEN '015' AND '021' ";
-                    $filterSql_ao_where = " AND ao.kode_kantor BETWEEN '015' AND '021' ";
                     break;
                 case 'PEKALONGAN':
                     $filterSql_master = " AND k.kode_kantor BETWEEN '022' AND '028' ";
-                    $filterSql_ao_where = " AND ao.kode_kantor BETWEEN '022' AND '028' ";
                     break;
             }
         }
@@ -3315,30 +3306,75 @@ class DashboardController{
             ";
         }
 
-        // =========================================================
-        // 2. QUERY AO (Menampilkan Semua AO + Join Nama Cabang Induk)
-        // =========================================================
-        $sqlAO = "
-            SELECT 
-                ao.kode_group2 AS kode_ao,
-                COALESCE(NULLIF(TRIM(ao.nama_ao), ''), CONCAT('AO ', ao.kode_group2)) AS nama_ao,
-                COALESCE(k.nama_kantor, '') AS nama_cabang_induk,
-                COALESCE(SUM(t.saldo_bank), 0) AS total_realisasi,
-                COUNT(t.no_rekening) AS noa_realisasi
+        // AO master dipakai untuk menyatukan kode_group2 dan id_peg ke kode AO yang sama.
+        $aoMasterSql = "(
+            SELECT
+                LPAD(CAST(ao.kode_kantor AS CHAR), 3, '0') AS kode_kantor,
+                TRIM(ao.kode_group2) AS kode_group2,
+                MAX(NULLIF(TRIM(ao.id_peg), '')) AS id_peg,
+                MAX(NULLIF(TRIM(ao.nama_ao), '')) AS nama_ao
             FROM ao_kredit ao
-            LEFT JOIN kode_kantor k ON ao.kode_kantor = k.kode_kantor
-            LEFT JOIN nominatif t 
-                ON ao.kode_group2 = t.kode_group2
-                AND t.created = :harian_date_1
-                AND t.tgl_realisasi > :closing_date_1
-                AND t.tgl_realisasi <= :harian_date_2
-                {$filter['sql']}
-            WHERE 1=1 {$filterSql_ao_where}
-            GROUP BY ao.kode_group2, ao.nama_ao, k.nama_kantor
-        ";
+            WHERE NULLIF(TRIM(ao.kode_group2), '') IS NOT NULL
+            GROUP BY LPAD(CAST(ao.kode_kantor AS CHAR), 3, '0'), TRIM(ao.kode_group2)
+        ) ao";
+
+        // Saldo bank mengikuti posisi nominatif; baki debet mengikuti transaksi realisasi
+        // yang sama dengan halaman Realisasi AO.
+        if ($nominalColumn === 't.baki_debet') {
+            $aoOfficeSql = "COALESCE(LPAD(CAST(n.kode_cabang AS CHAR), 3, '0'), LPAD(CAST(t1.kode_kantor AS CHAR), 3, '0'))";
+            $aoSourceSql = "COALESCE(NULLIF(TRIM(n.kode_group2), ''), NULLIF(TRIM(t1.kode_group2), ''))";
+            $aoCanonicalSql = "COALESCE(ao.kode_group2, {$aoSourceSql}, 'TANPA AO')";
+            $aoFilterSql = str_replace('t.kode_cabang', $aoOfficeSql, $filter['sql']);
+
+            $sqlAO = "
+                SELECT
+                    {$aoCanonicalSql} AS kode_ao,
+                    COALESCE(NULLIF(TRIM(ao.nama_ao), ''), CONCAT('AO ', {$aoCanonicalSql})) AS nama_ao,
+                    COALESCE(k.nama_kantor, '') AS nama_cabang_induk,
+                    COALESCE(SUM(t1.realisasi_pokok), 0) AS total_realisasi,
+                    COUNT(*) AS noa_realisasi
+                FROM update_realisasi_kredit t1
+                LEFT JOIN nominatif n
+                    ON t1.no_rekening = n.no_rekening
+                    AND DATE(n.created) = :harian_date_1
+                LEFT JOIN {$aoMasterSql}
+                    ON ao.kode_kantor = {$aoOfficeSql}
+                    AND (TRIM(ao.kode_group2) = {$aoSourceSql} OR TRIM(ao.id_peg) = {$aoSourceSql})
+                LEFT JOIN kode_kantor k ON k.kode_kantor = {$aoOfficeSql}
+                WHERE t1.tanggal_realisasi > :closing_date_1
+                    AND t1.tanggal_realisasi <= :harian_date_2
+                    AND t1.kode_trans = 110
+                    AND {$aoOfficeSql} <> '000'
+                    {$aoFilterSql}
+                GROUP BY {$aoCanonicalSql}, ao.nama_ao, k.nama_kantor, {$aoOfficeSql}
+            ";
+        } else {
+            $aoSourceSql = "NULLIF(TRIM(t.kode_group2), '')";
+            $aoOfficeSql = "LPAD(CAST(t.kode_cabang AS CHAR), 3, '0')";
+            $aoCanonicalSql = "COALESCE(ao.kode_group2, {$aoSourceSql}, 'TANPA AO')";
+
+            $sqlAO = "
+                SELECT
+                    {$aoCanonicalSql} AS kode_ao,
+                    COALESCE(NULLIF(TRIM(ao.nama_ao), ''), CONCAT('AO ', {$aoCanonicalSql})) AS nama_ao,
+                    COALESCE(k.nama_kantor, '') AS nama_cabang_induk,
+                    COALESCE(SUM(t.saldo_bank), 0) AS total_realisasi,
+                    COUNT(DISTINCT t.no_rekening) AS noa_realisasi
+                FROM nominatif t
+                LEFT JOIN {$aoMasterSql}
+                    ON ao.kode_kantor = {$aoOfficeSql}
+                    AND (TRIM(ao.kode_group2) = {$aoSourceSql} OR TRIM(ao.id_peg) = {$aoSourceSql})
+                LEFT JOIN kode_kantor k ON k.kode_kantor = {$aoOfficeSql}
+                WHERE t.created = :harian_date_1
+                    AND t.tgl_realisasi > :closing_date_1
+                    AND t.tgl_realisasi <= :harian_date_2
+                    AND t.kode_cabang <> '000'
+                    {$filter['sql']}
+                GROUP BY {$aoCanonicalSql}, ao.nama_ao, k.nama_kantor, {$aoOfficeSql}
+            ";
+        }
 
         $sqlCabang = str_replace('t.saldo_bank', $nominalColumn, $sqlCabang);
-        $sqlAO = str_replace('t.saldo_bank', $nominalColumn, $sqlAO);
 
         try {
             // --- Eksekusi Cabang ---
@@ -3362,10 +3398,6 @@ class DashboardController{
             $stmtAO->bindValue(':harian_date_1', $harian_date);
             $stmtAO->bindValue(':harian_date_2', $harian_date);
             $stmtAO->bindValue(':closing_date_1', $closing_date);
-            
-            if ($displayMode === 'CABANG') {
-                $stmtAO->bindValue(':kode_kantor_master', $kode_kantor);
-            }
             
             foreach ($filter['params'] as $key => $val) {
                 $stmtAO->bindValue($key, $val);

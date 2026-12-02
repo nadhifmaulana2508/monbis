@@ -26,7 +26,7 @@
 
   const getDeltaHTML = (val, isPercent = false, invertGoodBad = false, tight = false) => {
     let numVal = Number(val || 0);
-    let sizeClass = tight ? 'text-[9px] md:text-[11px]' : 'text-xs md:text-sm';
+    let sizeClass = tight ? 'text-[10px] md:text-xs' : 'text-xs md:text-sm';
     if(numVal === 0) return `<span class="text-gray-400 font-bold ${sizeClass}">Tetap 0</span>`;
     
     let isGood = invertGoodBad ? numVal < 0 : numVal > 0;
@@ -37,7 +37,7 @@
   };
 
   const KPI_YEAR_END_DATE = '2025-12-31';
-  const KPI_YEAR_END_LABEL = 'Yearly';
+  const KPI_YEAR_END_LABEL = 'Tahunan';
   const getDashboardClosingDate = () => document.getElementById('filter_closing')?.value || '';
   const formatDashboardDate = value => {
     const parts = String(value || '').split('-');
@@ -49,9 +49,7 @@
 
     const closing = formatDashboardDate(document.getElementById('filter_closing')?.value);
     const actual = formatDashboardDate(document.getElementById('filter_harian')?.value);
-    const nominal = document.getElementById('filter_nominal')?.selectedOptions?.[0]?.textContent?.trim() || '-';
-    const office = document.getElementById('filter_kantor')?.selectedOptions?.[0]?.textContent?.trim() || 'Konsolidasi';
-    summary.textContent = `M-1 ${closing} · Actual ${actual} · ${nominal} · ${office}`;
+    summary.textContent = [closing, actual].filter(date => date && date !== '-').join(' · ');
   }
   function getDashboardTabunganDate() {
     const selectedDate = document.getElementById('filter_harian')?.value || '';
@@ -62,19 +60,19 @@
     const selectedDate = formatDashboardDate(document.getElementById('filter_harian')?.value);
     const tabunganDate = formatDashboardDate(getDashboardTabunganDate());
     document.querySelectorAll('[data-simpanan-date="summary"], [data-simpanan-date="deposito"]').forEach(el => {
-      el.textContent = selectedDate === '-' ? 'Actual -' : selectedDate;
+      el.textContent = selectedDate === '-' ? 'Aktual -' : selectedDate;
     });
     document.querySelectorAll('[data-simpanan-date="tabungan"]').forEach(el => {
-      el.textContent = tabunganDate === '-' ? 'Actual -' : tabunganDate;
+      el.textContent = tabunganDate === '-' ? 'Aktual -' : tabunganDate;
     });
   }
   const getMonthComparisonLabel = date => {
     const selectedDate = String(date || '').trim();
     return selectedDate && initialClosingDate && selectedDate !== initialClosingDate
       ? selectedDate
-      : 'Monthly';
+      : 'Bulanan';
   };
-  const getMonthComparisonTitle = label => label === 'Monthly'
+  const getMonthComparisonTitle = label => label === 'Bulanan'
     ? 'Perbandingan bulanan'
     : `Perbandingan tanggal ${label}`;
 
@@ -106,8 +104,8 @@
   function getDashboardChartTheme() {
     const dark = document.documentElement.getAttribute('data-monbis-theme') === 'dark';
     return {
-      text: dark ? '#cbd5e1' : '#475569',
-      grid: dark ? 'rgba(148,163,184,.18)' : '#f3f4f6'
+      text: dark ? '#cbd5e1' : '#71717a',
+      grid: dark ? 'rgba(148,163,184,.18)' : '#e4e4e7'
     };
   }
 
@@ -128,7 +126,7 @@
     ...opt,
     ...(dashboardRequestController ? { signal: dashboardRequestController.signal } : {})
   });
-  const DASHBOARD_CHART_FONT = "'Roboto', Arial, sans-serif";
+  const DASHBOARD_CHART_FONT = "'Geist Sans', system-ui, 'Segoe UI', 'Roboto', Arial, sans-serif";
   if (typeof Chart !== 'undefined' && Chart.defaults?.font) {
     Chart.defaults.font.family = DASHBOARD_CHART_FONT;
   }
@@ -197,19 +195,121 @@
     try { const r = await apiCall('./api/date/'); const j = await r.json(); return j.data || null; } catch { return null; }
   }
 
+  function syncDashboardKantorSearch() {
+    const select = document.getElementById('filter_kantor');
+    const combo = document.getElementById('dashboardKantorCombo');
+    const search = document.getElementById('filter_kantor_search');
+    const list = document.getElementById('filter_kantor_options');
+    if (!select || !combo || !search || !list) return;
+
+    const searchable = select.options.length > 10;
+    combo.hidden = !searchable;
+    search.disabled = select.disabled;
+    select.hidden = searchable;
+    search.value = select.selectedOptions[0]?.textContent?.trim() || '';
+    list.replaceChildren();
+    list.hidden = true;
+    search.setAttribute('aria-expanded', 'false');
+  }
+
+  function renderDashboardKantorSearch() {
+    const select = document.getElementById('filter_kantor');
+    const search = document.getElementById('filter_kantor_search');
+    const list = document.getElementById('filter_kantor_options');
+    if (!select || !search || !list) return;
+
+    const query = search.value.trim().toLocaleLowerCase();
+    list.replaceChildren();
+    if (!query) {
+      list.hidden = true;
+      search.setAttribute('aria-expanded', 'false');
+      return;
+    }
+
+    const matches = Array.from(select.options).filter(option =>
+      [option.value, option.textContent].some(value => String(value || '').toLocaleLowerCase().includes(query))
+    );
+    if (!matches.length) {
+      const empty = document.createElement('div');
+      empty.className = 'dashboard-kantor-combobox__empty';
+      empty.textContent = 'Kantor tidak ditemukan.';
+      list.append(empty);
+    } else {
+      matches.forEach(option => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'dashboard-kantor-combobox__option';
+        item.setAttribute('role', 'option');
+        item.setAttribute('aria-selected', String(option.selected));
+        item.textContent = option.textContent.trim();
+        item.addEventListener('click', () => {
+          select.value = option.value;
+          search.value = option.textContent.trim();
+          list.replaceChildren();
+          list.hidden = true;
+          search.setAttribute('aria-expanded', 'false');
+          select.dispatchEvent(new Event('change', { bubbles:true }));
+          search.focus();
+        });
+        list.append(item);
+      });
+    }
+    list.hidden = false;
+    search.setAttribute('aria-expanded', 'true');
+  }
+
   async function populateKantorOptions(userKode) {
     const optKantor = document.getElementById('filter_kantor');
+    const kantorSearch = document.getElementById('filter_kantor_search');
+    const kantorOptions = document.getElementById('filter_kantor_options');
+    kantorSearch?.addEventListener('focus', () => kantorSearch.select());
+    kantorSearch?.addEventListener('input', renderDashboardKantorSearch);
+    kantorSearch?.addEventListener('keydown', event => {
+      const firstOption = kantorOptions?.querySelector('[role="option"]');
+      if (event.key === 'ArrowDown' && firstOption) {
+        event.preventDefault();
+        firstOption.focus();
+      } else if (event.key === 'Enter' && firstOption) {
+        event.preventDefault();
+        firstOption.focus();
+      } else if (event.key === 'Escape') {
+        kantorOptions.hidden = true;
+        kantorSearch.setAttribute('aria-expanded', 'false');
+      }
+    });
+    kantorOptions?.addEventListener('keydown', event => {
+      const options = Array.from(kantorOptions.querySelectorAll('[role="option"]'));
+      const current = options.indexOf(document.activeElement);
+      const next = event.key === 'ArrowDown' ? current + 1 : event.key === 'ArrowUp' ? current - 1 : -1;
+      if (next >= 0 && next < options.length) {
+        event.preventDefault();
+        options[next].focus();
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        kantorOptions.hidden = true;
+        kantorSearch.setAttribute('aria-expanded', 'false');
+        kantorSearch.focus();
+      }
+    });
+    document.addEventListener('click', event => {
+      if (event.target.closest('#dashboardKantorCombo')) return;
+      if (kantorOptions) kantorOptions.hidden = true;
+      kantorSearch?.setAttribute('aria-expanded', 'false');
+    });
+    optKantor?.addEventListener('change', syncDashboardKantorSearch);
     try {
       if(userKode && userKode !== '000'){
-        optKantor.innerHTML = `<option value="${userKode}">${userKode}</option>`; optKantor.value = userKode; optKantor.disabled = true; return;
+        optKantor.innerHTML = `<option value="${userKode}">${userKode}</option>`; optKantor.value = userKode; optKantor.disabled = true; syncDashboardKantorSearch(); return;
       }
       const res = await apiCall('./api/kode/', { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({type:'kode_kantor'}) });
       const j = await res.json();
       let html = `<option value="000">Konsolidasi</option><option value="SEMARANG">Korwil Semarang</option><option value="SOLO">Korwil Solo</option><option value="BANYUMAS">Korwil Banyumas</option><option value="PEKALONGAN">Korwil Pekalongan</option>`;
       if(j.data) j.data.filter(x => x.kode_kantor !== '000').forEach(k => html += `<option value="${k.kode_kantor}">${k.kode_kantor} - ${k.nama_kantor || k.nama_cabang || ''}</option>`);
       optKantor.innerHTML = html; optKantor.disabled = false;
+      syncDashboardKantorSearch();
     } catch(e) {
         optKantor.innerHTML=`<option value="000">Konsolidasi (Semua Cabang)</option>`; optKantor.disabled = false;
+        syncDashboardKantorSearch();
     }
   }
 
@@ -301,7 +401,7 @@
     
     if(!trenPortoDataGlobal || trenPortoDataGlobal.length === 0) {
       ctx.clearRect(0, 0, canvas.width, canvas.height); 
-      ctx.font = "14px Roboto, Arial, sans-serif"; ctx.fillStyle = "#9ca3af"; ctx.textAlign = "center";
+      ctx.font = `14px ${DASHBOARD_CHART_FONT}`; ctx.fillStyle = "#9ca3af"; ctx.textAlign = "center";
       ctx.fillText("Data tren tidak tersedia untuk periode ini", canvas.width/2, canvas.height/2); 
       return;
     }
@@ -357,7 +457,7 @@
 
             const { ctx, data } = chart;
             ctx.save();
-            ctx.font = window.innerWidth < 768 ? 'bold 9px Roboto' : 'bold 11px Roboto';
+            ctx.font = `700 ${window.innerWidth < 768 ? 10 : 12}px ${DASHBOARD_CHART_FONT}`;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
 
@@ -402,7 +502,7 @@
           layout: { padding: { top: 30, bottom: 10, left: window.innerWidth < 768 ? -5 : 10, right: 10 } },
           responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
           plugins: { 
-              legend: { position: 'top', labels: { color: chartTheme.text, usePointStyle: true, boxWidth: 10, font: {family: DASHBOARD_CHART_FONT, size: window.innerWidth < 768 ? 9 : 11, weight: 'bold'} } }, 
+              legend: { position: 'top', labels: { color: chartTheme.text, usePointStyle: true, boxWidth: 10, font: {family: DASHBOARD_CHART_FONT, size: window.innerWidth < 768 ? 10 : 12, weight: 'bold'} } },
               tooltip: { 
                   backgroundColor: 'rgba(17, 24, 39, 0.95)', padding: 10, usePointStyle: true,
                   callbacks: { 
@@ -449,8 +549,8 @@
               } 
           }, 
           scales: { 
-              x: { grid: { display: false }, ticks: { color: chartTheme.text, font: {size: window.innerWidth < 768 ? 8 : 10}} }, 
-              y: { beginAtZero: false, grid: { borderDash: [4, 4], color: chartTheme.grid }, ticks: { color: chartTheme.text, font: {size: window.innerWidth < 768 ? 8 : 10}, callback: yAxisCallback } } 
+              x: { grid: { display: false }, ticks: { color: chartTheme.text, font: {size: window.innerWidth < 768 ? 9 : 11}} },
+              y: { beginAtZero: false, grid: { borderDash: [4, 4], color: chartTheme.grid }, ticks: { color: chartTheme.text, font: {size: window.innerWidth < 768 ? 9 : 11}, callback: yAxisCallback } }
           } 
       },
       plugins: [labelPlugin] 
@@ -523,7 +623,7 @@
     if(chartRunoffInstance) chartRunoffInstance.destroy();
     
     if(!dataArray || dataArray.length === 0) {
-      ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.font = "14px Roboto, Arial, sans-serif"; ctx.fillStyle = "#9ca3af"; ctx.textAlign = "center";
+      ctx.clearRect(0, 0, canvas.width, canvas.height); ctx.font = `14px ${DASHBOARD_CHART_FONT}`; ctx.fillStyle = "#9ca3af"; ctx.textAlign = "center";
       ctx.fillText("Data tidak tersedia", canvas.width/2, canvas.height/2); return;
     }
 
@@ -549,7 +649,7 @@
 
             const { ctx, data } = chart;
             ctx.save();
-            ctx.font = window.innerWidth < 768 ? 'bold 9px Roboto' : 'bold 11px Roboto';
+            ctx.font = `700 ${window.innerWidth < 768 ? 10 : 12}px ${DASHBOARD_CHART_FONT}`;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'middle';
 
@@ -600,7 +700,7 @@
         layout: { padding: { top: 18, bottom: 4, left: window.innerWidth < 768 ? -5 : 10, right: 10 } },
         responsive: true, maintainAspectRatio: false, interaction: { mode: 'index', intersect: false },
         plugins: {
-          legend: { position: 'bottom', labels: { color: chartTheme.text, usePointStyle: true, boxWidth: 10, padding: 5, font: {family: DASHBOARD_CHART_FONT, size: window.innerWidth < 768 ? 9 : 12, weight: 'bold'} } },
+          legend: { position: 'bottom', labels: { color: chartTheme.text, usePointStyle: true, boxWidth: 10, padding: 6, font: {family: DASHBOARD_CHART_FONT, size: window.innerWidth < 768 ? 10 : 12, weight: 'bold'} } },
           tooltip: {
             backgroundColor: 'rgba(17, 24, 39, 0.95)', padding: 12, titleFont: { size: 13, family: DASHBOARD_CHART_FONT }, bodyFont: { size: 12, family: DASHBOARD_CHART_FONT },
             usePointStyle: true,
@@ -634,8 +734,8 @@
           }
         },
         scales: { 
-            x: { grid: { display: false }, ticks: { color: chartTheme.text, font: {size: window.innerWidth < 768 ? 8 : 10}} }, 
-            y: { grid: { borderDash: [4,4], color: chartTheme.grid }, ticks: { color: chartTheme.text, font: {size: window.innerWidth < 768 ? 8 : 10}, callback: function(val) { return fmtB(val); } } } 
+            x: { grid: { display: false }, ticks: { color: chartTheme.text, font: {size: window.innerWidth < 768 ? 9 : 11}} },
+            y: { grid: { borderDash: [4,4], color: chartTheme.grid }, ticks: { color: chartTheme.text, font: {size: window.innerWidth < 768 ? 9 : 11}, callback: function(val) { return fmtB(val); } } }
         }
       },
       plugins: [labelPluginRunoff]
@@ -766,7 +866,7 @@
     });
     ['kpi_dpk_date', 'kpi_laba_date'].forEach(id => {
       const el = document.getElementById(id);
-      if (el) el.textContent = 'Actual -';
+      if (el) el.textContent = 'Aktual -';
     });
   }
 
@@ -779,6 +879,33 @@
     ['box_runoff_realisasi', 'box_flow_recovery'].forEach(id => {
       const box = document.getElementById(id);
       if (box) box.innerHTML = loading;
+    });
+  }
+
+  function waitForDashboardSection(selector, loadVersion) {
+    const anchor = document.querySelector(selector);
+    const section = anchor?.closest('.dashboard-panel') || anchor;
+    const root = document.querySelector('main');
+    if (!section || !root || !('IntersectionObserver' in window)) {
+      return Promise.resolve(loadVersion === dashboardLoadVersion);
+    }
+
+    return new Promise(resolve => {
+      const signal = dashboardRequestController?.signal;
+      let observer;
+      const finish = visible => {
+        observer?.disconnect();
+        signal?.removeEventListener('abort', onAbort);
+        resolve(visible && loadVersion === dashboardLoadVersion);
+      };
+      const onAbort = () => finish(false);
+      if (signal?.aborted) return finish(false);
+
+      observer = new IntersectionObserver(entries => {
+        if (entries.some(entry => entry.isIntersecting)) finish(true);
+      }, { root, rootMargin: '320px 0px' });
+      signal?.addEventListener('abort', onAbort, { once: true });
+      observer.observe(section);
     });
   }
 
@@ -802,22 +929,22 @@
     const pRrCabang     = fetchWidgetData('test rr cabang', false, { year_end_date: KPI_YEAR_END_DATE });
     const simpananDate  = document.getElementById('filter_harian').value;
     const tabunganDate  = getDashboardTabunganDate();
-    const pDeposito     = fetchWidgetData('test perkembangan deposito', false, { harian_date: simpananDate });
-    const pTabungan     = fetchWidgetData('test perkembangan tabungan', false, { harian_date: tabunganDate });
-    // Dahulukan KPI dan chart yang terlihat; daftar bagian bawah menyusul setelah request utama dimulai.
     const pPriorityReady = Promise.all([
       pSaldoBank,
       pAccHistoryKpi,
       pRealProduk,
       pRrCabang,
-      pDeposito,
-      pTabungan,
       scheduleDashboardCharts()
     ]).then(() => loadVersion === dashboardLoadVersion, () => false);
-    const pRunoffKorwil = pPriorityReady.then(ready => ready ? fetchWidgetData('test runoff korwil') : null);
-    const pFlowKorwil   = pPriorityReady.then(ready => ready ? fetchWidgetData('test flow recovery npl') : null);
-    const pTopReal      = pPriorityReady.then(ready => ready ? fetchWidgetData('test top realisasi') : null);
-    const pDeltaNpl     = pPriorityReady.then(ready => ready ? fetchWidgetData('test delta npl') : null);
+    // Mulai tiga data yang terlihat di panel tren sejak awal; data simpanan menyusul setelah KPI.
+    const pRunoffKorwil = fetchWidgetData('test runoff korwil');
+    const pFlowKorwil   = fetchWidgetData('test flow recovery npl');
+    const pPerformanceVisible = waitForDashboardSection('#best_realisasi', loadVersion);
+    const pSavingsVisible = waitForDashboardSection('#list_dep_saldo_top', loadVersion);
+    const pDeposito     = pSavingsVisible.then(visible => visible ? fetchWidgetData('test perkembangan deposito', false, { harian_date: simpananDate }) : null);
+    const pTabungan     = pSavingsVisible.then(visible => visible ? fetchWidgetData('test perkembangan tabungan', false, { harian_date: tabunganDate }) : null);
+    const pTopReal      = pPerformanceVisible.then(visible => visible ? fetchWidgetData('test top realisasi') : null);
+    const pDeltaNpl     = pPerformanceVisible.then(visible => visible ? fetchWidgetData('test delta npl') : null);
     // Rumus lama Simpanan: nominatif_deposito + nominatif_tabungan.
     // const pDepositoYearEnd = fetchWidgetData('test perkembangan deposito', false, { closing_date: KPI_YEAR_END_DATE });
     // const pTabunganYearEnd = fetchWidgetData('test perkembangan tabungan', false, { closing_date: KPI_YEAR_END_DATE });
@@ -844,12 +971,16 @@
       const nplClosing = Number(sb.npl_closing || 0);
       const nplActualPct = Number(sb.npl_persen_actual || 0);
       const nplClosingPct = Number(sb.npl_persen_closing || 0);
+      const nplActualBadge = document.getElementById('kpi_npl_actual');
       document.getElementById('kpi_npl').textContent = `Rp ${fmtB(nplActual)}`;
+      if (nplActualBadge) {
+        nplActualBadge.textContent = `Aktual ${nplActualPct.toFixed(2)}%`;
+        nplActualBadge.hidden = false;
+      }
       document.getElementById('kpi_npl_pill').innerHTML = `
         <div class="kpi-compare-row kpi-compare-row--month">
           <div class="kpi-compare-badge kpi-compare-badge--month" title="${comparisonTitle}">${comparisonLabel} <span>${pct(nplClosingPct)}</span></div>
           <div class="whitespace-nowrap">${getDeltaHTML(nplActualPct - nplClosingPct, true, true, true)}</div>
-          <div class="kpi-status-badge kpi-status-badge--negative kpi-status-badge--right">Act <span>${nplActualPct.toFixed(2)}</span></div>
         </div>
         ${renderKpiYearEndComparison(sb.npl_persen_year_end, nplActualPct, true, true)}`;
     });
@@ -869,10 +1000,10 @@
       if (!dpkCard || !dpkDate || !dpkPill || !labaCard || !labaDate || !labaPill) return;
       if (!actual?.tanggal) {
         dpkCard.textContent = 'Tidak tersedia';
-        dpkDate.textContent = 'Actual -';
+        dpkDate.textContent = 'Aktual -';
         dpkPill.innerHTML = '<span class="kpi-status-badge kpi-status-badge--negative">Data simpanan gagal dimuat</span>';
         labaCard.textContent = 'Tidak tersedia';
-        labaDate.textContent = 'Actual -';
+        labaDate.textContent = 'Aktual -';
         labaPill.innerHTML = '<span class="kpi-status-badge kpi-status-badge--negative">Data laba gagal dimuat</span>';
         return;
       }
@@ -887,7 +1018,7 @@
       const labaYearEnd = yearEnd?.tanggal ? Number(yearEnd.laba_kotor || 0) : null;
 
       dpkCard.textContent = `Rp ${fmtB(simpanan)}`;
-      dpkDate.textContent = `Actual ${actual.tanggal}`;
+      dpkDate.textContent = `Aktual ${actual.tanggal}`;
       dpkPill.innerHTML = `
         <div class="kpi-compare-row kpi-compare-row--month">
           <div class="kpi-compare-badge kpi-compare-badge--month" title="Saldo acc_history kode 204, ${comparisonTitle.toLowerCase()}">${comparisonLabel} <span>${simpananClosing === null ? '-' : `Rp ${fmtB(simpananClosing)}`}</span></div>
@@ -896,7 +1027,7 @@
         ${renderKpiYearEndComparison(simpananYearEnd, simpanan, false, false)}`;
 
       labaCard.textContent = `Rp ${fmtB(labaSebelumPajak)}`;
-      labaDate.textContent = `Actual ${actual.tanggal}`;
+      labaDate.textContent = `Aktual ${actual.tanggal}`;
       labaPill.innerHTML = `
         <div class="kpi-compare-row kpi-compare-row--month">
           <div class="kpi-compare-badge kpi-compare-badge--month" title="${comparisonTitle}">${comparisonLabel} <span>${labaClosing === null ? '-' : `Rp ${fmtB(labaClosing)}`}</span></div>
@@ -935,11 +1066,15 @@
           ${renderKpiYearEndComparison(rrG.os_total_year_end, osCurr, false, false)}`;
 
         document.getElementById('kpi_rr').textContent = `Rp ${fmtB(rrG.os_lancar)}`;
+        const rrActualBadge = document.getElementById('kpi_rr_actual');
+        if (rrActualBadge) {
+          rrActualBadge.textContent = `Aktual ${Number(rrG.rr_persen_curr || 0).toFixed(2)}%`;
+          rrActualBadge.hidden = false;
+        }
         document.getElementById('kpi_rr_pill').innerHTML = `
           <div class="kpi-compare-row kpi-compare-row--month">
               <div class="kpi-compare-badge kpi-compare-badge--month" title="${comparisonTitle}">${comparisonLabel} <span>${pct(rrG.rr_persen_prev)}</span></div>
               <div class="whitespace-nowrap">${getDeltaHTML(rrG.delta_rr, true, false, true)}</div>
-              <div class="kpi-status-badge kpi-status-badge--positive kpi-status-badge--right">Act <span>${Number(rrG.rr_persen_curr || 0).toFixed(2)}</span></div>
           </div>
           ${renderKpiYearEndComparison(rrG.rr_persen_year_end, rrG.rr_persen_curr, true, false)}`;
       } else {
@@ -1005,7 +1140,7 @@
             }
             return { ...ao, nama_custom: namaCustom };
         });
-        renderUniversalList('best_realisasi_ao', topAOCustom, 'nama_custom', 'total_realisasi', 'noa_realisasi', 'bg-indigo-500', false, 'NOA');
+        renderUniversalList('best_realisasi_ao', topAOCustom, 'nama_custom', 'total_realisasi', 'noa_realisasi', 'bg-indigo-500', false, 'NOA', true);
         
         let realBotList = [...(real.bottom_cabang || [])];
         renderUniversalList('list_realisasi_bottom', realBotList, 'nama_cabang', 'total_realisasi', 'noa_realisasi', 'bg-orange-400', false, 'NOA');
@@ -1022,19 +1157,19 @@
       }
 
       if(delta.top_penurunan) {
-        renderUniversalList('best_npl_turun', delta.top_penurunan, 'nama_cabang', 'delta_npl', 'npl_persen_curr', 'bg-teal-400', true, 'NPL Now');
-        renderUniversalList('list_npl_naik', delta.top_kenaikan, 'nama_cabang', 'delta_npl', 'npl_persen_curr', 'bg-orange-500', true, 'NPL Now');
+        renderUniversalList('best_npl_turun', delta.top_penurunan, 'nama_cabang', 'delta_npl', 'npl_persen_curr', 'bg-teal-400', true, 'NPL saat ini');
+        renderUniversalList('list_npl_naik', delta.top_kenaikan, 'nama_cabang', 'delta_npl', 'npl_persen_curr', 'bg-orange-500', true, 'NPL saat ini');
       }
 
       const tReal = real?.top_cabang?.[0]; const tAo = real?.top_ao?.[0]; 
       const tRR = rr?.top_rr?.[0]; const tNplBest = npl?.bottom?.[0]; const tTurun = delta?.top_penurunan?.[0];
       
       let html = '';
-      if(tReal) html += `<div class="mb-3 md:mb-4"><span class="text-blue-400 font-bold">1. Realisasi Tertinggi:</span> <span class="text-white block md:inline mt-0.5 md:mt-0">${tReal.nama_cabang.replace('Kc. ','')} (${fmtB(tReal.total_realisasi)})</span></div>`;
-      if(tAo) html += `<div class="mb-3 md:mb-4"><span class="text-indigo-400 font-bold">2. AO Terbaik:</span> <span class="text-white block md:inline mt-0.5 md:mt-0">${tAo.nama_ao} (${fmtB(tAo.total_realisasi)})</span></div>`;
-      if(tRR) html += `<div class="mb-3 md:mb-4"><span class="text-green-400 font-bold">3. RR Terbaik:</span> <span class="text-white block md:inline mt-0.5 md:mt-0">${tRR.nama_cabang.replace('Kc. ','')} (${pct(tRR.rr_persen_curr)})</span></div>`;
-      if(tNplBest) html += `<div class="mb-3 md:mb-4"><span class="text-emerald-400 font-bold">4. NPL Terbaik:</span> <span class="text-white block md:inline mt-0.5 md:mt-0">${tNplBest.nama_cabang.replace('Kc. ','')} (${pct(tNplBest.npl_persen)})</span></div>`;
-      if(tTurun) html += `<div class="mb-3 md:mb-4"><span class="text-teal-400 font-bold">5. Penurunan Terbesar:</span> <span class="text-white block md:inline mt-0.5 md:mt-0">${tTurun.nama_cabang.replace('Kc. ','')} (Δ ${pct(Math.abs(tTurun.delta_npl))})</span></div>`;
+      if(tReal) html += `<div class="mb-3 md:mb-4"><span class="text-gray-500 font-medium">Realisasi tertinggi</span> <span class="text-gray-900 font-semibold block md:inline mt-0.5 md:mt-0">${tReal.nama_cabang.replace('Kc. ','')} (${fmtB(tReal.total_realisasi)})</span></div>`;
+      if(tAo) html += `<div class="mb-3 md:mb-4"><span class="text-gray-500 font-medium">AO terbaik</span> <span class="text-gray-900 font-semibold block md:inline mt-0.5 md:mt-0">${tAo.nama_ao} (${fmtB(tAo.total_realisasi)})</span></div>`;
+      if(tRR) html += `<div class="mb-3 md:mb-4"><span class="text-gray-500 font-medium">Rasio pembayaran tertinggi</span> <span class="text-gray-900 font-semibold block md:inline mt-0.5 md:mt-0">${tRR.nama_cabang.replace('Kc. ','')} (${pct(tRR.rr_persen_curr)})</span></div>`;
+      if(tNplBest) html += `<div class="mb-3 md:mb-4"><span class="text-gray-500 font-medium">NPL terendah</span> <span class="text-gray-900 font-semibold block md:inline mt-0.5 md:mt-0">${tNplBest.nama_cabang.replace('Kc. ','')} (${pct(tNplBest.npl_persen)})</span></div>`;
+      if(tTurun) html += `<div class="mb-3 md:mb-4"><span class="text-gray-500 font-medium">Penurunan NPL terbesar</span> <span class="text-gray-900 font-semibold block md:inline mt-0.5 md:mt-0">${tTurun.nama_cabang.replace('Kc. ','')} (Δ ${pct(Math.abs(tTurun.delta_npl))})</span></div>`;
       document.getElementById('dynamic_insights').innerHTML = html;
     });
 
@@ -1080,6 +1215,7 @@
     box.style.overflowY = hasOverflow ? 'auto' : 'hidden';
     box.style.overflowX = 'hidden';
     box.style.overscrollBehavior = 'contain';
+    box.style.paddingBottom = elId === 'box_flow_recovery' ? '14px' : '0';
 
     if(!dataArray || !dataArray.length) {
       box.innerHTML = '<p class="text-[10px] md:text-[11px] text-gray-400 italic py-2 text-center">Data tidak tersedia.</p>';
@@ -1088,12 +1224,12 @@
     let maxVal = Math.max(...dataArray.flatMap(o => [Number(o[keyA]), Number(o[keyB])])); if(maxVal === 0) maxVal = 1;
     dataArray.forEach(k => {
       let vA = Number(k[keyA]); let vB = Number(k[keyB]); let pctA = (vA / maxVal) * 100; let pctB = (vB / maxVal) * 100;
-      let titleClass = k.nama_korwil.includes("KONSOLIDASI") || k.nama_korwil.includes("TOTAL") ? "text-gray-900 font-black border-b border-dashed border-gray-300 pb-1" : "text-gray-700 font-bold";
-      box.innerHTML += `<div class="mb-2 min-w-0"><div class="flex justify-between min-w-0 overflow-hidden text-[10px] md:text-[11px] leading-tight ${titleClass} mb-1.5"><span class="min-w-0 truncate">${k.nama_korwil}</span></div><div class="flex flex-col gap-1 md:gap-0.5 relative"><div class="w-full bg-gray-100 h-1.5 md:h-2 rounded-r-full flex relative"><div class="${colorA} h-1.5 md:h-2 rounded-r-full bar-fill z-10" style="width: ${pctA}%"></div><span class="absolute right-0 -top-3.5 md:-top-4 text-[9px] md:text-[10px] text-gray-500 font-medium">${fmtB(vA)}</span></div><div class="w-full bg-gray-100 h-1.5 md:h-2 rounded-r-full flex relative"><div class="${colorB} h-1.5 md:h-2 rounded-r-full bar-fill z-10" style="width: ${pctB}%"></div><span class="absolute right-0 -bottom-3.5 md:-bottom-4 text-[9px] md:text-[10px] text-gray-500 font-medium">${fmtB(vB)}</span></div></div></div>`;
+      let titleClass = k.nama_korwil.includes("KONSOLIDASI") || k.nama_korwil.includes("TOTAL") ? "text-gray-900 font-black" : "text-gray-700 font-bold";
+      box.innerHTML += `<div class="mb-2 min-w-0"><div class="flex justify-between min-w-0 overflow-hidden text-[11px] md:text-xs leading-tight ${titleClass} mb-1.5"><span class="min-w-0 truncate">${k.nama_korwil}</span></div><div class="flex flex-col gap-1 md:gap-0.5 relative"><div class="w-full bg-gray-100 h-1.5 md:h-2 rounded-r-full flex relative"><div class="${colorA} h-1.5 md:h-2 rounded-r-full bar-fill z-10" style="width: ${pctA}%"></div><span class="absolute right-0 -top-3.5 md:-top-4 text-[10px] md:text-[11px] text-gray-500 font-medium">${fmtB(vA)}</span></div><div class="w-full bg-gray-100 h-1.5 md:h-2 rounded-r-full flex relative"><div class="${colorB} h-1.5 md:h-2 rounded-r-full bar-fill z-10" style="width: ${pctB}%"></div><span class="absolute right-0 -bottom-3.5 md:-bottom-4 text-[10px] md:text-[11px] text-gray-500 font-medium">${fmtB(vB)}</span></div></div></div>`;
     });
   }
 
-  function renderUniversalList(elId, dataArray, nameKey, valKey, subKey, colorClass, isPercent, subLabel = 'Rp') {
+  function renderUniversalList(elId, dataArray, nameKey, valKey, subKey, colorClass, isPercent, subLabel = 'Rp', fullName = false) {
     const box = document.getElementById(elId); box.innerHTML = '';
     if(!dataArray || !Array.isArray(dataArray) || dataArray.length === 0) { box.innerHTML = `<p class="text-[10px] md:text-[11px] text-gray-400 italic py-2 text-center">Tidak ada data.</p>`; return; }
     
@@ -1102,7 +1238,7 @@
     dataArray.forEach(item => {
       let val = Number(item[valKey] || 0); let sub = Number(item[subKey] || 0); let wPct = Math.abs((val / maxVal) * 100);
       let displayVal = isPercent ? pct(Math.abs(val)) : fmtB(Math.abs(val));
-      let displaySub = subLabel === 'Rp' ? `Rp ${fmtB(sub)}` : (subLabel === 'NPL Now' ? `NPL saat ini: ${pct(sub)}` : `${fmt(sub)} ${subLabel}`);
+      let displaySub = subLabel === 'Rp' ? `Rp ${fmtB(sub)}` : (subLabel === 'NPL saat ini' ? `NPL saat ini: ${pct(sub)}` : `${fmt(sub)} ${subLabel}`);
       
       let name = (item[nameKey] || '-').replace(/Kc\. /gi, '');
 
@@ -1116,15 +1252,18 @@
 
       let isTotalRow = name.toUpperCase().includes("TOTAL KESELURUHAN");
       let itemBg = isTotalRow ? 'bg-blue-50 border-b-2 border-blue-200 pb-1.5 mb-3 sticky top-0 pt-1 -mt-1' : 'mb-2.5 md:mb-3 group cursor-default';
+      let plainName = name.replace(/(<([^>]+)>)/ig, '');
+      let nameBlockClass = fullName ? 'flex flex-col flex-1 min-w-0 pr-2' : 'flex flex-col w-2/3 pr-2';
+      let nameTextClass = fullName ? 'whitespace-normal break-words' : 'truncate';
       
       box.innerHTML += `
       <div class="${itemBg} relative z-10">
         <div class="flex justify-between items-end mb-1 md:mb-1.5 relative z-10">
-            <div class="flex flex-col w-2/3 pr-2">
-                <span class="text-[11px] md:text-xs ${isTotalRow ? 'font-black text-blue-800' : 'font-bold text-gray-800'} truncate" title="${name.replace(/(<([^>]+)>)/ig, '')}">${name}</span>
-                <span class="text-[9px] md:text-[10px] ${isTotalRow ? 'text-blue-600' : 'text-gray-500'} font-medium leading-tight">${displaySub}</span>
+            <div class="${nameBlockClass}">
+                <span class="text-xs md:text-sm ${isTotalRow ? 'font-black text-blue-800' : 'font-bold text-gray-800'} ${nameTextClass}" title="${plainName}">${name}</span>
+                <span class="text-[10px] md:text-xs ${isTotalRow ? 'text-blue-600' : 'text-gray-500'} font-medium leading-tight">${displaySub}</span>
             </div>
-            <span class="text-[11px] md:text-xs font-black ${isTotalRow ? 'text-blue-900' : 'text-gray-900'}">${val < 0 ? '-' : ''}${displayVal}</span>
+            <span class="shrink-0 text-xs md:text-sm font-black ${isTotalRow ? 'text-blue-900' : 'text-gray-900'}">${val < 0 ? '-' : ''}${displayVal}</span>
         </div>
         <div class="w-full ${isTotalRow ? 'bg-blue-200' : 'bg-gray-100'} h-1.5 md:h-2 rounded-full overflow-hidden relative z-0">
             <div class="${colorClass} h-1.5 md:h-2 rounded-full bar-fill" style="width: ${Math.max(2, wPct)}%"></div>
