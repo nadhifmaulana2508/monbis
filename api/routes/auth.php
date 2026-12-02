@@ -154,6 +154,10 @@ function forwardSsoAuthPost(string $endpoint, array $input, string $token = ''):
 
 function monbisLogPasswordChangeRequest(PDO $pdo, array $user, int $httpStatus): void
 {
+    if (rbacIsLocalRequest()) {
+        return;
+    }
+
     try {
         $ipAddress = trim((string)($_SERVER['REMOTE_ADDR'] ?? ''));
         if (!filter_var($ipAddress, FILTER_VALIDATE_IP)) $ipAddress = null;
@@ -170,6 +174,27 @@ function monbisLogPasswordChangeRequest(PDO $pdo, array $user, int $httpStatus):
     } catch (Throwable $auditError) {
         error_log('Password change audit logging failed.');
     }
+}
+
+function monbisAuthRequestAllowsDevSso(): bool
+{
+    if (!isMonbisDevSsoLoginEnabled()) return false;
+
+    $hostHeader = trim((string)($_SERVER['HTTP_HOST'] ?? ''));
+    $host = $hostHeader !== '' ? parse_url('http://' . $hostHeader, PHP_URL_HOST) : false;
+    $host = is_string($host) ? strtolower(trim($host, '[]')) : '';
+    $isLocalHost = in_array($host, ['localhost', '127.0.0.1', '::1'], true);
+    $environment = defined('APP_ENV') ? strtolower((string)APP_ENV) : '';
+
+    if ($environment === 'production') return false;
+    if ($environment === 'local') return $isLocalHost;
+    if ($environment === 'development') return true;
+    if ($environment !== '') return false;
+    if ($isLocalHost) return true;
+
+    $developmentUrl = getAppEnvironmentUrls()['development'] ?? '';
+    $developmentHost = strtolower((string)(parse_url($developmentUrl, PHP_URL_HOST) ?? ''));
+    return $developmentHost !== '' && hash_equals($developmentHost, $host);
 }
 
 if ($endpoint === 'tv-kiosk-login' && $method === 'POST') {
@@ -212,6 +237,14 @@ if ($endpoint === 'login' && $method === 'POST') {
     $input = json_decode((string)file_get_contents('php://input'), true);
     $employeeId = trim((string)($input['id_peg'] ?? ''));
     $password = (string)($input['password'] ?? '');
+    $loginType = trim((string)($input['type'] ?? 'prod'));
+    if (!in_array($loginType, ['prod', 'dev'], true)) {
+        sendResponse(422, 'Jenis login tidak valid.');
+    }
+    $isDevSso = $loginType === 'dev';
+    if ($isDevSso && !monbisAuthRequestAllowsDevSso()) {
+        sendResponse(403, 'Dev SSO hanya tersedia di local dan development.');
+    }
     if ($employeeId === '' || $password === '') {
         sendResponse(422, 'ID pegawai dan password wajib diisi.');
     }
@@ -219,7 +252,13 @@ if ($endpoint === 'login' && $method === 'POST') {
     if (!$appHeaders) sendResponse(503, 'Token aplikasi SSO belum dikonfigurasi di api/.env.');
 
     $loginUrl = rtrim(getSsoApiBase(), '/') . '/api/auth/login';
-    $payload = json_encode(['id_peg' => $employeeId, 'password' => $password, 'app' => 'monbis']);
+    $loginPayload = [
+        'id_peg' => $employeeId,
+        'password' => $password,
+        'app' => 'monbis',
+        'type' => $loginType,
+    ];
+    $payload = json_encode($loginPayload);
     $body = false;
     $status = 0;
     $curlErrorNumber = 0;
@@ -276,12 +315,17 @@ if ($endpoint === 'login' && $method === 'POST') {
     }
 
     try {
-        if (hash_equals(MONBIS_DEFAULT_PASSWORD, $password) || !empty($user['must_change_password'])) {
-            passwordPolicyMarkRequired((string)$user['employee_id']);
-        } else {
+        if ($isDevSso) {
             passwordPolicyClearRequired();
+            $user['must_change_password'] = false;
+        } else {
+            if (hash_equals(MONBIS_DEFAULT_PASSWORD, $password) || !empty($user['must_change_password'])) {
+                passwordPolicyMarkRequired((string)$user['employee_id']);
+            } else {
+                passwordPolicyClearRequired();
+            }
+            $user['must_change_password'] = passwordPolicyIsRequired((string)$user['employee_id']);
         }
-        $user['must_change_password'] = passwordPolicyIsRequired((string)$user['employee_id']);
     } catch (Throwable $passwordPolicyError) {
         error_log('Password change session state could not be saved.');
         sendResponse(503, 'Status keamanan sesi tidak dapat dipastikan. Silakan coba lagi.');

@@ -149,6 +149,10 @@ final class AuditLogController
             sendResponse(422, 'Jenis aktivitas tidak dikenali.');
         }
 
+        if (rbacIsLocalRequest()) {
+            sendResponse(200, 'Aktivitas dari localhost tidak dicatat.');
+        }
+
         $actionLabel = $this->normalizeActionLabel((string)($input['action_label'] ?? ''));
         $employeeName = $this->normalizeActionLabel((string)($user['full_name'] ?? ''));
         $stmt = $this->pdo->prepare("INSERT INTO rbac_menu_access_log

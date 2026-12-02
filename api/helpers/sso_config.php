@@ -160,6 +160,12 @@ function getSsoAppCode(): string
     return preg_match('/^[a-z0-9][a-z0-9._-]{0,49}$/', $value) ? $value : 'monbis';
 }
 
+function isMonbisDevSsoLoginEnabled(): bool
+{
+    $value = strtolower(trim(getSsoConfigValue('MONBIS_DEV_SSO_LOGIN_ENABLED')));
+    return in_array($value, ['1', 'true', 'yes', 'on'], true);
+}
+
 function getSsoAppToken(): string
 {
     $value = getSsoConfigValue('SSO_APP_TOKEN');
