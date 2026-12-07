@@ -403,7 +403,7 @@ if ($isLoggedIn && !in_array($page, ['login', 'tv', 'tv_cabang'], true)) {
         if ($rbacInitialUser) {
             $rbacInitialAccess = rbacEffectivePermissions($pdo, $rbacInitialUser);
             $rbacFeatureKey = in_array($page, ['simulasi_proyeksi_form', 'form_komitmen_proyeksi'], true)
-                ? 'page:simulasi_proyeksi'
+                ? 'page:form_komitmen_proyeksi'
                 : 'page:' . trim($page);
             $rbacPageAccess = $page === 'setting_rbac'
                 ? rbacCanManageMatrix($pdo, $rbacInitialUser)

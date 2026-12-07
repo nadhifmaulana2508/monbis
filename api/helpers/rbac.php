@@ -34,6 +34,7 @@ function rbacFeatureCatalog(): array
         ['otp_baru', 'Ontime Payment (OTP)', 'Monitoring'],
         ['rekap_rr', 'Repayment Rate (RR)', 'Monitoring'],
         ['komitmen_dashboard', 'Dashboard Komitmen', 'Proyeksi'],
+        ['form_komitmen_proyeksi', 'Form Komitmen Proyeksi', 'Proyeksi'],
         ['simulasi_proyeksi', 'Simulasi Proyeksi', 'Proyeksi'],
         ['rekap_proyeksi', 'Rekap Proyeksi', 'Proyeksi'],
         ['proyeksi_rr', 'Proyeksi RR & NPL', 'Kalkulator'],
