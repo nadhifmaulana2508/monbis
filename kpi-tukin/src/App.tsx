@@ -5,7 +5,7 @@ import { KpiShell } from "@/components/app/kpi-shell"
 import { KpiModulePage } from "@/features/kpi-module-page"
 import { SettingKpiJabatanPage } from "@/features/setting-kpi-jabatan/setting-kpi-jabatan-page"
 import { KpiLoginPage } from "@/features/login/kpi-login-page"
-import { kpiRoutes, isKpiRoute } from "@/lib/routes"
+import { kpiRoutes, isKpiEntryPath, isKpiRoute } from "@/lib/routes"
 import { logoutKpiSession, validateKpiSession } from "@/lib/auth"
 import { installIdleLogout } from "../../shared/idle-session"
 
@@ -47,7 +47,7 @@ function App() {
   }, [])
 
   useEffect(() => {
-    if (pathname === "/" || pathname === "/kpi-tukin") navigate(kpiRoutes.setting, true)
+    if (isKpiEntryPath(pathname)) navigate(kpiRoutes.setting, true)
   }, [navigate, pathname])
 
   if (session === "checking") {

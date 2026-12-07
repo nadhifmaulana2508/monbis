@@ -1,8 +1,8 @@
-import { useState, type FormEvent } from "react"
+import { useEffect, useState, type FormEvent } from "react"
 import { BarChart3, Eye, EyeOff, LoaderCircle, ShieldCheck } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
-import { loginWithMonbis, type MonbisUser } from "@/lib/auth"
+import { getKpiLoginOptions, loginWithMonbis, type KpiLoginType, type MonbisUser } from "@/lib/auth"
 
 type KpiLoginPageProps = { onAuthenticated: (user: MonbisUser) => void }
 
@@ -11,14 +11,24 @@ export function KpiLoginPage({ onAuthenticated }: KpiLoginPageProps) {
   const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [devSsoAvailable, setDevSsoAvailable] = useState(false)
+  const [loginType, setLoginType] = useState<KpiLoginType>("prod")
   const [error, setError] = useState("")
+
+  useEffect(() => {
+    let active = true
+    void getKpiLoginOptions()
+      .then(({ data }) => { if (active) setDevSsoAvailable(data?.dev_sso_enabled === true) })
+      .catch(() => { if (active) setDevSsoAvailable(false) })
+    return () => { active = false }
+  }, [])
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     setSubmitting(true)
     setError("")
     try {
-      const user = await loginWithMonbis(employeeId, password)
+      const user = await loginWithMonbis(employeeId, password, loginType)
       onAuthenticated(user)
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : "Login belum berhasil. Coba lagi.")
@@ -89,6 +99,13 @@ export function KpiLoginPage({ onAuthenticated }: KpiLoginPageProps) {
               </button>
             </div>
           </div>
+
+          {devSsoAvailable && <div className="flex min-h-11 items-center justify-between gap-3 rounded-md border border-[var(--line)] px-3 py-2">
+            <p aria-live="polite" className="text-xs text-[var(--muted)]">Mode login: <span className="font-medium text-[var(--ink)]">{loginType === "dev" ? "Dev SSO" : "SSO"}</span></p>
+            <Button type="button" variant="outline" size="sm" disabled={submitting} aria-pressed={loginType === "dev"} onClick={() => { setLoginType((current) => current === "dev" ? "prod" : "dev"); setError("") }}>
+              {loginType === "dev" ? "Kembali ke SSO" : "Pakai Dev SSO"}
+            </Button>
+          </div>}
 
           {error && <p role="alert" className="rounded-md border border-red-500/25 bg-red-500/5 px-3 py-2 text-xs leading-5 text-red-700 dark:text-red-300">{error}</p>}
 

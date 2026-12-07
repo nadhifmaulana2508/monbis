@@ -1,24 +1,11 @@
 import { getToken } from "@/lib/utils"
 
-const LOCAL_API = "http://localhost/report-dpk/api"
-const REMOTE_API = "https://monbis.bkkjateng.co.id/api"
-
-function isMonbisHost() {
-  const hostname = window.location.hostname
-  return hostname === "monbis.bkkjateng.co.id" || hostname.endsWith(".monbis.bkkjateng.co.id")
-}
-
-function isLocalHost() {
-  const hostname = window.location.hostname
-  return hostname === "localhost" || hostname === "127.0.0.1"
-}
-
 function configuredApiBase() {
   const value = String(import.meta.env.VITE_API_BASE_URL || "").trim().replace(/\/$/, "")
   if (value) return value
-  if (import.meta.env.DEV) return isLocalHost() ? "/report-dpk/api" : "/api"
-  if (isLocalHost()) return LOCAL_API
-  return isMonbisHost() ? "/api" : REMOTE_API
+  if (import.meta.env.DEV) return "/api"
+  const appBase = import.meta.env.BASE_URL.replace(/\/+$/, "").replace(/\/kpi$/, "")
+  return `${appBase}/api`
 }
 
 export function apiUrl(path: string) {
