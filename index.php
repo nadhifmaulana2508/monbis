@@ -402,11 +402,14 @@ if ($isLoggedIn && !in_array($page, ['login', 'tv', 'tv_cabang'], true)) {
         $rbacInitialUser = rbacFindUserByEmployeeId($pdo, $webAuthUser['employee_id']);
         if ($rbacInitialUser) {
             $rbacInitialAccess = rbacEffectivePermissions($pdo, $rbacInitialUser);
+            $rbacFeatureKey = in_array($page, ['simulasi_proyeksi_form', 'form_komitmen_proyeksi'], true)
+                ? 'page:simulasi_proyeksi'
+                : 'page:' . trim($page);
             $rbacPageAccess = $page === 'setting_rbac'
                 ? rbacCanManageMatrix($pdo, $rbacInitialUser)
-                : ((!isset($rbacInitialAccess['permissions']['page:' . trim($page)])
+                : ((!isset($rbacInitialAccess['permissions'][$rbacFeatureKey])
                     && rbacIsAdmin($rbacInitialUser))
-                    || !empty($rbacInitialAccess['permissions']['page:' . trim($page)]['can_view']));
+                    || !empty($rbacInitialAccess['permissions'][$rbacFeatureKey]['can_view']));
         } else {
             $rbacPageAccess = false;
         }

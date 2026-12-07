@@ -33,8 +33,12 @@ function rbacFeatureCatalog(): array
         ['mob', 'MOB 6 Bulan', 'Monitoring'],
         ['otp_baru', 'Ontime Payment (OTP)', 'Monitoring'],
         ['rekap_rr', 'Repayment Rate (RR)', 'Monitoring'],
+        ['komitmen_dashboard', 'Dashboard Komitmen', 'Proyeksi'],
+        ['simulasi_proyeksi', 'Simulasi Proyeksi', 'Proyeksi'],
+        ['rekap_proyeksi', 'Rekap Proyeksi', 'Proyeksi'],
         ['proyeksi_rr', 'Proyeksi RR & NPL', 'Kalkulator'],
         ['komitmen_rekap', 'Rekap Komitmen', 'Kalkulator'],
+        ['komitmen_target', 'Target RR & NPL', 'Proyeksi'],
         ['komitmen_kalkulator', 'Komitmen Kredit', 'Kalkulator'],
         ['potensi_npl', 'Potensi NPL', 'Monitoring'],
         ['flow_par', 'Flow PAR', 'Monitoring'],
@@ -577,7 +581,6 @@ function rbacEffectivePermissions(PDO $pdo, array $user): array
         if (isset($permissionMap['page:setting_rbac'])) {
             $permissionMap['page:setting_rbac']['can_view'] = 1;
         }
-
         return [
             'admin' => count($userRows) === 0,
             'configured' => true,
@@ -647,7 +650,6 @@ function rbacEffectivePermissions(PDO $pdo, array $user): array
     if (!$hasScopedConfiguration && isset($permissionMap['page:dashboard'])) {
         $permissionMap['page:dashboard']['can_view'] = 1;
     }
-
     return [
         'admin' => false,
         'configured' => true,
