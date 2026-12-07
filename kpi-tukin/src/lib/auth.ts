@@ -24,6 +24,8 @@ type AuthResponse<T> = {
   data?: T
 }
 
+export type KpiLoginType = "prod" | "dev"
+
 async function requestAuth<T>(path: string, init: RequestInit = {}) {
   let response: Response
   try {
@@ -63,10 +65,14 @@ function saveUser(user: MonbisUser) {
   window.__USER = user
 }
 
-export async function loginWithMonbis(employeeId: string, password: string) {
+export async function getKpiLoginOptions() {
+  return requestAuth<{ dev_sso_enabled?: boolean }>("login-options")
+}
+
+export async function loginWithMonbis(employeeId: string, password: string, type: KpiLoginType = "prod") {
   const payload = await requestAuth<MonbisUser>("login", {
     method: "POST",
-    body: JSON.stringify({ id_peg: employeeId.trim(), password }),
+    body: JSON.stringify({ id_peg: employeeId.trim(), password, app: "monbis", type }),
   })
   if (!payload.data || typeof payload.data !== "object") {
     throw new Error("Data pegawai dari SSO tidak dapat diverifikasi.")

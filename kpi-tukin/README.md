@@ -34,6 +34,10 @@ Saat development, source code dan route React tetap berjalan dari folder
 `http://localhost/report-dpk/api`, sementara PHP API lokal tetap memakai
 database server MONBIS.
 
+Jika checkout lokal dibuka lewat `http://localhost/monbis/kpi/`, build mount
+tersebut dengan `npm run build:monbis` dari folder `kpi-tukin`. Build lokal
+standar XAMPP tetap memakai `/report-dpk/kpi/`.
+
 Saat build dijalankan di domain MONBIS, aplikasi memakai `/api` dari domain yang
 sama. Menu dan halaman MONBIS legacy tetap berada di aplikasi utama dan tidak
 diubah oleh aplikasi KPI Tukin.

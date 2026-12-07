@@ -197,6 +197,12 @@ function monbisAuthRequestAllowsDevSso(): bool
     return $developmentHost !== '' && hash_equals($developmentHost, $host);
 }
 
+if ($endpoint === 'login-options' && $method === 'GET') {
+    sendResponse(200, 'Opsi login berhasil diambil.', [
+        'dev_sso_enabled' => monbisAuthRequestAllowsDevSso(),
+    ]);
+}
+
 if ($endpoint === 'tv-kiosk-login' && $method === 'POST') {
     $origin = trim((string)($_SERVER['HTTP_ORIGIN'] ?? ''));
     $originHost = strtolower((string)(parse_url($origin, PHP_URL_HOST) ?? ''));
