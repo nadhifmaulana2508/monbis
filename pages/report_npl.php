@@ -10,19 +10,19 @@ $reportNplTabs = '<div class="mb-segmented" role="tablist" aria-label="Jenis rep
 $reportNplCompareHead = mb_build_grouped_thead([
     ['label'=>'Kode','class'=>'mb-code-col mb-sticky-left','sort'=>'kode_unit','attrs'=>['style'=>'width:44px']],
     ['label'=>'Kantor','class'=>'mb-sticky-left-2 mb-text-left','sort'=>'nama_unit','attrs'=>['style'=>'--mb-sticky-1:44px;width:136px']],
-    ['label'=>'Closing','class'=>'mb-group mb-group--blue','children'=>[
-        ['label'=>'Baki Debet','class'=>'mb-group mb-group--blue','sort'=>'npl_closing','attrs'=>['style'=>'width:118px']],
-        ['label'=>'%','class'=>'mb-group mb-group--blue','sort'=>'npl_closing_persen','attrs'=>['style'=>'width:58px']],
+    ['label'=>'Closing','class'=>'mb-group','children'=>[
+        ['label'=>'Baki Debet','class'=>'mb-group','sort'=>'npl_closing','attrs'=>['style'=>'width:118px']],
+        ['label'=>'%','class'=>'mb-group','sort'=>'npl_closing_persen','attrs'=>['style'=>'width:58px']],
     ]],
-    ['label'=>'Actual','class'=>'mb-group mb-group--red','children'=>[
-        ['label'=>'Baki Debet','class'=>'mb-group mb-group--red','sort'=>'npl_harian','attrs'=>['style'=>'width:118px']],
-        ['label'=>'%','class'=>'mb-group mb-group--red','sort'=>'npl_harian_persen','attrs'=>['style'=>'width:58px']],
+    ['label'=>'Actual','class'=>'mb-group','children'=>[
+        ['label'=>'Baki Debet','class'=>'mb-group','sort'=>'npl_harian','attrs'=>['style'=>'width:118px']],
+        ['label'=>'%','class'=>'mb-group','sort'=>'npl_harian_persen','attrs'=>['style'=>'width:58px']],
     ]],
-    ['label'=>'Growth','class'=>'mb-group mb-group--green','children'=>[
-        ['label'=>'Baki Debet','class'=>'mb-group mb-group--green','sort'=>'selisih_npl','attrs'=>['style'=>'width:112px']],
-        ['label'=>'%','class'=>'mb-group mb-group--green','sort'=>'selisih_npl_persen','attrs'=>['style'=>'width:58px']],
+    ['label'=>'Growth','class'=>'mb-group','children'=>[
+        ['label'=>'Baki Debet','class'=>'mb-group','sort'=>'selisih_npl','attrs'=>['style'=>'width:112px']],
+        ['label'=>'%','class'=>'mb-group','sort'=>'selisih_npl_persen','attrs'=>['style'=>'width:58px']],
     ]],
-    ['label'=>'Status','class'=>'mb-group mb-group--cyan','attrs'=>['style'=>'width:58px']],
+    ['label'=>'Status','class'=>'mb-group','attrs'=>['style'=>'width:58px']],
 ]);
 
 mb_render_report_page([
@@ -30,9 +30,9 @@ mb_render_report_page([
     'class'=>'mb-report-npl',
     'header'=>[
         'id'=>'reportNplHeader',
+        'hidden'=>true,
         'title'=>'Monitoring Kredit',
         'subtitle'=>'Rekap kolektibilitas kredit dan perbandingan NPL closing vs actual.',
-        'info_modal_id'=>'reportNplInfo',
         'actions'=>[],
     ],
     'toolbar'=>[
@@ -41,8 +41,7 @@ mb_render_report_page([
         'before_html'=>$reportNplTabs,
         'search'=>['id'=>'reportNplSearch','placeholder'=>'Cari kode / kantor...'],
         'actions'=>[
-            ['attrs'=>['id'=>'reportNplViewSwitch'],'variant'=>'view-switch','icon'=>'chart','title'=>'Ganti report','aria_label'=>'Ganti report'],
-            ['attrs'=>['id'=>'reportNplExport'],'tone'=>'success','icon'=>'download','title'=>'Export Excel','aria_label'=>'Export Excel'],
+            ['attrs'=>['id'=>'reportNplViewSwitch'],'variant'=>'view-switch','icon'=>'list','title'=>'Ganti tampilan','aria_label'=>'Ganti tampilan'],
         ],
     ],
     'table'=>[
@@ -84,6 +83,11 @@ mb_render_info_modal([
 ?>
 
 <style>
+  #reportNplInfo .mb-modal__icon {
+    background:transparent !important;
+    border:0 !important;
+    box-shadow:none !important;
+  }
   #reportNplPage .mb-report-toolbar__title {
     display:flex;
     flex-direction:column;
@@ -94,9 +98,92 @@ mb_render_info_modal([
     white-space:normal;
   }
   #reportNplPage .report-npl__title-line { display:flex; align-items:center; gap:6px; min-width:0; }
-  #reportNplPage .report-npl__title-line .mb-info-button { transform:translateY(-3px); }
+  #reportNplPage .report-npl__title-line .mb-info-button,
+  #reportNplPage .report-npl__filter-toggle {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    padding:0;
+    color:#64748b;
+    cursor:pointer;
+  }
+  #reportNplPage .report-npl__title-line .mb-info-button {
+    width:20px;
+    height:20px;
+    flex:0 0 20px;
+    border:0 !important;
+    border-radius:4px;
+    background:transparent !important;
+    box-shadow:none !important;
+    transform:none;
+  }
+  #reportNplPage .report-npl__filter-toggle {
+    width:34px;
+    height:34px;
+    flex:0 0 34px;
+    border:1px solid #dbe3ee;
+    border-radius:10px;
+    background:#fff;
+    color:#475569;
+    box-shadow:0 1px 2px rgba(15,23,42,.06);
+  }
+  #reportNplPage .report-npl__title-line .mb-info-button svg { width:14px; height:14px; }
+  #reportNplPage .report-npl__filter-toggle svg { width:18px; height:18px; }
+  #reportNplPage .report-npl__title-line .mb-info-button:hover { color:#0f172a; }
+  #reportNplPage .report-npl__filter-toggle:hover,
+  #reportNplPage .report-npl__filter-toggle.is-active { color:#2563eb; border-color:#bfdbfe; background:#eff6ff; }
+  #reportNplPage .report-npl__title-line .mb-info-button:focus-visible,
+  #reportNplPage .report-npl__filter-toggle:focus-visible { outline:2px solid #64748b; outline-offset:2px; }
   #reportNplPage .report-npl__title-text { margin:0; color:#0f172a; font-size:13px; font-weight:900; line-height:1.1; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
   #reportNplPage .report-npl__subtitle { margin:0; color:#64748b; font-size:8px; font-weight:650; line-height:1.2; white-space:normal; }
+  #reportNplPage .mb-table thead th,
+  #reportNplPage .mb-table thead .mb-sticky-left,
+  #reportNplPage .mb-table thead .mb-sticky-left-2,
+  #reportNplPage .mb-table .mb-group {
+    background:#f4f4f5;
+    color:#52525b;
+    box-shadow:0 1px 0 #e4e4e7;
+  }
+  #reportNplPage .mb-table .mb-group { border-top-color:#d4d4d8; }
+  #reportNplPage .mb-table .mb-total-row td,
+  #reportNplPage .mb-table .mb-total-row td.mb-sticky-left,
+  #reportNplPage .mb-table .mb-total-row td.mb-sticky-left-2 {
+    background:#f4f4f5;
+    color:#18181b;
+    border-bottom:1px solid #e4e4e7;
+    box-shadow:0 4px 8px rgba(15,23,42,.05);
+  }
+  #reportNplNavbarFilterPanel .report-npl-filter-export {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    width:36px;
+    height:36px;
+    padding:0;
+    border:1px solid #dbe3ee;
+    border-radius:10px;
+    background:#fff;
+    color:#334155;
+    cursor:pointer;
+  }
+  #reportNplNavbarFilterPanel .report-npl-filter-export[hidden] { display:none !important; }
+  #reportNplNavbarFilterPanel .report-npl-filter-export:hover { background:#eff6ff; border-color:#bfdbfe; color:#2563eb; }
+  #reportNplNavbarFilterPanel .report-npl-filter-export:focus-visible { outline:2px solid #64748b; outline-offset:2px; }
+  #reportNplNavbarFilterPanel .report-npl-filter-export svg { width:17px; height:17px; }
+  #reportNplNavbarFilterPanel .dashboard-navbar-filter__field input,
+  #reportNplNavbarFilterPanel .dashboard-navbar-filter__field select { color:#09090b; }
+  #reportNplNavbarFilterPanel .report-npl-area-combobox { position:relative; min-width:0; }
+  #reportNplNavbarFilterPanel .report-npl-area-combobox[hidden] { display:none !important; }
+  #reportNplNavbarFilterPanel .report-npl-area-combobox__options { position:absolute; top:calc(100% + 4px); left:0; right:0; z-index:160; max-height:220px; overflow:auto; padding:4px; border:1px solid #e4e4e7; border-radius:6px; background:#fff; box-shadow:0 8px 18px rgba(24,24,27,.12); }
+  #reportNplNavbarFilterPanel .report-npl-area-combobox__option { display:block; width:100%; padding:7px 8px; border:0; border-radius:4px; background:transparent; color:#27272a; font:inherit; font-size:12px; text-align:left; cursor:pointer; }
+  #reportNplNavbarFilterPanel .report-npl-area-combobox__option:hover,
+  #reportNplNavbarFilterPanel .report-npl-area-combobox__option:focus-visible { background:#f4f4f5; outline:2px solid #2563eb; outline-offset:-2px; }
+  #reportNplNavbarFilterPanel .report-npl-area-combobox__empty { padding:8px; color:#71717a; font-size:11px; }
+  #reportNplInfo .mb-npl-brief__priority,
+  #reportNplInfo .mb-npl-brief__priority--blue,
+  #reportNplInfo .mb-npl-brief__priority--violet,
+  #reportNplInfo .mb-npl-brief__priority--red { --mb-priority:#a1a1aa; border-left-color:#d4d4d8; }
+  #reportNplInfo .mb-npl-brief__priority b { background:#f4f4f5; color:#52525b; }
   #reportNplInfo .mb-npl-brief__alert { border-color:#e2e8f0; background:#f8fafc; color:#475569; }
   #reportNplInfo .mb-npl-brief__alert strong { color:#0f172a; }
   #reportNplInfo .mb-info-warning { border-color:#e2e8f0; background:#f8fafc; color:#475569; }
@@ -109,18 +196,73 @@ mb_render_info_modal([
   :root[data-monbis-theme="dark"] #reportNplInfo .mb-info-warning span { color:#f8fafc; }
   :root[data-monbis-theme="dark"] #reportNplInfo .mb-npl-brief__priority { border-color:#334155; background:#111827; }
   :root[data-monbis-theme="dark"] #reportNplInfo .mb-npl-brief__priority b { background:#1f2937; color:#cbd5e1; }
-  #reportNplPage.mb-report-grouped-head .mb-table thead th { text-align:center !important; }
+  :root[data-monbis-theme="dark"] #reportNplPage .report-npl__title-line .mb-info-button { color:#cbd5e1; }
+  :root[data-monbis-theme="dark"] #reportNplPage .report-npl__title-line .mb-info-button:hover { color:#f8fafc; }
+  :root[data-monbis-theme="dark"] #reportNplPage .report-npl__filter-toggle { background:#0b1220; border-color:#475569; color:#cbd5e1; }
+  :root[data-monbis-theme="dark"] #reportNplPage .report-npl__filter-toggle:hover,
+  :root[data-monbis-theme="dark"] #reportNplPage .report-npl__filter-toggle.is-active { color:#bfdbfe; border-color:#60a5fa; background:#172554; }
+  :root[data-monbis-theme="dark"] #reportNplPage .report-npl__title-text { color:#f4f4f5; }
+  :root[data-monbis-theme="dark"] #reportNplPage .report-npl__subtitle { color:#a1a1aa; }
+  :root[data-monbis-theme="dark"] #reportNplPage .mb-table thead th,
+  :root[data-monbis-theme="dark"] #reportNplPage .mb-table thead .mb-sticky-left,
+  :root[data-monbis-theme="dark"] #reportNplPage .mb-table thead .mb-sticky-left-2,
+  :root[data-monbis-theme="dark"] #reportNplPage .mb-table .mb-group { background:#1f2937; color:#e2e8f0; box-shadow:0 1px 0 #475569; }
+  :root[data-monbis-theme="dark"] #reportNplPage .mb-table .mb-group { border-top-color:#475569; }
+  :root[data-monbis-theme="dark"] #reportNplPage .mb-table .mb-total-row td,
+  :root[data-monbis-theme="dark"] #reportNplPage .mb-table .mb-total-row td.mb-sticky-left,
+  :root[data-monbis-theme="dark"] #reportNplPage .mb-table .mb-total-row td.mb-sticky-left-2 { background:#1b2638; color:#f4f4f5; border-top:1px solid #334155; border-bottom:1px solid #475569; box-shadow:0 4px 8px rgba(0,0,0,.18); }
+  :root[data-monbis-theme="dark"] #reportNplNavbarFilterPanel .report-npl-filter-export { border-color:#475569; background:#111827; color:#cbd5e1; }
+  :root[data-monbis-theme="dark"] #reportNplNavbarFilterPanel .report-npl-filter-export:hover { border-color:#60a5fa; background:#172554; color:#bfdbfe; }
+  :root[data-monbis-theme="dark"] #reportNplNavbarFilterPanel .dashboard-navbar-filter__field input,
+  :root[data-monbis-theme="dark"] #reportNplNavbarFilterPanel .dashboard-navbar-filter__field select { color:#f4f4f5; }
+  :root[data-monbis-theme="dark"] #reportNplNavbarFilterPanel .report-npl-area-combobox__options { border-color:#3f3f46; background:#18181b; box-shadow:0 8px 18px rgba(0,0,0,.35); }
+  :root[data-monbis-theme="dark"] #reportNplNavbarFilterPanel .report-npl-area-combobox__option { color:#e4e4e7; }
+  :root[data-monbis-theme="dark"] #reportNplNavbarFilterPanel .report-npl-area-combobox__option:hover,
+  :root[data-monbis-theme="dark"] #reportNplNavbarFilterPanel .report-npl-area-combobox__option:focus-visible { background:#27272a; outline-color:#60a5fa; }
+  :root[data-monbis-theme="dark"] #reportNplNavbarFilterPanel .report-npl-area-combobox__empty { color:#a1a1aa; }
+  :root[data-monbis-theme="dark"] #reportNplInfo .mb-npl-brief__priority b { background:#27272a; color:#d4d4d8; }
+  :root[data-monbis-theme="dark"] #reportNplInfo .mb-npl-brief__priority,
+  :root[data-monbis-theme="dark"] #reportNplInfo .mb-npl-brief__priority--blue,
+  :root[data-monbis-theme="dark"] #reportNplInfo .mb-npl-brief__priority--violet,
+  :root[data-monbis-theme="dark"] #reportNplInfo .mb-npl-brief__priority--red { --mb-priority:#71717a; border-left-color:#52525b; }
+  #reportNplPage .mb-table thead th,
+  #reportNplPage.mb-report-grouped-head .mb-table thead th {
+    text-align:center !important;
+    vertical-align:middle !important;
+    padding-top:6px !important;
+    padding-bottom:6px !important;
+    border-right:1.5px solid #d4d4d8 !important;
+    border-bottom:2px solid #d4d4d8 !important;
+  }
+  #reportNplPage .report-npl__group-date {
+    display:block;
+    margin-top:2px;
+    color:#71717a;
+    font-size:8px;
+    font-weight:650;
+    line-height:1;
+    letter-spacing:0;
+    text-transform:none;
+    white-space:nowrap;
+  }
+  :root[data-monbis-theme="dark"] #reportNplPage .mb-table thead th {
+    border-right-color:#475569 !important;
+    border-bottom-color:#475569 !important;
+  }
+  :root[data-monbis-theme="dark"] #reportNplPage .report-npl__group-date { color:#a1a1aa; }
   main:has(> #reportNplPage) {
     display:flex;
     flex-direction:column;
     min-height:0;
-    padding-block:0 !important;
+    padding:0 !important;
     overflow:hidden !important;
   }
   #reportNplPage {
     flex:1 1 auto;
     height:100% !important;
     min-height:0;
+    padding:0 !important;
+    gap:0 !important;
     box-sizing:border-box;
     overflow:hidden;
   }
@@ -128,19 +270,84 @@ mb_render_info_modal([
     flex:1 1 0%;
     height:auto !important;
     min-height:0 !important;
+    border-radius:0 !important;
   }
   #reportNplPage .mb-table-region { min-height:0; overflow:hidden; }
-  #reportNplPage .mb-table-wrap { height:100%; min-height:0; overflow:auto; }
+  #reportNplPage .mb-table-wrap { height:100%; min-height:0; overflow:auto; border-radius:0 !important; }
+  #reportNplPage .mb-report-toolbar__tools { display:grid; grid-template-columns:repeat(3,34px); gap:5px; }
+  #reportNplPage .mb-report-toolbar__tools.has-search-open { grid-template-columns:minmax(180px,1fr) 34px 34px; }
+  #reportNplPage .report-npl__search-control { display:flex; align-items:center; justify-content:flex-end; gap:4px; min-width:0; }
+  #reportNplPage .report-npl__search-control .mb-search { flex:1 1 auto; width:100%; min-width:0; }
+  #reportNplPage .report-npl__search-control .mb-field-control { width:100%; }
+  #reportNplPage .report-npl__search-toggle[hidden],
+  #reportNplPage .report-npl__search-close[hidden],
+  #reportNplPage .report-npl__search-control .mb-search[hidden] { display:none !important; }
+  #reportNplPage .report-npl__search-toggle,
+  #reportNplPage .report-npl__search-close,
+  #reportNplPage .report-npl__view-toggle {
+    display:inline-flex; align-items:center; justify-content:center; flex:0 0 34px; width:34px; height:34px;
+    padding:0; border:0 !important; border-radius:7px; background:transparent !important; color:#64748b;
+    box-shadow:none !important; cursor:pointer;
+  }
+  #reportNplPage .report-npl__search-toggle:hover,
+  #reportNplPage .report-npl__search-close:hover,
+  #reportNplPage .report-npl__view-toggle:hover { background:transparent !important; color:#18181b; }
+  #reportNplPage .report-npl__search-toggle:focus-visible,
+  #reportNplPage .report-npl__search-close:focus-visible,
+  #reportNplPage .report-npl__view-toggle:focus-visible { outline:2px solid #94a3b8; outline-offset:1px; }
+  #reportNplPage .report-npl__search-toggle svg,
+  #reportNplPage .report-npl__search-close svg,
+  #reportNplPage .report-npl__view-toggle svg { width:16px; height:16px; }
+  #reportNplPage .mb-table td.mb-code,
+  #reportNplPage .mb-table td.mb-name { color:#18181b !important; }
+  #reportNplPage .mb-table td.mb-code { font-family:inherit; font-size:inherit; font-weight:800; }
+  #reportNplPage .mb-table .mb-sticky-left-2 {
+    border-right:0 !important;
+    box-shadow:none !important;
+    position:sticky;
+  }
+  #reportNplPage .mb-table .mb-sticky-left-2::after {
+    content:"";
+    position:absolute;
+    top:0;
+    right:0;
+    bottom:0;
+    width:1px;
+    background:#e8eef5;
+    pointer-events:none;
+  }
+  :root[data-monbis-theme="dark"] #reportNplPage .mb-table .mb-sticky-left-2::after { background:#243044; }
+  #reportNplPage .report-npl-total-label--mobile { display:none; }
+  :root[data-monbis-theme="dark"] #reportNplPage .report-npl__search-toggle,
+  :root[data-monbis-theme="dark"] #reportNplPage .report-npl__search-close,
+  :root[data-monbis-theme="dark"] #reportNplPage .report-npl__view-toggle { color:#a1a1aa; }
+  :root[data-monbis-theme="dark"] #reportNplPage .report-npl__search-toggle:hover,
+  :root[data-monbis-theme="dark"] #reportNplPage .report-npl__search-close:hover,
+  :root[data-monbis-theme="dark"] #reportNplPage .report-npl__view-toggle:hover { color:#f4f4f5; }
+  :root[data-monbis-theme="dark"] #reportNplPage .mb-table td.mb-code,
+  :root[data-monbis-theme="dark"] #reportNplPage .mb-table td.mb-name { color:#f4f4f5 !important; }
   @media (max-width:1023px) {
-    #reportNplPage .mb-report-toolbar__tools { grid-template-columns:132px repeat(2,34px); }
+    #reportNplPage .mb-report-toolbar__tools.has-search-open { grid-template-columns:minmax(132px,1fr) 34px 34px; }
   }
   @media (max-width:767px) {
-    #reportNplPage .mb-report-toolbar__tools { grid-template-columns:84px repeat(2,29px); gap:4px; }
+    #reportNplPage { padding-top:8px !important; }
+    #reportNplPage .mb-report-toolbar__tools { grid-template-columns:repeat(3,29px); gap:4px; }
+    #reportNplPage .mb-report-toolbar__tools.has-search-open { grid-template-columns:minmax(148px,1fr) 29px 29px; }
     #reportNplPage .report-npl__title-line { gap:5px; }
-    #reportNplPage .report-npl__title-line .mb-info-button { transform:translateY(-2px); }
     #reportNplPage .report-npl__title-text { font-size:10.5px; }
     #reportNplPage .report-npl__subtitle { font-size:7.3px; line-height:1.15; }
-    #reportNplPage .mb-info-button { width:19px; height:19px; flex-basis:19px; }
+    #reportNplPage .report-npl__filter-toggle { width:29px; height:29px; flex-basis:29px; border-radius:7px; }
+    #reportNplPage .report-npl__filter-toggle svg { width:15px; height:15px; }
+    #reportNplPage .report-npl__search-toggle,
+    #reportNplPage .report-npl__search-close { width:29px; height:29px; flex-basis:29px; }
+    #reportNplPage .report-npl-total-label--desktop { display:none; }
+    #reportNplPage .report-npl-total-label--mobile { display:inline; }
+    #reportNplPage .mb-table tbody td.mb-name {
+      vertical-align:top !important;
+      padding-top:4px !important;
+      padding-left:7px !important;
+      line-height:1.1;
+    }
     #reportNplPage.mb-report-grouped-head .mb-table { min-width:500px; }
     #reportNplPage.mb-report-grouped-head .mb-table thead tr:first-child th:nth-child(2),
     #reportNplPage.mb-report-grouped-head .mb-table tbody td:nth-child(2) { width:88px !important; }
@@ -160,6 +367,7 @@ mb_render_info_modal([
     #reportNplPage.mb-report-grouped-head .mb-table tbody td:nth-child(9) { width:38px !important; }
     #reportNplPage.mb-report-grouped-head .mb-table th,
     #reportNplPage.mb-report-grouped-head .mb-table td { padding:3px 2px; }
+    #reportNplPage .mb-table-wrap { -webkit-overflow-scrolling:auto; }
   }
 </style>
 
@@ -183,6 +391,7 @@ mb_render_info_modal([
     rows: [],
     total: null,
     userKode: '000',
+    appliedFilters: null,
     sort: { column:'kode_unit', direction:'asc' },
     abort: null,
   };
@@ -260,12 +469,43 @@ mb_render_info_modal([
     return bad ? 'mb-negative' : 'mb-positive';
   }
 
-  function selectedAreaPayload() {
-    const value = el('reportNplArea')?.value || 'ALL';
+  function readReportNplFilters() {
+    return {
+      closing: el('reportNplClosing')?.value || '',
+      actual: el('reportNplActual')?.value || '',
+      saldo: el('reportNplSaldo')?.value || 'baki_debet',
+      area: el('reportNplArea')?.value || 'ALL',
+    };
+  }
+
+  function selectedAreaPayload(filters = state.appliedFilters) {
+    const value = filters?.area || el('reportNplArea')?.value || 'ALL';
     const payload = { kode_kantor:'', korwil:'' };
     if (value.startsWith('CAB-')) payload.kode_kantor = value.replace('CAB-', '');
     if (value.startsWith('KOR-')) payload.korwil = value.replace('KOR-', '');
     return payload;
+  }
+
+  function formatFilterDate(value) {
+    const parts = String(value || '').split('-');
+    return parts.length === 3 ? `${parts[2]}/${parts[1]}/${parts[0]}` : '-';
+  }
+
+  function updateReportSubtitle(filters = state.appliedFilters || readReportNplFilters()) {
+    const subtitle = el('reportNplSubtitle');
+    if (!subtitle) return;
+    const closingValue = filters.closing || '';
+    const actualValue = filters.actual || '';
+    const saldo = Array.from(el('reportNplSaldo')?.options || [])
+      .find(option => option.value === filters.saldo)?.textContent?.trim() || 'Baki Debet';
+    const areaLabel = Array.from(el('reportNplArea')?.options || [])
+      .find(option => option.value === filters.area)?.textContent?.trim() || 'Konsolidasi';
+    const area = areaLabel.replace(/^\d{3}\s*[-–]\s*/, '');
+    const parts = [];
+    if (closingValue) parts.push(formatFilterDate(closingValue));
+    if (actualValue) parts.push(formatFilterDate(actualValue));
+    parts.push(saldo, area);
+    subtitle.textContent = parts.join(' · ');
   }
 
   function prepareReportNplToolbar() {
@@ -282,16 +522,77 @@ mb_render_info_modal([
     titleLine.className = 'report-npl__title-line';
     titleLine.append(titleText);
 
-    const infoButton = header.querySelector('.mb-info-button');
-    if (infoButton) {
-      infoButton.setAttribute('aria-label', `Informasi ${titleText.textContent}`);
-      titleLine.append(infoButton);
+    const filterToggle = el('reportNplNavbarFilterToggle');
+    const filterPanel = el('reportNplNavbarFilterPanel');
+    const toolbarTools = title.closest('.mb-report-toolbar')?.querySelector('.mb-report-toolbar__tools');
+    const switchButton = el('reportNplViewSwitch');
+    const searchInput = el('reportNplSearch');
+    const searchLabel = searchInput?.closest('.mb-search');
+    if (toolbarTools && searchInput && searchLabel && !searchInput.dataset.disclosureReady) {
+      const searchControl = document.createElement('div');
+      searchControl.className = 'report-npl__search-control';
+      const searchToggle = document.createElement('button');
+      searchToggle.type = 'button';
+      searchToggle.className = 'report-npl__search-toggle';
+      searchToggle.title = 'Buka pencarian';
+      searchToggle.setAttribute('aria-controls', 'reportNplSearch');
+      searchToggle.setAttribute('aria-label', 'Buka pencarian');
+      searchToggle.setAttribute('aria-expanded', 'false');
+      searchToggle.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.2 4.2"/></svg>';
+      const searchClose = document.createElement('button');
+      searchClose.type = 'button';
+      searchClose.className = 'report-npl__search-close';
+      searchClose.title = 'Tutup pencarian';
+      searchClose.setAttribute('aria-label', 'Tutup pencarian');
+      searchClose.hidden = true;
+      searchClose.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg>';
+      searchLabel.hidden = true;
+      searchInput.setAttribute('aria-label', searchInput.placeholder || 'Cari kode atau kantor');
+      searchControl.append(searchToggle, searchLabel, searchClose);
+      toolbarTools.insertBefore(searchControl, switchButton || toolbarTools.firstChild);
+
+      const setSearchOpen = open => {
+        searchControl.classList.toggle('is-open', open);
+        toolbarTools.classList.toggle('has-search-open', open);
+        searchLabel.hidden = !open;
+        searchClose.hidden = !open;
+        searchToggle.hidden = open;
+        if (open) {
+          searchToggle.setAttribute('aria-expanded', 'true');
+          searchInput.focus();
+        } else {
+          searchToggle.setAttribute('aria-expanded', 'false');
+          searchInput.value = '';
+          renderTable();
+          searchToggle.focus();
+        }
+      };
+      searchToggle.addEventListener('click', () => setSearchOpen(true));
+      searchClose.addEventListener('click', () => setSearchOpen(false));
+      searchInput.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+          event.preventDefault();
+          setSearchOpen(false);
+        }
+      });
+      searchInput.dataset.disclosureReady = 'true';
     }
+    if (switchButton) {
+      switchButton.classList.add('report-npl__view-toggle');
+      switchButton.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M9 3v18M13 8h5M13 12h5M13 16h5"/></svg>';
+    }
+    if (filterToggle) {
+      filterToggle.classList.add('report-npl__filter-toggle');
+      (toolbarTools || titleLine).append(filterToggle);
+      filterToggle.hidden = false;
+    }
+    if (filterPanel && filterPanel.parentElement !== document.body) document.body.append(filterPanel);
     title.replaceChildren(titleLine);
 
     const subtitle = header.querySelector('.mb-page-header__subtitle');
     if (subtitle) {
       subtitle.classList.add('report-npl__subtitle');
+      subtitle.id = 'reportNplSubtitle';
       title.append(subtitle);
     }
     header.remove();
@@ -300,10 +601,12 @@ mb_render_info_modal([
   function buildAreaOptions() {
     const select = el('reportNplArea');
     if (!select) return;
+    const selectedValue = select.value || 'ALL';
     if (state.userKode !== '000') {
       const found = state.kantor.find(item => String(item.kode_kantor).padStart(3, '0') === state.userKode);
       select.innerHTML = `<option value="CAB-${state.userKode}">${state.userKode} - ${esc(found?.nama_kantor || 'Cabang')}</option>`;
       select.disabled = true;
+      syncReportNplAreaSearch();
       return;
     }
 
@@ -317,6 +620,68 @@ mb_render_info_modal([
         html += `<option value="CAB-${kode}">${kode} - ${esc(item.nama_kantor || 'Cabang')}</option>`;
       });
     select.innerHTML = html;
+    if (Array.from(select.options).some(option => option.value === selectedValue)) select.value = selectedValue;
+    syncReportNplAreaSearch();
+  }
+
+  function syncReportNplAreaSearch() {
+    const select = el('reportNplArea');
+    const combo = el('reportNplAreaCombo');
+    const search = el('reportNplAreaSearch');
+    const list = el('reportNplAreaOptions');
+    if (!select || !combo || !search || !list) return;
+    const searchable = select.options.length > 10;
+    combo.hidden = !searchable;
+    select.hidden = searchable;
+    search.disabled = select.disabled;
+    search.value = select.selectedOptions[0]?.textContent?.trim() || '';
+    list.replaceChildren();
+    list.hidden = true;
+    search.setAttribute('aria-expanded', 'false');
+  }
+
+  function renderReportNplAreaSearch() {
+    const select = el('reportNplArea');
+    const search = el('reportNplAreaSearch');
+    const list = el('reportNplAreaOptions');
+    if (!select || !search || !list) return;
+    const query = search.value.trim().toLocaleLowerCase();
+    list.replaceChildren();
+    if (!query) {
+      list.hidden = true;
+      search.setAttribute('aria-expanded', 'false');
+      return;
+    }
+    const matches = Array.from(select.options).filter(option =>
+      [option.value, option.textContent].some(value => String(value || '').toLocaleLowerCase().includes(query))
+    );
+    if (!matches.length) {
+      const empty = document.createElement('div');
+      empty.className = 'report-npl-area-combobox__empty';
+      empty.textContent = 'Kantor tidak ditemukan.';
+      list.append(empty);
+    } else {
+      matches.forEach(option => {
+        const item = document.createElement('button');
+        item.type = 'button';
+        item.className = 'report-npl-area-combobox__option';
+        item.setAttribute('role', 'option');
+        item.setAttribute('aria-selected', String(option.selected));
+        item.textContent = option.textContent.trim();
+        item.addEventListener('click', () => {
+          select.value = option.value;
+          search.value = option.textContent.trim();
+          list.replaceChildren();
+          list.hidden = true;
+          search.setAttribute('aria-expanded', 'false');
+          select.dispatchEvent(new Event('change', { bubbles:true }));
+          search.focus();
+        });
+        list.append(item);
+      });
+    }
+    list.hidden = false;
+    search.setAttribute('aria-expanded', 'true');
   }
 
   function moneyWithNoa(value, noa, cls = '') {
@@ -400,27 +765,41 @@ mb_render_info_modal([
       <tr>
         <th class="mb-code-col mb-sticky-left mb-sort" data-sort="kode_unit" style="width:44px">Kode <span class="mb-sort-icon"></span></th>
         <th class="mb-sticky-left-2 mb-sort" data-sort="nama_unit" style="--mb-sticky-1:44px;width:136px;text-align:left">Kantor <span class="mb-sort-icon"></span></th>
-        <th class="mb-group mb-group--blue mb-sort" data-sort="bd_L" style="width:104px">Lancar <span class="mb-sort-icon"></span></th>
-        <th class="mb-group mb-group--amber mb-sort" data-sort="bd_DP" style="width:100px">DPK <span class="mb-sort-icon"></span></th>
-        <th class="mb-group mb-group--amber mb-sort" data-sort="bd_KL" style="width:106px">KL <span class="mb-sort-icon"></span></th>
-        <th class="mb-group mb-group--red mb-sort" data-sort="bd_D" style="width:104px">D <span class="mb-sort-icon"></span></th>
-        <th class="mb-group mb-group--red mb-sort" data-sort="bd_M" style="width:104px">M <span class="mb-sort-icon"></span></th>
-        <th class="mb-group mb-group--red mb-sort" data-sort="bd_npl" style="width:106px">NPL <span class="mb-sort-icon"></span></th>
-        <th class="mb-group mb-group--blue mb-sort" data-sort="total_bd" style="width:112px">Porto <span class="mb-sort-icon"></span></th>
-        <th class="mb-group mb-group--cyan mb-sort" data-sort="persentase_npl" style="width:58px">% <span class="mb-sort-icon"></span></th>
+        <th class="mb-group mb-sort" data-sort="bd_L" style="width:104px">Lancar <span class="mb-sort-icon"></span></th>
+        <th class="mb-group mb-sort" data-sort="bd_DP" style="width:100px">DPK <span class="mb-sort-icon"></span></th>
+        <th class="mb-group mb-sort" data-sort="bd_KL" style="width:106px">KL <span class="mb-sort-icon"></span></th>
+        <th class="mb-group mb-sort" data-sort="bd_D" style="width:104px">D <span class="mb-sort-icon"></span></th>
+        <th class="mb-group mb-sort" data-sort="bd_M" style="width:104px">M <span class="mb-sort-icon"></span></th>
+        <th class="mb-group mb-sort" data-sort="bd_npl" style="width:106px">NPL <span class="mb-sort-icon"></span></th>
+        <th class="mb-group mb-sort" data-sort="total_bd" style="width:112px">Porto <span class="mb-sort-icon"></span></th>
+        <th class="mb-group mb-sort" data-sort="persentase_npl" style="width:58px">% <span class="mb-sort-icon"></span></th>
       </tr>`);
   }
 
   function renderNplHead() {
     setHead(NPL_COMPARE_HEAD);
+    const groupedHeaders = document.querySelectorAll('#reportNplTable thead tr:first-child th[colspan="2"]');
+    const filters = state.appliedFilters || readReportNplFilters();
+    [filters.closing, filters.actual].forEach((value, index) => {
+      const header = groupedHeaders[index];
+      if (!header) return;
+      const label = header.textContent.trim();
+      const date = document.createElement('span');
+      date.className = 'report-npl__group-date';
+      date.textContent = formatFilterDate(value);
+      header.replaceChildren(document.createTextNode(label), date);
+    });
   }
 
   function renderKolekRow(row, isTotal = false) {
     const trClass = isTotal ? ' class="mb-total-row"' : '';
+    const nameLabel = isTotal
+      ? '<span class="report-npl-total-label--desktop">GRAND TOTAL</span><span class="report-npl-total-label--mobile">TOTAL</span>'
+      : esc(nameOf(row));
     return `
       <tr${trClass}>
         <td class="mb-code-col mb-sticky-left mb-code">${isTotal ? 'ALL' : esc(codeOf(row))}</td>
-        <td class="mb-sticky-left-2 mb-name" style="--mb-sticky-1:44px" title="${esc(isTotal ? 'GRAND TOTAL' : nameOf(row))}">${isTotal ? 'GRAND TOTAL' : esc(nameOf(row))}</td>
+        <td class="mb-sticky-left-2 mb-name" style="--mb-sticky-1:44px" title="${esc(isTotal ? 'GRAND TOTAL' : nameOf(row))}">${nameLabel}</td>
         <td class="mb-num">${moneyWithNoa(row.bd_L, row.noa_L)}</td>
         <td class="mb-num">${moneyWithNoa(row.bd_DP, row.noa_DP)}</td>
         <td class="mb-num mb-negative">${moneyWithNoa(row.bd_KL, row.noa_KL, 'mb-negative')}</td>
@@ -436,17 +815,20 @@ mb_render_info_modal([
     const diffClass = toneClass(row.selisih_npl);
     const pctClass = toneClass(row.selisih_npl_persen);
     const trClass = isTotal ? ' class="mb-total-row"' : '';
+    const nameLabel = isTotal
+      ? '<span class="report-npl-total-label--desktop">GRAND TOTAL</span><span class="report-npl-total-label--mobile">TOTAL</span>'
+      : esc(nameOf(row));
     return `
       <tr${trClass}>
         <td class="mb-code-col mb-sticky-left mb-code">${isTotal ? 'ALL' : esc(codeOf(row))}</td>
-        <td class="mb-sticky-left-2 mb-name" style="--mb-sticky-1:44px" title="${esc(isTotal ? 'GRAND TOTAL' : nameOf(row))}">${isTotal ? 'GRAND TOTAL' : esc(nameOf(row))}</td>
+        <td class="mb-sticky-left-2 mb-name" style="--mb-sticky-1:44px" title="${esc(isTotal ? 'GRAND TOTAL' : nameOf(row))}">${nameLabel}</td>
         <td class="mb-num">${fmt(row.npl_closing)}</td>
         <td class="mb-num">${fmt2(row.npl_closing_persen)}%</td>
         <td class="mb-num">${fmt(row.npl_harian)}</td>
         <td class="mb-num">${fmt2(row.npl_harian_persen)}%</td>
         <td class="mb-num ${diffClass}">${signed(row.selisih_npl)}</td>
         <td class="mb-num ${pctClass}">${signedPct(row.selisih_npl_persen)}</td>
-        <td class="mb-noa">${trendIcon(row.selisih_npl)}</td>
+        <td class="mb-noa">${trendIcon(row.selisih_npl_persen)}</td>
       </tr>`;
   }
 
@@ -491,9 +873,6 @@ mb_render_info_modal([
     document.querySelectorAll('[data-report-view]').forEach(btn => btn.classList.toggle('is-active', btn.dataset.reportView === view));
     const switchBtn = el('reportNplViewSwitch');
     if (switchBtn) {
-      switchBtn.innerHTML = view === 'kolek'
-        ? '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/><path d="M3 20h18"/></svg>'
-        : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M8 13h8M8 17h6"/></svg>';
       switchBtn.title = view === 'kolek' ? 'Ganti ke Perbandingan NPL' : 'Ganti ke Kolektibilitas';
       switchBtn.setAttribute('aria-label', switchBtn.title);
     }
@@ -501,8 +880,6 @@ mb_render_info_modal([
     const titleText = el('reportNplTableTitleText');
     if (titleText) {
       titleText.textContent = view === 'kolek' ? 'Kolektibilitas' : 'Perbandingan NPL';
-      const infoButton = document.querySelector('#reportNplTableTitle .mb-info-button');
-      if (infoButton) infoButton.setAttribute('aria-label', `Informasi ${titleText.textContent}`);
     }
     if (view === 'kolek') renderKolekHead();
     else renderNplHead();
@@ -533,17 +910,19 @@ mb_render_info_modal([
   }
 
   async function fetchData() {
-    const actual = el('reportNplActual')?.value;
-    const closing = el('reportNplClosing')?.value;
+    const filters = state.appliedFilters || readReportNplFilters();
+    const actual = filters.actual;
+    const closing = filters.closing;
     if (!actual || (state.view === 'npl' && !closing)) return;
+    updateReportSubtitle(filters);
     if (state.abort) state.abort.abort();
     state.abort = new AbortController();
     MonbisUI.showLoading('reportNplLoading', true);
     try {
-      const area = selectedAreaPayload();
+      const area = selectedAreaPayload(filters);
       const common = {
         harian_date: actual,
-        hitung_berdasarkan: el('reportNplSaldo')?.value || 'baki_debet',
+        hitung_berdasarkan: filters.saldo,
         kode_kantor: area.kode_kantor,
         korwil: area.korwil,
       };
@@ -569,7 +948,16 @@ mb_render_info_modal([
     }
   }
 
+  function canExportReportNpl() {
+    if (window.__USER?.rbac && window.MonbisRbac?.can) {
+      return window.MonbisRbac.can(window.__USER, 'page:report_npl', 'can_export') === true;
+    }
+    const initial = window.__RBAC_INITIAL__;
+    return Boolean(initial?.admin || Number(initial?.permissions?.['page:report_npl']?.can_export) === 1);
+  }
+
   function exportTable() {
+    if (!canExportReportNpl()) return;
     const rows = [state.total ? { ...state.total, kode_unit:'ALL', nama_unit:'GRAND TOTAL' } : null, ...sortRows(state.rows)].filter(Boolean);
     const headers = state.view === 'kolek'
       ? ['Kode','Nama Kantor','Lancar','Noa Lancar','DPK','Noa DPK','KL','Noa KL','D','Noa D','M','Noa M','Total NPL','Noa NPL','Portofolio','Noa Portofolio','% NPL']
@@ -581,7 +969,7 @@ mb_render_info_modal([
     const blob = new Blob([lines.join('\n')], { type:'application/vnd.ms-excel;charset=utf-8' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
-    a.download = `${state.view === 'kolek' ? 'Kolektibilitas' : 'Perbandingan_NPL'}_${el('reportNplActual').value || 'actual'}.xls`;
+    a.download = `${state.view === 'kolek' ? 'Kolektibilitas' : 'Perbandingan_NPL'}_${state.appliedFilters?.actual || 'actual'}.xls`;
     a.click();
     URL.revokeObjectURL(a.href);
   }
@@ -590,32 +978,70 @@ mb_render_info_modal([
     prepareReportNplToolbar();
     if (!(await ensureDevReportAccess())) return;
     state.userKode = currentUserKode();
+    const kantorRequest = MonbisUI.postJson(API_KODE, { type:'kode_kantor' }).then(kodeJson => {
+      state.kantor = Array.isArray(kodeJson.data) ? kodeJson.data : [];
+      buildAreaOptions();
+      updateReportSubtitle();
+    }).catch(error => {
+      console.warn('Gagal memuat pilihan kantor report NPL', error);
+    });
     try {
-      const [dateJson, kodeJson] = await Promise.all([
-        fetch(API_DATE).then(r => r.json()),
-        MonbisUI.postJson(API_KODE, { type:'kode_kantor' }),
-      ]);
+      const dateJson = await fetch(API_DATE).then(r => r.json());
       const today = new Date().toISOString().slice(0, 10);
       el('reportNplClosing').value = dateJson.data?.last_closing || today;
       el('reportNplActual').value = dateJson.data?.last_created || today;
-      state.kantor = Array.isArray(kodeJson.data) ? kodeJson.data : [];
     } catch (error) {
       console.warn('Gagal memuat default report NPL', error);
       const today = new Date().toISOString().slice(0, 10);
       el('reportNplClosing').value ||= today;
       el('reportNplActual').value ||= today;
-      state.kantor = [];
     }
     buildAreaOptions();
+    state.appliedFilters = readReportNplFilters();
+    updateReportSubtitle(state.appliedFilters);
     renderKolekHead();
     updateInfoSummary();
     await fetchData();
+    await kantorRequest;
   }
 
   document.addEventListener('DOMContentLoaded', () => {
-    const delayedFetch = MonbisUI.debounce(fetchData, 450);
-    ['reportNplClosing','reportNplActual','reportNplSaldo','reportNplArea'].forEach(id => {
-      el(id)?.addEventListener('change', delayedFetch);
+    const areaSearch = el('reportNplAreaSearch');
+    const areaOptions = el('reportNplAreaOptions');
+    areaSearch?.addEventListener('focus', () => areaSearch.select());
+    areaSearch?.addEventListener('input', renderReportNplAreaSearch);
+    areaSearch?.addEventListener('keydown', event => {
+      const firstOption = areaOptions?.querySelector('[role="option"]');
+      if ((event.key === 'ArrowDown' || event.key === 'Enter') && firstOption) {
+        event.preventDefault();
+        firstOption.focus();
+      } else if (event.key === 'Escape' && areaOptions && !areaOptions.hidden) {
+        event.preventDefault();
+        event.stopPropagation();
+        areaOptions.hidden = true;
+        areaSearch.setAttribute('aria-expanded', 'false');
+      }
+    });
+    areaOptions?.addEventListener('keydown', event => {
+      const options = Array.from(areaOptions.querySelectorAll('[role="option"]'));
+      const current = options.indexOf(document.activeElement);
+      const next = event.key === 'ArrowDown' ? current + 1 : event.key === 'ArrowUp' ? current - 1 : -1;
+      if (next >= 0 && next < options.length) {
+        event.preventDefault();
+        options[next].focus();
+      } else if (event.key === 'Escape') {
+        event.preventDefault();
+        event.stopPropagation();
+        areaOptions.hidden = true;
+        areaSearch?.setAttribute('aria-expanded', 'false');
+        areaSearch?.focus();
+      }
+    });
+    el('reportNplArea')?.addEventListener('change', syncReportNplAreaSearch);
+    document.addEventListener('click', event => {
+      if (event.target instanceof Element && event.target.closest('#reportNplAreaCombo')) return;
+      if (areaOptions) areaOptions.hidden = true;
+      areaSearch?.setAttribute('aria-expanded', 'false');
     });
     document.querySelectorAll('[data-report-view]').forEach(btn => {
       btn.addEventListener('click', () => setView(btn.dataset.reportView));
@@ -633,18 +1059,44 @@ mb_render_info_modal([
       const label = open ? 'Tutup filter report NPL' : 'Buka filter report NPL';
       navbarFilterToggle.setAttribute('aria-label', label);
       navbarFilterToggle.title = label;
+      if (open) {
+        const anchor = navbarFilterToggle.getBoundingClientRect();
+        const margin = 12;
+        const width = Math.min(navbarFilter.offsetWidth, window.innerWidth - margin * 2);
+        const left = Math.max(margin, Math.min(anchor.left, window.innerWidth - width - margin));
+        const below = anchor.bottom + 8;
+        const top = below + navbarFilter.offsetHeight <= window.innerHeight - margin
+          ? below
+          : Math.max(margin, anchor.top - navbarFilter.offsetHeight - 8);
+        Object.assign(navbarFilter.style, { position:'fixed', left:`${left}px`, right:'auto', top:`${top}px` });
+      }
     };
+    el('reportNplApplyFilter')?.addEventListener('click', async () => {
+      const draft = readReportNplFilters();
+      if (!draft.actual) {
+        el('reportNplActual')?.reportValidity();
+        return;
+      }
+      if (state.view === 'npl' && !draft.closing) {
+        el('reportNplClosing')?.reportValidity();
+        return;
+      }
+      state.appliedFilters = draft;
+      updateReportSubtitle(draft);
+      if (state.view === 'npl') renderNplHead();
+      setNavbarFilterOpen(false);
+      await fetchData();
+    });
     navbarFilterToggle?.addEventListener('click', event => {
       event.stopPropagation();
       setNavbarFilterOpen(navbarFilter?.classList.contains('hidden'));
     });
-    el('reportNplNavbarFilterClose')?.addEventListener('click', () => {
-      setNavbarFilterOpen(false);
-      navbarFilterToggle?.focus();
-    });
     document.addEventListener('click', event => {
       if (!navbarFilter || navbarFilter.classList.contains('hidden')) return;
-      if (!navbarFilter.contains(event.target) && !navbarFilterToggle?.contains(event.target)) setNavbarFilterOpen(false);
+      const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+      const clickedInsidePanel = path.includes(navbarFilter) || navbarFilter.contains(event.target);
+      const clickedToggle = path.includes(navbarFilterToggle) || navbarFilterToggle?.contains(event.target);
+      if (!clickedInsidePanel && !clickedToggle) setNavbarFilterOpen(false);
     });
     document.addEventListener('keydown', event => {
       if (event.key !== 'Escape' || !navbarFilter || navbarFilter.classList.contains('hidden')) return;

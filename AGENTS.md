@@ -76,6 +76,7 @@ Jika memperbaiki routing:
 - Tabel panjang harus punya header sticky yang benar, kolom identitas penting sticky bila diperlukan, overflow horizontal/vertikal yang terkendali, dan scrollbar tipis.
 - Jangan membuat modal, input, card, atau header terlalu besar hingga menutup judul atau menghabiskan area kerja.
 - Filter harus benar-benar mempengaruhi data; hapus filter yang tidak dipakai daripada membiarkan pilihan palsu.
+- Saat user menandai atau meminta mengikuti `ui-ux.md`, baca dan terapkan panduan itu pada halaman yang sedang diubah.
 - Sebelum pekerjaan UI, baca `.anti-slop/antislop.md` dan tentukan mode sesuai aturan antislop.
 
 ## Alur implementasi

@@ -5,8 +5,6 @@
 </div>
 <!-- TUTUP WRAPPER UTAMA -->
 
-<?php require __DIR__ . '/components/sidebar_behavior.php'; ?>
-
 <!-- MODAL PEMBERITAHUAN MONBIS -->
 <div id="monbisAnnouncementModal" class="monbis-announcement hidden" aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="monbisAnnouncementTitle">
     <div class="monbis-announcement__backdrop" data-announcement-close></div>
@@ -126,16 +124,20 @@
             // tidak perlu menunggu request RBAC kedua setiap pindah menu.
             const initial = window.__RBAC_INITIAL__;
             if (initial && Array.isArray(initial.allowed)) {
-                const permissions = {};
-                initial.allowed.forEach(featureKey => {
-                    permissions[featureKey] = {
-                        can_view: 1,
-                        can_create: 0,
-                        can_update: 0,
-                        can_delete: 0,
-                        can_export: 0
-                    };
-                });
+                const permissions = initial.permissions && typeof initial.permissions === 'object'
+                    ? initial.permissions
+                    : {};
+                if (!Object.keys(permissions).length) {
+                    initial.allowed.forEach(featureKey => {
+                        permissions[featureKey] = {
+                            can_view: 1,
+                            can_create: 0,
+                            can_update: 0,
+                            can_delete: 0,
+                            can_export: 0
+                        };
+                    });
+                }
                 user.rbac = {
                     admin: Boolean(initial.admin),
                     configured: true,

@@ -505,15 +505,14 @@ class FlowParController {
                 km_last.alasan
                 $summarySelect
             FROM nominatif h
-            JOIN nominatif c
+            STRAIGHT_JOIN nominatif c
                 ON c.created = :closing_date
                 AND c.no_rekening = h.no_rekening
                 AND c.kolektibilitas IN ('L','DP')
             LEFT JOIN (
                 SELECT no_rekening, MAX(tgl_trans) AS tgl_trans,
                        SUM(COALESCE(angsuran_pokok,0)) AS angsuran_pokok,
-                       SUM(COALESCE(angsuran_bunga,0)) AS angsuran_bunga,
-                       SUM(COALESCE(angsuran_denda,0)) AS angsuran_denda
+                       SUM(COALESCE(angsuran_bunga,0)) AS angsuran_bunga
                 FROM transaksi_kredit
                 WHERE tgl_trans > :closing_date_trx AND tgl_trans <= :harian_date_trx
                 GROUP BY no_rekening
@@ -620,7 +619,7 @@ class FlowParController {
         }
     }
 
-    public function searchDebiturKredit($input) {
+    public function searchDebiturKredit($input, bool $canViewSavings = false) {
         // --- 1. AMBIL PARAMETER ---
         $user_login_kode = $input['user_kode'] ?? '000'; 
         $kc_input = $input['kode_kantor'] ?? '';
@@ -634,15 +633,19 @@ class FlowParController {
         $kolek       = $input['kolek'] ?? 'Semua';
         $search      = trim($input['search'] ?? '');
         $kode_group1 = $input['kode_group1'] ?? $input['kode_kankas'] ?? '';
-        $kode_group2 = $input['kode_group2'] ?? '';
+        $kode_group2 = trim((string)($input['kode_group2'] ?? ''));
+        $ao_id_peg = trim((string)($input['ao_id_peg'] ?? ''));
+        $ao_kode_kantor = trim((string)($input['ao_kode_kantor'] ?? ''));
+        $ao_kode_kantor = preg_match('/^\d{1,3}$/', $ao_kode_kantor) ? str_pad($ao_kode_kantor, 3, '0', STR_PAD_LEFT) : '';
+        $jt_week = (int)($input['jt_week'] ?? 0);
+        if (!in_array($jt_week, [1, 2, 3, 4], true)) $jt_week = 0;
         $kelurahan   = $input['kelurahan'] ?? '';
         $kecamatan   = $input['kecamatan'] ?? '';
         $status_jt   = $input['status_jt'] ?? ''; 
         $totung      = (isset($input['totung']) && $input['totung'] !== '') ? (float)$input['totung'] : null;
         $modeHitung  = strtolower(trim((string)($input['hitung_berdasarkan'] ?? 'baki_debet')));
         $nominalColumn = $modeHitung === 'saldo_bank' ? 'saldo_bank' : 'baki_debet';
-        // Detail ini hanya diperlukan untuk export. Pada tabel utama kolomnya
-        // sedang disembunyikan, jadi jangan hitung VA dan angsuran per halaman.
+        // Detail VA hanya dipakai ekspor; kewajiban angsuran ditampilkan di tabel utama.
         $includeHiddenDetails = !array_key_exists('include_hidden_details', $input)
             || filter_var($input['include_hidden_details'], FILTER_VALIDATE_BOOLEAN);
         
@@ -655,8 +658,9 @@ class FlowParController {
         $next_month_start = date('Y-m-01', strtotime('+1 month', strtotime($harian_date)));
         $prev_month_start = date('Y-m-01', strtotime('-1 month', strtotime($harian_date)));
 
-        $page   = max(1, isset($input['page']) ? (int)$input['page'] : 1);
-        $limit  = max(1, isset($input['limit']) ? (int)$input['limit'] : 50);
+        $page   = min(100000, max(1, isset($input['page']) ? (int)$input['page'] : 1));
+        $requestedLimit = min(1000000, max(1, isset($input['limit']) ? (int)$input['limit'] : 50));
+        $limit = $includeHiddenDetails ? $requestedLimit : min(100, $requestedLimit);
         $offset = ($page - 1) * $limit;
 
         $where  = " WHERE 1=1 ";
@@ -699,9 +703,49 @@ class FlowParController {
             $where .= " AND COALESCE(n.kode_group1, c.kode_group1) = :kode_group1 ";
             $params[':kode_group1'] = $kode_group1;
         }
-        if ($kode_group2 !== '') {
-            $where .= " AND COALESCE(n.kode_group2, c.kode_group2) = :kode_group2 ";
-            $params[':kode_group2'] = $kode_group2;
+        if ($kode_group2 !== '' || $ao_id_peg !== '') {
+            if ($ao_kode_kantor !== '') {
+                $aoRecordMatchers = [];
+                if ($kode_group2 !== '') {
+                    $aoRecordMatchers[] = "TRIM(ao_filter.kode_group2) = :ao_selected_group";
+                    $params[':ao_selected_group'] = $kode_group2;
+                }
+                if ($ao_id_peg !== '') {
+                    $aoRecordMatchers[] = "TRIM(ao_filter.id_peg) = :ao_selected_peg";
+                    $params[':ao_selected_peg'] = $ao_id_peg;
+                }
+                $where .= " AND LPAD(CAST(COALESCE(n.kode_cabang, c.kode_cabang) AS CHAR), 3, '0') = :ao_branch_row
+                    AND EXISTS (
+                        SELECT 1
+                        FROM ao_kredit ao_filter
+                        WHERE LPAD(CAST(ao_filter.kode_kantor AS CHAR), 3, '0') = :ao_branch_lookup
+                          AND (" . implode(' OR ', $aoRecordMatchers) . ")
+                          AND (
+                              TRIM(COALESCE(n.kode_group2, c.kode_group2)) = TRIM(ao_filter.kode_group2)
+                              OR TRIM(COALESCE(n.kode_group2, c.kode_group2)) = TRIM(ao_filter.id_peg)
+                          )
+                    ) ";
+                $params[':ao_branch_row'] = $ao_kode_kantor;
+                $params[':ao_branch_lookup'] = $ao_kode_kantor;
+            } else {
+                $directAoMatchers = [];
+                if ($kode_group2 !== '') {
+                    $directAoMatchers[] = "COALESCE(n.kode_group2, c.kode_group2) = :kode_group2";
+                    $params[':kode_group2'] = $kode_group2;
+                }
+                if ($ao_id_peg !== '') {
+                    $directAoMatchers[] = "COALESCE(n.kode_group2, c.kode_group2) = :ao_id_peg";
+                    $params[':ao_id_peg'] = $ao_id_peg;
+                }
+                $where .= ' AND (' . implode(' OR ', $directAoMatchers) . ') ';
+            }
+        }
+        if ($jt_week > 0) {
+            $weekStartDay = (($jt_week - 1) * 7) + 1;
+            $weekEndDay = $jt_week === 4 ? 31 : $jt_week * 7;
+            $where .= " AND DAY(COALESCE(n.tgl_jatuh_tempo, c.tgl_jatuh_tempo)) BETWEEN :jt_week_start AND :jt_week_end ";
+            $params[':jt_week_start'] = $weekStartDay;
+            $params[':jt_week_end'] = $weekEndDay;
         }
         if ($kelurahan !== '') {
             $where .= " AND COALESCE(n.deskripsi_kode_kelurahan, c.deskripsi_kode_kelurahan) = :kelurahan ";
@@ -740,6 +784,8 @@ class FlowParController {
                     no_rekening,
                     MAX(CASE WHEN tgl_trans >= '$month_start' AND tgl_trans < '$next_month_start' THEN tgl_trans END) as tgl_trans_sekarang,
                     SUM(CASE WHEN tgl_trans >= '$month_start' AND tgl_trans < '$next_month_start' THEN (COALESCE(angsuran_pokok, 0) + COALESCE(angsuran_bunga, 0) - COALESCE(diskon_bunga, 0)) ELSE 0 END) as total_bayar_sekarang,
+                    SUM(CASE WHEN tgl_trans >= '$month_start' AND tgl_trans < '$next_month_start' THEN COALESCE(angsuran_pokok, 0) ELSE 0 END) as pokok_sekarang,
+                    SUM(CASE WHEN tgl_trans >= '$month_start' AND tgl_trans < '$next_month_start' THEN (COALESCE(angsuran_bunga, 0) - COALESCE(diskon_bunga, 0)) ELSE 0 END) as bunga_sekarang,
                     
                     MAX(CASE WHEN tgl_trans >= '$prev_month_start' AND tgl_trans < '$month_start' THEN tgl_trans END) as tgl_trans_lalu,
                     SUM(CASE WHEN tgl_trans >= '$prev_month_start' AND tgl_trans < '$month_start' THEN COALESCE(angsuran_pokok, 0) ELSE 0 END) as pokok_lalu,
@@ -823,10 +869,50 @@ class FlowParController {
                             COUNT(*) OVER() AS __total_data,
                             SUM(COALESCE(n.{$nominalColumn}, 0)) OVER() AS __sum_bd" : "";
 
+            $savingsJoin = $canViewSavings
+                ? 'LEFT JOIN tabungan tb ON base.norek_tabungan = tb.no_rekening'
+                : '';
+            $savingsSelect = $canViewSavings
+                ? 'COALESCE(tb.saldo_akhir, 0) AS saldo_tabungan'
+                : 'NULL AS saldo_tabungan';
+            $latestProductCode = "CASE WHEN '$harian_date' >= '2026-06-01'
+                THEN COALESCE(NULLIF(TRIM(CAST(product_source.kode_baru AS CHAR)), ''), CAST(base.kode_produk AS CHAR))
+                ELSE CAST(base.kode_produk AS CHAR) END";
             $outerDimensions = "
-                LEFT JOIN tabungan tb ON base.norek_tabungan = tb.no_rekening
+                {$savingsJoin}
                 LEFT JOIN kankas kas ON base.kode_group1 = kas.kode_group1
-                LEFT JOIN ao_kredit ao ON base.kode_group2 = ao.kode_group2
+                LEFT JOIN (
+                    SELECT CAST(kode_produk AS CHAR) AS kode_produk,
+                           MAX(NULLIF(TRIM(CAST(kode_baru AS CHAR)), '')) AS kode_baru
+                    FROM produk_kredit
+                    GROUP BY CAST(kode_produk AS CHAR)
+                ) product_source ON product_source.kode_produk = CAST(base.kode_produk AS CHAR)
+                LEFT JOIN (
+                    SELECT CAST(kode_produk AS CHAR) AS kode_produk,
+                           MAX(NULLIF(TRIM(nama_produk), '')) AS nama_produk
+                    FROM produk_kredit
+                    GROUP BY CAST(kode_produk AS CHAR)
+                ) product_name ON product_name.kode_produk = CAST(($latestProductCode) AS CHAR)
+                LEFT JOIN (
+                    SELECT LPAD(CAST(kode_kantor AS CHAR), 3, '0') AS kode_kantor,
+                           TRIM(kode_group2) AS ao_key,
+                           MAX(NULLIF(TRIM(nama_ao), '')) AS nama_ao
+                    FROM ao_kredit
+                    WHERE NULLIF(TRIM(kode_group2), '') IS NOT NULL
+                    GROUP BY LPAD(CAST(kode_kantor AS CHAR), 3, '0'), TRIM(kode_group2)
+                ) ao_group
+                    ON ao_group.kode_kantor = LPAD(CAST(base.kode_cabang AS CHAR), 3, '0')
+                    AND ao_group.ao_key = TRIM(base.kode_group2)
+                LEFT JOIN (
+                    SELECT LPAD(CAST(kode_kantor AS CHAR), 3, '0') AS kode_kantor,
+                           TRIM(id_peg) AS ao_key,
+                           MAX(NULLIF(TRIM(nama_ao), '')) AS nama_ao
+                    FROM ao_kredit
+                    WHERE NULLIF(TRIM(id_peg), '') IS NOT NULL
+                    GROUP BY LPAD(CAST(kode_kantor AS CHAR), 3, '0'), TRIM(id_peg)
+                ) ao_id
+                    ON ao_id.kode_kantor = LPAD(CAST(base.kode_cabang AS CHAR), 3, '0')
+                    AND ao_id.ao_key = TRIM(base.kode_group2)
             ";
 
             $trxAlias = $needs_trx_filter ? 'base' : 'trx';
@@ -854,9 +940,10 @@ class FlowParController {
                 $sqlData = "
                     SELECT
                         base.*,
-                        COALESCE(tb.saldo_akhir, 0) AS saldo_tabungan,
+                        {$savingsSelect},
                         kas.deskripsi_group1 AS nama_kankas,
-                        ao.nama_ao
+                        COALESCE(NULLIF(TRIM(product_name.nama_produk), ''), CONCAT('PRODUK ', COALESCE(($latestProductCode), '-'))) AS nama_produk,
+                        COALESCE(ao_group.nama_ao, ao_id.nama_ao) AS nama_ao
                     FROM (
                         SELECT
                             $baseColumns
@@ -873,15 +960,18 @@ class FlowParController {
                 $sqlData = "
                     SELECT
                         base.*,
-                        COALESCE(tb.saldo_akhir, 0) AS saldo_tabungan,
+                        {$savingsSelect},
                         kas.deskripsi_group1 AS nama_kankas,
-                        ao.nama_ao,
+                        COALESCE(NULLIF(TRIM(product_name.nama_produk), ''), CONCAT('PRODUK ', COALESCE(($latestProductCode), '-'))) AS nama_produk,
+                        COALESCE(ao_group.nama_ao, ao_id.nama_ao) AS nama_ao,
                         $statusCase
                     FROM (
                         SELECT
                             $baseColumns$windowSummaryColumns,
                             trx.tgl_trans_sekarang,
                             trx.total_bayar_sekarang,
+                            trx.pokok_sekarang,
+                            trx.bunga_sekarang,
                             trx.tgl_trans_lalu,
                             trx.pokok_lalu,
                             trx.bunga_lalu
@@ -918,6 +1008,8 @@ class FlowParController {
                                       no_rekening,
                                       MAX(CASE WHEN tgl_trans >= ? AND tgl_trans < ? THEN tgl_trans END) AS tgl_trans_sekarang,
                                       SUM(CASE WHEN tgl_trans >= ? AND tgl_trans < ? THEN (COALESCE(angsuran_pokok, 0) + COALESCE(angsuran_bunga, 0) - COALESCE(diskon_bunga, 0)) ELSE 0 END) AS total_bayar_sekarang,
+                                      SUM(CASE WHEN tgl_trans >= ? AND tgl_trans < ? THEN COALESCE(angsuran_pokok, 0) ELSE 0 END) AS pokok_sekarang,
+                                      SUM(CASE WHEN tgl_trans >= ? AND tgl_trans < ? THEN (COALESCE(angsuran_bunga, 0) - COALESCE(diskon_bunga, 0)) ELSE 0 END) AS bunga_sekarang,
                                       MAX(CASE WHEN tgl_trans >= ? AND tgl_trans < ? THEN tgl_trans END) AS tgl_trans_lalu,
                                       SUM(CASE WHEN tgl_trans >= ? AND tgl_trans < ? THEN COALESCE(angsuran_pokok, 0) ELSE 0 END) AS pokok_lalu,
                                       SUM(CASE WHEN tgl_trans >= ? AND tgl_trans < ? THEN (COALESCE(angsuran_bunga, 0) - COALESCE(diskon_bunga, 0)) ELSE 0 END) AS bunga_lalu
@@ -927,6 +1019,7 @@ class FlowParController {
                                    GROUP BY no_rekening";
                     $trxPageStmt = $this->pdo->prepare($trxPageSql);
                     $trxPageParams = [
+                        $month_start, $next_month_start, $month_start, $next_month_start,
                         $month_start, $next_month_start, $month_start, $next_month_start,
                         $prev_month_start, $month_start, $prev_month_start, $month_start,
                         $prev_month_start, $month_start,
@@ -945,6 +1038,8 @@ class FlowParController {
                     $trxRow = $trxMap[trim((string)($row['no_rekening'] ?? ''))] ?? [];
                     $row['tgl_trans_sekarang'] = $trxRow['tgl_trans_sekarang'] ?? null;
                     $row['total_bayar_sekarang'] = $trxRow['total_bayar_sekarang'] ?? null;
+                    $row['pokok_sekarang'] = $trxRow['pokok_sekarang'] ?? null;
+                    $row['bunga_sekarang'] = $trxRow['bunga_sekarang'] ?? null;
                     $row['tgl_trans_lalu'] = $trxRow['tgl_trans_lalu'] ?? null;
                     $row['pokok_lalu'] = $trxRow['pokok_lalu'] ?? null;
                     $row['bunga_lalu'] = $trxRow['bunga_lalu'] ?? null;
@@ -979,6 +1074,21 @@ class FlowParController {
                 unset($row);
             }
 
+            $billPeriod = date('Y-m-01', strtotime($harian_date));
+            foreach ($data as &$row) {
+                $bill = LoanInstallmentHelper::calculateMonthlyBill([
+                    'jml_pinjaman' => $row['plafon'] ?? 0,
+                    'jml_angsuran' => $row['jml_angsuran'] ?? 0,
+                    'suku_bunga_per_tahun' => $row['suku_bunga_per_tahun'] ?? 0,
+                    'type_kredit' => $row['type_kredit'] ?? '',
+                    'tgl_realisasi' => $row['tgl_realisasi'] ?? null,
+                ], $billPeriod);
+                $row['kewajiban_angsuran_pokok'] = $bill['pokok'];
+                $row['kewajiban_angsuran_bunga'] = $bill['bunga'];
+                $row['kewajiban_angsuran'] = $bill['total'];
+            }
+            unset($row);
+
             if ($includeHiddenDetails) {
                 $vaMap = [];
                 foreach (array_chunk($pageAccounts, 500) as $accountChunk) {
@@ -995,18 +1105,7 @@ class FlowParController {
                         $vaMap[trim((string)$vaRow['no_rekening'])] = $vaRow;
                     }
                 }
-                $billPeriod = date('Y-m-01', strtotime($harian_date));
                 foreach ($data as &$row) {
-                    $bill = LoanInstallmentHelper::calculateMonthlyBill([
-                        'jml_pinjaman' => $row['plafon'] ?? 0,
-                        'jml_angsuran' => $row['jml_angsuran'] ?? 0,
-                        'suku_bunga_per_tahun' => $row['suku_bunga_per_tahun'] ?? 0,
-                        'type_kredit' => $row['type_kredit'] ?? '',
-                        'tgl_realisasi' => $row['tgl_realisasi'] ?? null,
-                    ], $billPeriod);
-                    $row['kewajiban_angsuran_pokok'] = $bill['pokok'];
-                    $row['kewajiban_angsuran_bunga'] = $bill['bunga'];
-                    $row['kewajiban_angsuran'] = $bill['total'];
                     $va = $vaMap[trim((string)($row['no_rekening'] ?? ''))] ?? [];
                     $row['va_mandiri'] = $va['va_mandiri'] ?? null;
                     $row['va_permata'] = $va['va_permata'] ?? null;
@@ -1034,6 +1133,7 @@ class FlowParController {
             $totalPages = ceil($totalData / $limit);
 
             sendResponse(200, "Sukses", [
+                'permissions' => ['can_view_savings' => $canViewSavings],
                 'summary' => [
                     'noa' => $totalData,
                     'bd_act' => $summary['sum_bd'] ?? 0,

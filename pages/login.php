@@ -1,5 +1,9 @@
 <?php
 require_once __DIR__ . '/../components/login-showcase.php';
+require_once __DIR__ . '/../api/helpers/sso_config.php';
+$showDevSsoToggle = defined('APP_ENV')
+  && in_array(strtolower((string)APP_ENV), ['local', 'development'], true)
+  && isMonbisDevSsoLoginEnabled();
 ?>
 <div class="mb-login-page">
   
@@ -49,6 +53,13 @@ require_once __DIR__ . '/../components/login-showcase.php';
             </button>
           </div>
         </div>
+
+        <?php if ($showDevSsoToggle): ?>
+          <div class="mb-login-mode-switch">
+            <span id="loginModeLabel" aria-live="polite">Mode login: SSO</span>
+            <button type="button" id="toggleLoginMode" aria-pressed="false">Pakai Dev SSO</button>
+          </div>
+        <?php endif; ?>
 
         <button type="submit" id="btnLogin" class="mb-login-submit">
             <svg id="spin" class="hidden animate-spin" fill="none" viewBox="0 0 24 24" aria-hidden="true"><circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle><path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path></svg>
@@ -157,6 +168,22 @@ require_once __DIR__ . '/../components/login-showcase.php';
   
   // 1. DETEKSI ENVIRONMENT 
   const API_LOGIN = `${BASE_APP}/api/auth/login`;
+  let loginType = 'sso';
+  const loginModeLabel = document.getElementById('loginModeLabel');
+  const toggleLoginMode = document.getElementById('toggleLoginMode');
+  const updateLoginMode = () => {
+    const isDevSso = loginType === 'dev';
+    if (loginModeLabel) loginModeLabel.textContent = `Mode login: ${isDevSso ? 'Dev SSO' : 'SSO'}`;
+    if (toggleLoginMode) {
+      toggleLoginMode.textContent = isDevSso ? 'Kembali ke SSO' : 'Pakai Dev SSO';
+      toggleLoginMode.setAttribute('aria-pressed', String(isDevSso));
+    }
+    document.getElementById('btnText').textContent = isDevSso ? 'Masuk dengan Dev SSO' : 'Verifikasi & Masuk';
+  };
+  toggleLoginMode?.addEventListener('click', () => {
+    loginType = loginType === 'dev' ? 'sso' : 'dev';
+    updateLoginMode();
+  });
   
   // Proxy lokal menjaga token aplikasi tetap di server, body endpoint SSO tetap sama.
   const API_FORGOT = `${BASE_APP}/api/auth/forgot-password`;
@@ -187,6 +214,7 @@ require_once __DIR__ . '/../components/login-showcase.php';
 
     errBox.classList.add('hidden');
     btn.disabled = true;
+    if (toggleLoginMode) toggleLoginMode.disabled = true;
     spin.classList.remove('hidden');
     btnText.textContent = 'Memeriksa...';
 
@@ -197,7 +225,12 @@ require_once __DIR__ . '/../components/login-showcase.php';
         const res = await fetch(API_LOGIN, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ id_peg: empId, password: pass, app: "monbis" })
+            body: JSON.stringify({
+              id_peg: empId,
+              password: pass,
+              app: 'monbis',
+              type: loginType === 'dev' ? 'dev' : 'prod'
+            })
         });
         const json = await res.json().catch(() => ({}));
         const invalidLoginMessage = 'Data login belum sesuai. Silakan periksa kembali data Anda, lalu coba lagi.';
@@ -230,8 +263,9 @@ require_once __DIR__ . '/../components/login-showcase.php';
             : error.message;
         errBox.classList.remove('hidden');
         btn.disabled = false;
+        if (toggleLoginMode) toggleLoginMode.disabled = false;
         spin.classList.add('hidden');
-        btnText.textContent = 'Verifikasi & Masuk';
+        updateLoginMode();
     }
   });
 

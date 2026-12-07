@@ -1,7 +1,7 @@
 <?php
 /**
  * Shared sidebar behavior and performance rules.
- * Loaded after the navbar markup so it can bind once to the rendered shell.
+ * Styles load in the document head; the deferred script binds after the shell exists.
  */
 if (defined('MONBIS_SIDEBAR_BEHAVIOR_LOADED')) return;
 define('MONBIS_SIDEBAR_BEHAVIOR_LOADED', true);
@@ -275,8 +275,8 @@ define('MONBIS_SIDEBAR_BEHAVIOR_LOADED', true);
       will-change:flex-basis, width;
     }
     .monbis-app-shell > #sidebar.is-expanded {
-      flex-basis:278px !important;
-      width:278px !important;
+      flex-basis:224px !important;
+      width:224px !important;
       overflow:hidden !important;
     }
     .monbis-app-shell > #sidebar + div {
@@ -740,9 +740,9 @@ define('MONBIS_SIDEBAR_BEHAVIOR_LOADED', true);
   }
   :root:is(:not([data-monbis-theme="dark"]), [data-monbis-theme="dark"]) #sidebar .accordion-btn > div > svg,
   :root:is(:not([data-monbis-theme="dark"]), [data-monbis-theme="dark"]) #sidebar nav > a > svg {
-    width:20px !important;
-    height:20px !important;
-    padding:1px;
+    width:18px !important;
+    height:18px !important;
+    padding:0;
     border-radius:5px;
     color:var(--nav-muted) !important;
     background:transparent !important;
@@ -776,6 +776,24 @@ define('MONBIS_SIDEBAR_BEHAVIOR_LOADED', true);
     color:var(--nav-muted) !important;
     font-size:12px !important;
     font-weight:500;
+  }
+  :root:is(:not([data-monbis-theme="dark"]), [data-monbis-theme="dark"]) #sidebar .accordion-content a .sidebar-menu-icon {
+    width:14px;
+    height:14px;
+    flex:0 0 14px;
+    margin-right:8px;
+    color:var(--nav-muted);
+  }
+  :root:is(:not([data-monbis-theme="dark"]), [data-monbis-theme="dark"]) #sidebar .accordion-content a .sidebar-submenu-label {
+    flex:1;
+    min-width:0;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+  }
+  :root:is(:not([data-monbis-theme="dark"]), [data-monbis-theme="dark"]) #sidebar .accordion-content a:hover .sidebar-menu-icon,
+  :root:is(:not([data-monbis-theme="dark"]), [data-monbis-theme="dark"]) #sidebar .accordion-content a.is-active .sidebar-menu-icon {
+    color:var(--nav-active-text);
   }
   :root:is(:not([data-monbis-theme="dark"]), [data-monbis-theme="dark"]) #sidebar .accordion-content > a + a { margin-top:2px !important; }
   :root:is(:not([data-monbis-theme="dark"]), [data-monbis-theme="dark"]) #sidebar .accordion-content a:hover,
@@ -895,7 +913,7 @@ define('MONBIS_SIDEBAR_BEHAVIOR_LOADED', true);
 
   @media (min-width:768px) {
     .monbis-app-shell > #sidebar { flex-basis:64px !important; width:64px !important; }
-    .monbis-app-shell > #sidebar.is-expanded { flex-basis:240px !important; width:240px !important; }
+    .monbis-app-shell > #sidebar.is-expanded { flex-basis:224px !important; width:224px !important; }
     .monbis-app-shell > #sidebar:not(.is-expanded):hover,
     .monbis-app-shell > #sidebar:not(.is-expanded):focus-within { flex-basis:64px !important; width:64px !important; }
     .monbis-app-shell > #sidebar:not(.is-expanded) > .sidebar-header {
@@ -922,6 +940,39 @@ define('MONBIS_SIDEBAR_BEHAVIOR_LOADED', true);
     .monbis-app-shell > #sidebar:not(.is-expanded) .monbis-sidebar-promo__inner { justify-content:center; }
     .monbis-app-shell > #sidebar:not(.is-expanded) > .h-16 .monbis-logo--icon { display:block; }
     .monbis-app-shell > #sidebar:not(.is-expanded) > .h-16 .monbis-logo--wordmark { display:none; }
+    .monbis-app-shell > #sidebar:not(.is-expanded) nav {
+      padding-inline:0 !important;
+      scrollbar-width:none;
+      -ms-overflow-style:none;
+    }
+    .monbis-app-shell > #sidebar:not(.is-expanded) nav::-webkit-scrollbar { display:none !important; width:0; }
+    .monbis-app-shell > #sidebar:not(.is-expanded) nav > a,
+    .monbis-app-shell > #sidebar:not(.is-expanded) .accordion-group {
+      display:flex;
+      justify-content:center;
+      margin-inline:0;
+    }
+    .monbis-app-shell > #sidebar:not(.is-expanded) nav > a,
+    .monbis-app-shell > #sidebar:not(.is-expanded) .accordion-btn {
+      box-sizing:border-box;
+      width:44px;
+      min-width:44px;
+      height:44px;
+      min-height:44px;
+      margin-inline:auto !important;
+      padding:0 !important;
+      justify-content:center !important;
+    }
+    .monbis-app-shell > #sidebar:not(.is-expanded) .accordion-btn > div {
+      width:100%;
+      justify-content:center !important;
+    }
+    .monbis-app-shell > #sidebar:not(.is-expanded) .accordion-btn > div > svg,
+    .monbis-app-shell > #sidebar:not(.is-expanded) nav > a > svg {
+      width:16px !important;
+      height:16px !important;
+      flex:0 0 16px;
+    }
     .monbis-app-shell > #sidebar.is-expanded .accordion-btn,
     .monbis-app-shell > #sidebar.is-expanded nav > a { justify-content:flex-start; }
     .monbis-app-shell > #sidebar.is-expanded .accordion-btn > div { width:auto; justify-content:flex-start; }
@@ -943,7 +994,7 @@ define('MONBIS_SIDEBAR_BEHAVIOR_LOADED', true);
   }
   @media (max-width:767px) {
     :root:is(:not([data-monbis-theme="dark"]), [data-monbis-theme="dark"]) #mainNavbar { padding-inline:10px !important; }
-    :root:is(:not([data-monbis-theme="dark"]), [data-monbis-theme="dark"]) #sidebar { width:min(82vw, 264px) !important; border-radius:0 12px 12px 0; }
+    :root:is(:not([data-monbis-theme="dark"]), [data-monbis-theme="dark"]) #sidebar { width:min(78vw, 248px) !important; border-radius:0 12px 12px 0; }
     :root:is(:not([data-monbis-theme="dark"]), [data-monbis-theme="dark"]) #sidebar > .sidebar-header {
       height:56px;
       min-height:56px;
@@ -970,6 +1021,80 @@ define('MONBIS_SIDEBAR_BEHAVIOR_LOADED', true);
   }
   @media (prefers-reduced-motion:reduce) {
     :root:is(:not([data-monbis-theme="dark"]), [data-monbis-theme="dark"]) #sidebar *, #mainNavbar * { transition-duration:0.01ms !important; animation-duration:0.01ms !important; }
+  }
+  #sidebar > .sidebar-header .monbis-logo--icon {
+    width:36px;
+    height:36px;
+    padding:2px;
+    border:1px solid #dbeafe;
+    border-radius:10px;
+    background:#f8fafc;
+    box-shadow:none;
+  }
+  #sidebar > .sidebar-header .monbis-logo--wordmark {
+    display:flex;
+    width:148px;
+    max-height:none;
+    flex:0 0 auto;
+    align-items:center;
+    gap:8px;
+    padding:0;
+    overflow:visible;
+    border:0;
+    border-radius:0;
+    background:transparent;
+    box-shadow:none;
+  }
+  #sidebar .monbis-logo--wordmark-icon {
+    display:block;
+    width:40px;
+    height:40px;
+    flex:0 0 40px;
+    padding:2px;
+    border:1px solid #dbeafe;
+    border-radius:10px;
+    background:#f8fafc;
+    object-fit:contain;
+  }
+  #sidebar .monbis-logo--wordmark-copy {
+    display:flex;
+    min-width:0;
+    flex-direction:column;
+    gap:3px;
+    color:#0f172a;
+    line-height:1;
+  }
+  #sidebar > .sidebar-header .monbis-logo--wordmark-copy { font-size:inherit; font-weight:400; letter-spacing:normal; }
+  #sidebar .monbis-logo--wordmark-copy strong {
+    font-size:13px;
+    font-weight:800;
+    letter-spacing:.045em;
+  }
+  #sidebar .monbis-logo--wordmark-copy small {
+    color:#64748b;
+    font-size:8px;
+    font-weight:600;
+    letter-spacing:.025em;
+    white-space:nowrap;
+  }
+  :root[data-monbis-theme="dark"] #sidebar .monbis-logo--wordmark-copy { color:#f8fafc; }
+  :root[data-monbis-theme="dark"] #sidebar .monbis-logo--wordmark-copy strong {
+    text-shadow:0 0 12px rgba(34,211,238,.22);
+  }
+  :root[data-monbis-theme="dark"] #sidebar .monbis-logo--wordmark-copy small { color:#67e8f9; }
+  :root[data-monbis-theme="dark"] #sidebar > .sidebar-header .monbis-logo--icon,
+  :root[data-monbis-theme="dark"] #sidebar .monbis-logo--wordmark-icon,
+  :root[data-monbis-theme="dark"] #mobileMonbisLogo img {
+    border-color:rgba(226,232,240,.9);
+    background:#f8fafc;
+  }
+  @media (min-width:768px) {
+    .monbis-app-shell > #sidebar:not(.is-expanded) .monbis-logo--wordmark { display:none !important; }
+    .monbis-app-shell > #sidebar:not(.is-expanded) .monbis-logo--icon { width:36px !important; height:36px !important; }
+    .monbis-app-shell > #sidebar.is-expanded > .sidebar-header .monbis-logo--wordmark { display:flex !important; width:148px !important; }
+  }
+  @media (max-width:767px) {
+    #sidebar > .sidebar-header .monbis-logo--wordmark { display:flex !important; width:148px !important; }
   }
   /* Icon controls use color and position for state, not a filled tile. */
   :root:is(:not([data-monbis-theme="dark"]), [data-monbis-theme="dark"]) #mainNavbar .dashboard-navbar-filter-toggle,
@@ -1017,5 +1142,160 @@ define('MONBIS_SIDEBAR_BEHAVIOR_LOADED', true);
     box-shadow:none !important;
     color:var(--monbis-event-accent, #2563eb) !important;
   }
+  :root:not([data-monbis-theme="dark"]) #sidebar .accordion-btn,
+  :root:not([data-monbis-theme="dark"]) #sidebar nav > a,
+  :root:not([data-monbis-theme="dark"]) #sidebar .text-slate-700,
+  :root:not([data-monbis-theme="dark"]) #sidebar .text-slate-600,
+  :root:not([data-monbis-theme="dark"]) #sidebar .text-slate-800 {
+    color:#111827 !important;
+    font-weight:600 !important;
+  }
+  :root:not([data-monbis-theme="dark"]) #sidebar .accordion-content a {
+    color:#1e293b !important;
+  }
+  :root:not([data-monbis-theme="dark"]) #sidebar .accordion-btn > div > svg,
+  :root:not([data-monbis-theme="dark"]) #sidebar nav > a > svg,
+  :root:not([data-monbis-theme="dark"]) #sidebar .accordion-content a .sidebar-menu-icon {
+    color:#334155 !important;
+  }
+  :root:not([data-monbis-theme="dark"]) #sidebar .accordion-btn:hover > div > svg,
+  :root:not([data-monbis-theme="dark"]) #sidebar nav > a:hover > svg,
+  :root:not([data-monbis-theme="dark"]) #sidebar .accordion-btn.is-active > div > svg,
+  :root:not([data-monbis-theme="dark"]) #sidebar nav > a.is-active > svg,
+  :root:not([data-monbis-theme="dark"]) #sidebar .accordion-content a:hover .sidebar-menu-icon,
+  :root:not([data-monbis-theme="dark"]) #sidebar .accordion-content a.is-active .sidebar-menu-icon {
+    color:#0f172a !important;
+  }
+  :root[data-monbis-theme="dark"] #sidebar .accordion-btn,
+  :root[data-monbis-theme="dark"] #sidebar nav > a {
+    color:#f8fafc !important;
+    font-weight:600 !important;
+  }
+  :root[data-monbis-theme="dark"] #sidebar .accordion-content a {
+    color:#dbeafe !important;
+  }
+  :root[data-monbis-theme="dark"] #sidebar .accordion-btn > div > svg,
+  :root[data-monbis-theme="dark"] #sidebar nav > a > svg,
+  :root[data-monbis-theme="dark"] #sidebar .accordion-content a .sidebar-menu-icon {
+    color:#cbd5e1 !important;
+  }
+  :root[data-monbis-theme="dark"] #sidebar .accordion-btn:hover,
+  :root[data-monbis-theme="dark"] #sidebar nav > a:hover,
+  :root[data-monbis-theme="dark"] #sidebar .accordion-btn.is-active,
+  :root[data-monbis-theme="dark"] #sidebar nav > a.is-active,
+  :root[data-monbis-theme="dark"] #sidebar nav > a.bg-blue-50,
+  :root[data-monbis-theme="dark"] #sidebar .accordion-btn.is-open {
+    color:#f8fafc !important;
+  }
+  :root[data-monbis-theme="dark"] #sidebar .accordion-btn:hover > div > svg,
+  :root[data-monbis-theme="dark"] #sidebar nav > a:hover > svg,
+  :root[data-monbis-theme="dark"] #sidebar .accordion-btn.is-active > div > svg,
+  :root[data-monbis-theme="dark"] #sidebar nav > a.is-active > svg,
+  :root[data-monbis-theme="dark"] #sidebar nav > a.bg-blue-50 > svg,
+  :root[data-monbis-theme="dark"] #sidebar .accordion-content a:hover .sidebar-menu-icon,
+  :root[data-monbis-theme="dark"] #sidebar .accordion-content a.is-active .sidebar-menu-icon {
+    color:#ffffff !important;
+  }
+  :root:not([data-monbis-theme="dark"]) #sidebar svg,
+  :root:not([data-monbis-theme="dark"]) #mainNavbar #btnToggleSidebar svg,
+  :root:not([data-monbis-theme="dark"]) #mainNavbar .monbis-theme-toggle svg,
+  :root:not([data-monbis-theme="dark"]) #mainNavbar .dashboard-navbar-filter-toggle svg,
+  :root:not([data-monbis-theme="dark"]) #mainNavbar #btnProfileMenu svg,
+  :root:not([data-monbis-theme="dark"]) .dashboard-navbar-filter-toggle svg {
+    color:#334155 !important;
+    opacity:1;
+  }
+  :root:not([data-monbis-theme="dark"]) #mainNavbar #btnToggleSidebar,
+  :root:not([data-monbis-theme="dark"]) #mainNavbar .monbis-theme-toggle,
+  :root:not([data-monbis-theme="dark"]) #mainNavbar .dashboard-navbar-filter-toggle,
+  :root:not([data-monbis-theme="dark"]) #mainNavbar #btnProfileMenu,
+  :root:not([data-monbis-theme="dark"]) .dashboard-navbar-filter-toggle {
+    color:#334155 !important;
+  }
+  :root[data-monbis-theme="dark"] #sidebar svg,
+  :root[data-monbis-theme="dark"] #mainNavbar #btnToggleSidebar svg,
+  :root[data-monbis-theme="dark"] #mainNavbar .monbis-theme-toggle svg,
+  :root[data-monbis-theme="dark"] #mainNavbar .dashboard-navbar-filter-toggle svg,
+  :root[data-monbis-theme="dark"] #mainNavbar #btnProfileMenu svg,
+  :root[data-monbis-theme="dark"] .dashboard-navbar-filter-toggle svg {
+    color:#cbd5e1 !important;
+    opacity:1;
+  }
+  :root[data-monbis-theme="dark"] #mainNavbar #btnToggleSidebar,
+  :root[data-monbis-theme="dark"] #mainNavbar .monbis-theme-toggle,
+  :root[data-monbis-theme="dark"] #mainNavbar .dashboard-navbar-filter-toggle,
+  :root[data-monbis-theme="dark"] #mainNavbar #btnProfileMenu,
+  :root[data-monbis-theme="dark"] .dashboard-navbar-filter-toggle {
+    color:#cbd5e1 !important;
+  }
+
+  /* Keep expanded navigation compact and treat the assistant entry as a utility link. */
+  :root:is(:not([data-monbis-theme="dark"]), [data-monbis-theme="dark"]) #sidebar nav .accordion-btn,
+  :root:is(:not([data-monbis-theme="dark"]), [data-monbis-theme="dark"]) #sidebar nav > a {
+    min-height:40px !important;
+    font-size:13px !important;
+    font-weight:500 !important;
+    letter-spacing:0;
+  }
+  :root:is(:not([data-monbis-theme="dark"]), [data-monbis-theme="dark"]) #sidebar nav .accordion-btn > div > svg,
+  :root:is(:not([data-monbis-theme="dark"]), [data-monbis-theme="dark"]) #sidebar nav > a > svg {
+    width:16px !important;
+    height:16px !important;
+    flex:0 0 16px !important;
+    padding:0 !important;
+    border-radius:0 !important;
+    background:transparent !important;
+    box-shadow:none !important;
+  }
+  :root:is(:not([data-monbis-theme="dark"]), [data-monbis-theme="dark"]) #sidebar .accordion-content a {
+    min-height:30px !important;
+    font-size:12px !important;
+  }
+  :root:is(:not([data-monbis-theme="dark"]), [data-monbis-theme="dark"]) #sidebar .sidebar-section-label {
+    padding:8px 10px 4px;
+    font-size:11px;
+  }
+  :root:is(:not([data-monbis-theme="dark"]), [data-monbis-theme="dark"]) #sidebar .monbis-sidebar-promo {
+    min-height:44px !important;
+    margin:5px 8px !important;
+    border-color:transparent !important;
+    border-radius:6px !important;
+    background:transparent !important;
+    box-shadow:none !important;
+  }
+  :root:is(:not([data-monbis-theme="dark"]), [data-monbis-theme="dark"]) #sidebar .monbis-sidebar-promo__inner {
+    min-height:44px !important;
+    gap:8px;
+    padding:6px 8px !important;
+    background:transparent !important;
+  }
+  :root:is(:not([data-monbis-theme="dark"]), [data-monbis-theme="dark"]) #sidebar .monbis-sidebar-promo__spark {
+    width:20px !important;
+    height:20px !important;
+    flex:0 0 20px !important;
+    padding:0 !important;
+    border:0 !important;
+    border-radius:0 !important;
+    background:transparent !important;
+    box-shadow:none !important;
+  }
+  :root:is(:not([data-monbis-theme="dark"]), [data-monbis-theme="dark"]) #sidebar .monbis-sidebar-promo__spark svg {
+    width:16px !important;
+    height:16px !important;
+  }
+  #sidebar .monbis-sidebar-promo__icon--data { display:inline-block; }
+  #sidebar .monbis-sidebar-promo__icon--bot { display:none; }
+  #sidebar .monbis-sidebar-promo.is-ai-access .monbis-sidebar-promo__icon--data { display:none; }
+  #sidebar .monbis-sidebar-promo.is-ai-access .monbis-sidebar-promo__icon--bot { display:inline-block; }
+  :root:is(:not([data-monbis-theme="dark"]), [data-monbis-theme="dark"]) #sidebar .monbis-sidebar-promo__text strong {
+    font-size:12px !important;
+    font-weight:600 !important;
+  }
+  :root:is(:not([data-monbis-theme="dark"]), [data-monbis-theme="dark"]) #sidebar .monbis-sidebar-promo__text span {
+    margin-top:2px;
+    font-size:10px !important;
+    font-weight:500 !important;
+  }
+  #reportNplNavbarFilterToggle[hidden] { display:none !important; }
 </style>
-<script src="./assets/js/sidebar.js?v=6" defer></script>
+<script src="./assets/js/sidebar.js?v=7" defer></script>

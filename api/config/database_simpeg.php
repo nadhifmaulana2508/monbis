@@ -1,9 +1,9 @@
 <?php
 declare(strict_types=1);
 
-require_once __DIR__ . '/../../helpers/response.php';
+require_once __DIR__ . '/../helpers/response.php';
 
-$projectRoot = dirname(__DIR__, 3);
+$projectRoot = dirname(__DIR__, 2);
 $envFile = $projectRoot . '/api/.env';
 $env = is_file($envFile) ? parse_ini_file($envFile, false, INI_SCANNER_RAW) : false;
 

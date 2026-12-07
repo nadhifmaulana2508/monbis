@@ -2469,6 +2469,9 @@
     z-index: 20 !important;
   }
 
+  #mainNavbar:has(#otpNavbarFilterPanel:not(.hidden)) { z-index:1201 !important; }
+  #otpNavbarFilterPanel { z-index:1202 !important; }
+
   @media (max-width: 767px) {
     #otpMainScroll {
       position: relative !important;
@@ -2907,13 +2910,13 @@
       const gt = rekapGtRaw;
       if (!rows.length && !gt) { alert('Tidak ada data untuk diexport.'); return; }
       const nominalLabel = getOtpNominalLabelRR().toUpperCase();
-      let csv = `TGL\tTARGET M-1 ${nominalLabel}\tTARGET M-1 NOA\tOTP LANCAR SESUAI JT ${nominalLabel}\tOTP LANCAR SESUAI JT NOA\tOTP LANCAR LEWAT JT ${nominalLabel}\tOTP LANCAR LEWAT JT NOA\tDITAGIH ${nominalLabel}\tDITAGIH NOA\tLUNAS ${nominalLabel}\tLUNAS NOA\tLEWAT JT (%)\tOTP ANGSURAN (%)\tTOTAL ANGSURAN\tTOTAL RUN OFF\tPERSEN\n`;
+      let csv = `TGL\tTARGET M-1 ${nominalLabel}\tTARGET M-1 NOA\tOTP LANCAR SESUAI JT ${nominalLabel}\tOTP LANCAR SESUAI JT NOA\tOTP LANCAR LEWAT JT ${nominalLabel}\tOTP LANCAR LEWAT JT NOA\tDITAGIH ${nominalLabel}\tDITAGIH NOA\tLUNAS ${nominalLabel}\tLUNAS NOA\tANGSURAN ${nominalLabel}\tANGSURAN NOA\tTOTAL RUN OFF\tPERSEN\n`;
       if (gt) {
-          csv += `TOTAL\t${Math.round(gt.target_os||0)}\t${gt.target_noa||0}\t${Math.round(gt.lancar_sesuai_os||0)}\t${gt.lancar_sesuai_noa||0}\t${Math.round(gt.lancar_lewat_os||0)}\t${gt.lancar_lewat_noa||0}\t${Math.round(gt.macet_os||0)}\t${gt.macet_noa||0}\t${Math.round(gt.lunas_os||0)}\t${gt.lunas_noa||0}\t${Math.round(gt.angsuran_lewat||0)} (${gt.angsuran_lewat_persen||0}%)\t${Math.round(gt.angsuran_sesuai||0)} (${gt.angsuran_sesuai_persen||0}%)\t${Math.round(gt.angsuran||0)}\t${Math.round(gt.total_bayar||0)}\t${gt.persen||0}%\n`;
+          csv += `TOTAL\t${Math.round(gt.target_os||0)}\t${gt.target_noa||0}\t${Math.round(gt.lancar_sesuai_os||0)}\t${gt.lancar_sesuai_noa||0}\t${Math.round(gt.lancar_lewat_os||0)}\t${gt.lancar_lewat_noa||0}\t${Math.round(gt.macet_os||0)}\t${gt.macet_noa||0}\t${Math.round(gt.lunas_os||0)}\t${gt.lunas_noa||0}\t${Math.round(gt.angsuran||0)}\t${getDueTotalNoaRR(gt, true) || 0}\t${Math.round(gt.total_bayar||0)}\t${gt.persen||0}%\n`;
       }
       rows.forEach(r => {
           const p = (r.persen !== null && r.persen !== undefined) ? `${r.persen}%` : '-';
-          csv += `${r.tgl}\t${Math.round(r.target_os||0)}\t${r.target_noa||0}\t${Math.round(r.lancar_sesuai_os||0)}\t${r.lancar_sesuai_noa||0}\t${Math.round(r.lancar_lewat_os||0)}\t${r.lancar_lewat_noa||0}\t${Math.round(r.macet_os||0)}\t${r.macet_noa||0}\t${Math.round(r.lunas_os||0)}\t${r.lunas_noa||0}\t${Math.round(r.angsuran_lewat||0)} (${r.angsuran_lewat_persen||0}%)\t${Math.round(r.angsuran_sesuai||0)} (${r.angsuran_sesuai_persen||0}%)\t${Math.round(r.angsuran||0)}\t${Math.round(r.total_bayar||0)}\t${p}\n`;
+          csv += `${r.tgl}\t${Math.round(r.target_os||0)}\t${r.target_noa||0}\t${Math.round(r.lancar_sesuai_os||0)}\t${r.lancar_sesuai_noa||0}\t${Math.round(r.lancar_lewat_os||0)}\t${r.lancar_lewat_noa||0}\t${Math.round(r.macet_os||0)}\t${r.macet_noa||0}\t${Math.round(r.lunas_os||0)}\t${r.lunas_noa||0}\t${Math.round(r.angsuran||0)}\t${getDueTotalNoaRR(r) || 0}\t${Math.round(r.total_bayar||0)}\t${p}\n`;
       });
       const blob = new Blob([csv], { type: 'application/vnd.ms-excel;charset=utf-8' });
       const url = window.URL.createObjectURL(blob);
@@ -3096,8 +3099,7 @@
             ${otpMobileItemRR('Lancar Lewat JT', fmtShort(gt.lancar_lewat_os), `${fmt(gt.lancar_lewat_noa)} NOA`, "initModalDetail('ALL','LANCAR_LEWAT')", 'item-red')}
             ${otpMobileItemRR('Ditagih', fmtShort(gt.macet_os), `${fmt(gt.macet_noa)} NOA`, "initModalDetail('ALL','MENUNGGAK')", 'item-red')}
             ${otpMobileItemRR('Lunas', fmtShort(gt.lunas_os), `${fmt(gt.lunas_noa)} NOA`, "initModalLunas('ALL')", 'item-green')}
-            ${otpMobileItemRR('OTP Sesuai JT', fmtShort(gt.angsuran_sesuai), `${fmt(getDueNoaRR(gt, 'sesuai', true))} NOA`, "initModalDetail('ALL','SESUAI_TAGIH')", 'item-green')}
-            ${otpMobileItemRR('OTP Lewat JT', fmtShort(gt.angsuran_lewat), `${fmt(getDueNoaRR(gt, 'lewat', true))} NOA`, "initModalDetail('ALL','LEWAT_TAGIH')", 'item-red')}
+            ${otpMobileItemRR('Angsuran', fmtShort(gt.angsuran), `${fmt(getDueTotalNoaRR(gt, true))} NOA`, "initModalDetail('ALL','ANGSURAN')", 'item-amber')}
             ${otpMobileItemRR('Total Run Off', fmtShort(gt.total_bayar), 'Realisasi kumulatif', null)}
           </div>
         </article>` : '';
@@ -3116,9 +3118,8 @@
                 ${otpMobileItemRR('Lancar Lewat JT', fmtShort(r.lancar_lewat_os), `${fmt(r.lancar_lewat_noa)} NOA`, `initModalDetail('${tgl}','LANCAR_LEWAT')`, 'item-red')}
                 ${otpMobileItemRR('Ditagih', fmtShort(r.macet_os), `${fmt(r.macet_noa)} NOA`, `initModalDetail('${tgl}','MENUNGGAK')`, 'item-red')}
                 ${otpMobileItemRR('Lunas', fmtShort(r.lunas_os), `${fmt(r.lunas_noa)} NOA`, `initModalLunas('${tgl}')`, 'item-green')}
-                ${otpMobileItemRR('OTP Sesuai JT', fmtShort(r.angsuran_sesuai), `${fmt(getDueNoaRR(r, 'sesuai'))} NOA`, `initModalDetail('${tgl}','SESUAI_TAGIH')`, 'item-green')}
-                ${otpMobileItemRR('OTP Lewat JT', fmtShort(r.angsuran_lewat), `${fmt(getDueNoaRR(r, 'lewat'))} NOA`, `initModalDetail('${tgl}','LEWAT_TAGIH')`, 'item-red')}
-                ${otpMobileItemRR('Total Run Off', fmtShort(r.total_bayar), `${fmtPct(r.angsuran_lewat_persen)} lewat JT`, null)}
+                ${otpMobileItemRR('Angsuran', fmtShort(r.angsuran), `${fmt(getDueTotalNoaRR(r))} NOA`, `initModalDetail('${tgl}','ANGSURAN')`, 'item-amber')}
+                ${otpMobileItemRR('Total Run Off', fmtShort(r.total_bayar), 'Realisasi kumulatif', null)}
               </div>
             </article>`;
       }).join('');
@@ -3181,8 +3182,8 @@
   let otpMainViewMode = window.innerWidth < 768 ? 'mobile' : 'desktop';
 
   const isOtpMobile = () => window.innerWidth < 768;
-  const getMainColspanRR = () => mainOtpView === 'collection' ? 12 : 11;
-  const getDetailColspanRR = () => currentMode === 'NORMAL' ? 21 : 10;
+  const getMainColspanRR = () => mainOtpView === 'collection' ? 12 : 9;
+  const getDetailColspanRR = () => currentMode === 'NORMAL' ? 22 : 10;
 
   function renderOtpColgroupRR() {
       const cg = document.getElementById('otpColgroup');
@@ -3233,10 +3234,8 @@
               <col style="width:92px">
               <col style="width:92px">
               <col style="width:92px">
-              <col style="width:92px">
               <col style="width:100px">
               <col style="width:100px">
-              <col style="width:92px">
               <col style="width:100px">
               <col style="width:62px">
           `;
@@ -3250,8 +3249,6 @@
               <col style="width:112px">
               <col style="width:112px">
               <col style="width:104px">
-              <col style="width:104px">
-              <col style="width:96px">
               <col style="width:102px">
               <col style="width:64px">
           `;
@@ -3825,10 +3822,8 @@
       };
 
       el.innerHTML = `
-          <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-              ${card('sesuai', 'Angsuran Sesuai Tgl Tagih', 'green', 'SESUAI_TAGIH')}
-              ${card('lewat', 'Angsuran Lewat Tgl Tagih', 'red', 'LEWAT_TAGIH')}
-              ${card('total', 'Total Angsuran', 'blue', 'ANGSURAN')}
+          <div class="grid grid-cols-1 gap-2">
+              ${card('total', 'Angsuran', 'blue', 'ANGSURAN')}
           </div>
       `;
       el.classList.remove('hidden');
@@ -3896,24 +3891,13 @@
   function getDueTotalNoaRR(source, isGrandTotal = false) {
       const sesuai = getDueNoaRR(source, 'sesuai', isGrandTotal);
       const lewat = getDueNoaRR(source, 'lewat', isGrandTotal);
-      const tanpaTanggal = isGrandTotal ? Number(dueSummaryRaw?.tanpa_tanggal?.noa || 0) : 0;
+      const explicitTotal = isGrandTotal ? dueSummaryRaw?.total?.noa : source?.angsuran_tanpa_tanggal_noa;
+      if (explicitTotal !== null && explicitTotal !== undefined && Number.isFinite(Number(explicitTotal))) {
+          return Number(explicitTotal);
+      }
+      const tanpaTanggal = Number(isGrandTotal ? dueSummaryRaw?.tanpa_tanggal?.noa || 0 : source?.angsuran_tanpa_tanggal_noa || 0);
       const values = [sesuai, lewat, tanpaTanggal].filter(value => value !== null && value !== undefined && Number.isFinite(Number(value)));
       return values.length ? values.reduce((total, value) => total + Number(value), 0) : null;
-  }
-
-  function renderDueMetricRR(amount, percent, noa, action, tone = '') {
-      const noaLabel = noa === null || noa === undefined
-          ? '- NOA'
-          : `${fmt(noa)} NOA`;
-      return `
-          <button type="button" onclick="${action}" class="otp-due-metric ${tone}">
-              <span class="otp-due-metric-main">${fmt(amount)}</span>
-              <span class="otp-due-metric-meta">
-                  <span class="otp-due-metric-noa">${noaLabel}</span>
-                  <span class="otp-due-metric-pct">${fmtPct(percent)}</span>
-              </span>
-          </button>
-      `;
   }
 
   function updateCollectionStickyOffsetRR() {
@@ -3978,16 +3962,13 @@
                 <th colspan="2" class="otp-excel-head otp-group-otp">OTP LANCAR</th>
                 <th rowspan="2" class="otp-excel-head otp-group-collect" onclick="sortMainRR('macet_os', 'number')">DITAGIH</th>
                 <th rowspan="2" class="otp-excel-head otp-group-paid" onclick="sortMainRR('lunas_os', 'number')">LUNAS</th>
-                <th colspan="3" class="otp-excel-head otp-group-installment">OTP PEMBAYARAN</th>
+                <th rowspan="2" class="otp-excel-head otp-group-installment" onclick="sortMainRR('angsuran', 'number')">ANGSURAN</th>
                 <th rowspan="2" class="otp-excel-head otp-group-runoff" onclick="sortMainRR('total_bayar', 'number')">TOTAL RUN OFF</th>
                 <th rowspan="2" class="otp-excel-head otp-group-percent" onclick="sortMainRR('persen', 'number')">%</th>
               </tr>
               <tr class="rr-row-2">
                 <th class="otp-excel-sub otp-group-otp" onclick="sortMainRR('lancar_sesuai_os', 'number')">SESUAI JT</th>
                 <th class="otp-excel-sub otp-group-otp" onclick="sortMainRR('lancar_lewat_os', 'number')">LEWAT JT</th>
-                <th class="otp-excel-sub otp-group-installment" onclick="sortMainRR('angsuran_sesuai_persen', 'number')">SESUAI JT</th>
-                <th class="otp-excel-sub otp-group-installment" onclick="sortMainRR('angsuran_lewat_persen', 'number')">LEWAT JT</th>
-                <th class="otp-excel-sub otp-group-installment" onclick="sortMainRR('angsuran', 'number')">TOTAL</th>
               </tr>
               <tr class="rr-row-tot sticky-total otp-total-main-row" id="rowTotalRRAtas"></tr>
           `;
@@ -4004,7 +3985,7 @@
             <th colspan="2" class="otp-excel-head otp-group-otp">OTP LANCAR</th>
             <th rowspan="2" class="otp-excel-head otp-group-collect" onclick="sortMainRR('macet_os', 'number')">DITAGIH</th>
             <th rowspan="2" class="otp-excel-head otp-group-paid" onclick="sortMainRR('lunas_os', 'number')">LUNAS</th>
-            <th colspan="3" class="otp-excel-head otp-group-installment">OTP PEMBAYARAN</th>
+            <th rowspan="2" class="otp-excel-head otp-group-installment" onclick="sortMainRR('angsuran', 'number')">ANGSURAN</th>
             <th rowspan="2" class="otp-excel-head otp-group-runoff" onclick="sortMainRR('total_bayar', 'number')">
                 <div class="flex items-center justify-center">TOTAL RUN OFF ${getSortIcon('total_bayar', sortMainCol, sortMainAsc)}</div>
             </th>
@@ -4015,9 +3996,6 @@
           <tr class="rr-row-2">
             <th class="otp-excel-sub otp-group-otp" onclick="sortMainRR('lancar_sesuai_os', 'number')">SESUAI JT</th>
             <th class="otp-excel-sub otp-group-otp" onclick="sortMainRR('lancar_lewat_os', 'number')">LEWAT JT</th>
-            <th class="otp-excel-sub otp-group-installment" onclick="sortMainRR('angsuran_sesuai', 'number')">SESUAI JT</th>
-            <th class="otp-excel-sub otp-group-installment" onclick="sortMainRR('angsuran_lewat', 'number')">LEWAT JT</th>
-            <th class="otp-excel-sub otp-group-installment" onclick="sortMainRR('angsuran', 'number')">TOTAL</th>
           </tr>
           <tr class="rr-row-tot sticky-total otp-total-main-row" id="rowTotalRRAtas"></tr>
       `;
@@ -4260,9 +4238,7 @@
                   <th class="otp-report-total">${mobileMetricRR(gt.lancar_lewat_os, gt.lancar_lewat_noa, "initModalDetail('ALL','LANCAR_LEWAT')", 'text-rose-700')}</th>
                   <th class="otp-report-total">${mobileMetricRR(gt.macet_os, gt.macet_noa, "initModalDetail('ALL','MENUNGGAK')", 'text-rose-700')}</th>
                   <th class="otp-report-total">${mobileMetricRR(gt.lunas_os, gt.lunas_noa, "initModalLunas('ALL')", 'text-emerald-700')}</th>
-                  <th class="otp-report-total">${renderDueMetricRR(gt.angsuran_sesuai, gt.angsuran_sesuai_persen, getDueNoaRR(gt, 'sesuai', true), "initModalDetail('ALL','SESUAI_TAGIH')", 'text-emerald-700')}</th>
-                  <th class="otp-report-total">${renderDueMetricRR(gt.angsuran_lewat, gt.angsuran_lewat_persen, getDueNoaRR(gt, 'lewat', true), "initModalDetail('ALL','LEWAT_TAGIH')", 'text-rose-700')}</th>
-                  <th class="otp-report-total text-right"><a href="javascript:void(0)" onclick="initModalDetail('ALL','ANGSURAN')">${fmt(gt.angsuran)}</a></th>
+                  <th class="otp-report-total">${mobileMetricRR(gt.angsuran, getDueTotalNoaRR(gt, true), "initModalDetail('ALL','ANGSURAN')", 'text-amber-700')}</th>
                   <th class="otp-report-total text-right">${fmt(gt.total_bayar)}</th>
                   <th class="otp-report-total">${renderOtpPctBadge(gt.persen)}</th>
               `;
@@ -4278,9 +4254,7 @@
                       <td class="otp-report-cell">${mobileMetricRR(r.lancar_lewat_os, r.lancar_lewat_noa, `initModalDetail('${escRR(r.tgl)}','LANCAR_LEWAT')`, 'text-rose-700')}</td>
                       <td class="otp-report-cell">${mobileMetricRR(r.macet_os, r.macet_noa, `initModalDetail('${escRR(r.tgl)}','MENUNGGAK')`, 'text-rose-700')}</td>
                       <td class="otp-report-cell">${mobileMetricRR(r.lunas_os, r.lunas_noa, `initModalLunas('${escRR(r.tgl)}')`, 'text-emerald-700')}</td>
-                      <td class="otp-report-cell">${renderDueMetricRR(r.angsuran_sesuai, r.angsuran_sesuai_persen, getDueNoaRR(r, 'sesuai'), `initModalDetail('${escRR(r.tgl)}','SESUAI_TAGIH')`, 'text-emerald-700')}</td>
-                      <td class="otp-report-cell">${renderDueMetricRR(r.angsuran_lewat, r.angsuran_lewat_persen, getDueNoaRR(r, 'lewat'), `initModalDetail('${escRR(r.tgl)}','LEWAT_TAGIH')`, 'text-rose-700')}</td>
-                      <td class="otp-report-cell text-right"><a href="javascript:void(0)" onclick="initModalDetail('${escRR(r.tgl)}','ANGSURAN')">${fmt(r.angsuran)}</a></td>
+                      <td class="otp-report-cell">${mobileMetricRR(r.angsuran, getDueTotalNoaRR(r), `initModalDetail('${escRR(r.tgl)}','ANGSURAN')`, 'text-amber-700')}</td>
                       <td class="otp-report-cell text-right">${fmt(r.total_bayar)}</td>
                       <td class="otp-report-cell">${pctHtml}</td>
                   </tr>
@@ -4298,8 +4272,6 @@
             <th class="otp-report-total">${compactMetricRR(gt.lancar_lewat_os, gt.lancar_lewat_noa, "initModalDetail('ALL','LANCAR_LEWAT')", 'text-rose-700')}</th>
             <th class="otp-report-total">${compactMetricRR(gt.macet_os, gt.macet_noa, "initModalDetail('ALL','MENUNGGAK')", 'text-rose-700')}</th>
             <th class="otp-report-total">${compactMetricRR(gt.lunas_os, gt.lunas_noa, "initModalLunas('ALL')", 'text-indigo-700')}</th>
-            <th class="otp-report-total">${renderDueMetricRR(gt.angsuran_sesuai, gt.angsuran_sesuai_persen, getDueNoaRR(gt, 'sesuai', true), "initModalDetail('ALL','SESUAI_TAGIH')", 'text-emerald-700')}</th>
-            <th class="otp-report-total">${renderDueMetricRR(gt.angsuran_lewat, gt.angsuran_lewat_persen, getDueNoaRR(gt, 'lewat', true), "initModalDetail('ALL','LEWAT_TAGIH')", 'text-rose-700')}</th>
             <th class="otp-report-total">${compactMetricRR(gt.angsuran, getDueTotalNoaRR(gt, true), "initModalDetail('ALL','ANGSURAN')", 'text-amber-700')}</th>
             <th class="otp-report-total text-right">${fmt(gt.total_bayar)}</th>
             <th class="otp-report-total">${renderOtpPctBadge(gt.persen)}</th>
@@ -4316,8 +4288,6 @@
                 <td class="otp-report-cell">${compactMetricRR(r.lancar_lewat_os, r.lancar_lewat_noa, `initModalDetail('${escRR(r.tgl)}','LANCAR_LEWAT')`, 'text-rose-700')}</td>
                 <td class="otp-report-cell">${compactMetricRR(r.macet_os, r.macet_noa, `initModalDetail('${escRR(r.tgl)}','MENUNGGAK')`, 'text-rose-700')}</td>
                 <td class="otp-report-cell">${compactMetricRR(r.lunas_os, r.lunas_noa, `initModalLunas('${escRR(r.tgl)}')`, 'text-indigo-700')}</td>
-                <td class="otp-report-cell">${renderDueMetricRR(r.angsuran_sesuai, r.angsuran_sesuai_persen, getDueNoaRR(r, 'sesuai'), `initModalDetail('${escRR(r.tgl)}','SESUAI_TAGIH')`, 'text-emerald-700')}</td>
-                <td class="otp-report-cell">${renderDueMetricRR(r.angsuran_lewat, r.angsuran_lewat_persen, getDueNoaRR(r, 'lewat'), `initModalDetail('${escRR(r.tgl)}','LEWAT_TAGIH')`, 'text-rose-700')}</td>
                 <td class="otp-report-cell">${compactMetricRR(r.angsuran, getDueTotalNoaRR(r), `initModalDetail('${escRR(r.tgl)}','ANGSURAN')`, 'text-amber-700')}</td>
                 <td class="otp-report-cell text-right">${fmt(r.total_bayar)}</td>
                 <td class="otp-report-cell">${pctHtml}</td>
@@ -4487,6 +4457,9 @@
                   </th>
                   <th class="px-2 md:px-3 py-2 border-b border-r border-slate-200 w-[50px] md:w-[70px] text-center cursor-pointer hover:bg-slate-200 transition select-none" onclick="sortDetailRR('dpd_curr', 'number')">
                       <div class="flex items-center justify-center">DPD ${getSortIcon('dpd_curr', sortDetailCol, sortDetailAsc)}</div>
+                  </th>
+                  <th class="px-2 md:px-3 py-2 border-b border-r border-slate-200 w-[70px] md:w-[100px] text-center cursor-pointer hover:bg-slate-200 transition select-none" onclick="sortDetailRR('kolek_curr', 'string')">
+                      <div class="flex items-center justify-center">KOLEKTIBILITAS ${getSortIcon('kolek_curr', sortDetailCol, sortDetailAsc)}</div>
                   </th>
                   <th class="px-2 md:px-4 py-2 border-b border-r border-slate-200 w-[100px] md:w-[140px] text-right cursor-pointer hover:bg-slate-200 transition select-none" onclick="sortDetailRR('tabungan', 'number')">
                       <div class="flex items-center justify-end">TABUNGAN ${getSortIcon('tabungan', sortDetailCol, sortDetailAsc)}</div>
@@ -4807,6 +4780,8 @@
               const tabClass = r.status_tabungan === 'Aman' ? 'text-emerald-700' : 'text-rose-600';
               const collStatus = String(r.collection_status || 'NC').toUpperCase();
               const collBadge = `<span class="otp-status-pill ${collectionStatusClassRR(collStatus)}">${escRR(collStatus)}</span>`;
+              const kolek = String(r.kolek_curr || '-').toUpperCase();
+              const kolekBadge = `<span class="inline-flex items-center rounded-full border px-2 py-0.5 text-[9px] font-bold ${kolek === 'L' ? 'border-emerald-200 bg-emerald-50 text-emerald-700' : 'border-amber-200 bg-amber-50 text-amber-700'}">${escRR(kolek)}</span>`;
 
               h += `<tr class="transition border-b border-slate-100 hover:bg-slate-50 h-[44px] md:h-[48px]">
                     <td class="col-rek hidden md:table-cell px-2 md:px-3 py-1.5 border-r border-slate-100 font-mono text-slate-500">${escRR(r.no_rekening)}</td>
@@ -4822,6 +4797,7 @@
                     <td class="px-2 md:px-4 py-1.5 border-r border-slate-100 text-right text-slate-700 bg-slate-50/50">${fmt(r.os_curr)}</td>
                     <td class="px-2 md:px-4 py-1.5 border-r border-slate-100 text-right text-slate-700 bg-slate-50/50">${fmt(r.totung)}</td>
                     <td class="px-2 md:px-3 py-1.5 border-r border-slate-100 text-center text-slate-600">${escRR(r.dpd_curr)}</td>
+                    <td class="px-2 md:px-3 py-1.5 border-r border-slate-100 text-center">${kolekBadge}</td>
                     <td class="px-2 md:px-4 py-1.5 border-r border-slate-100 text-right text-slate-600">${fmt(r.tabungan)}</td>
                     <td class="px-2 md:px-3 py-1.5 border-r border-slate-100 text-center"><span class="font-semibold ${tabClass}">${escRR(r.status_tabungan || '-')}</span></td>
                     <td class="px-2 md:px-4 py-1.5 border-r border-slate-100 text-right text-slate-600"><div>${fmt(r.trx_bulan_lalu)}</div><div class="text-[9px] text-slate-400 font-mono">${Number(r.trx_bulan_lalu || 0) > 0 ? fmtDateID(r.tgl_bayar_lalu) : ''}</div></td>
@@ -4844,6 +4820,7 @@
                   <div class="otp-detail-meta">
                     <span class="otp-detail-chip">Produk ${escRR(r.kode_produk || '-')}</span>
                     <span class="otp-detail-chip">DPD ${escRR(r.dpd_curr ?? '-')}</span>
+                    <span class="otp-detail-chip">Kolektibilitas ${escRR(kolek)}</span>
                     <span class="otp-detail-chip">JT ${escRR(r.tgl_jatuh_tempo || '-')}</span>
                     <span class="otp-detail-chip">AO ${escRR(aoName)}</span>
                     <span class="otp-detail-chip">Kankas ${escRR(r.kankas || '-')}</span>
@@ -4932,9 +4909,9 @@
 
           let csv = "";
           if(currentMode === 'NORMAL') {
-              csv = `No Rekening\tNama Nasabah\tKode Produk\tAlamat\tNo HP\tKankas\tNama AO\tTgl JT\tPlafond\tTarget (M-1)\t${getOtpNominalLabelRR()} Actual\tTot Tunggakan\tDPD\tSaldo Tabungan\tStatus Tabungan\tTrx Bulan Lalu\tTgl Bayar Lalu\tTrx Bulan Ini\tTgl Bayar Ini\tJanji Pokok\tJanji Bunga\tJanji Bayar\tTgl Komitmen\tKeterangan Komitmen\tStatus Collection\tStatus Tagih\n`;
+              csv = `No Rekening\tNama Nasabah\tKode Produk\tAlamat\tNo HP\tKankas\tNama AO\tTgl JT\tPlafond\tTarget (M-1)\t${getOtpNominalLabelRR()} Actual\tTot Tunggakan\tDPD\tKolektibilitas Harian\tSaldo Tabungan\tStatus Tabungan\tTrx Bulan Lalu\tTgl Bayar Lalu\tTrx Bulan Ini\tTgl Bayar Ini\tJanji Pokok\tJanji Bunga\tJanji Bayar\tTgl Komitmen\tKeterangan Komitmen\tStatus Collection\tStatus Tagih\n`;
               rows.forEach(r => {
-                  csv += `'${r.no_rekening}\t${r.nama_nasabah}\t${r.kode_produk||''}\t${r.alamat||''}\t'${r.no_hp||''}\t${r.kankas||''}\t${r.nama_ao}\t${r.tgl_jatuh_tempo}\t${Math.round(r.jml_pinjaman)}\t${Math.round(r.os_m1)}\t${Math.round(r.os_curr)}\t${Math.round(r.totung)}\t${r.dpd_curr}\t${Math.round(r.tabungan)}\t${r.status_tabungan}\t${Math.round(r.trx_bulan_lalu||0)}\t${fmtDateID(r.tgl_bayar_lalu)}\t${Math.round(r.trx_bulan_ini||0)}\t${fmtDateID(r.tgl_bayar_ini)}\t${Math.round(r.janji_pokok||0)}\t${Math.round(r.janji_bunga||0)}\t${Math.round(r.nominal_janji||0)}\t${fmtDateID(r.tgl_komitmen)}\t${r.komit_keterangan||''}\t${r.collection_status||'NC'}\t${r.status_ket}\n`;
+                  csv += `'${r.no_rekening}\t${r.nama_nasabah}\t${r.kode_produk||''}\t${r.alamat||''}\t'${r.no_hp||''}\t${r.kankas||''}\t${r.nama_ao}\t${r.tgl_jatuh_tempo}\t${Math.round(r.jml_pinjaman)}\t${Math.round(r.os_m1)}\t${Math.round(r.os_curr)}\t${Math.round(r.totung)}\t${r.dpd_curr}\t${r.kolek_curr||''}\t${Math.round(r.tabungan)}\t${r.status_tabungan}\t${Math.round(r.trx_bulan_lalu||0)}\t${fmtDateID(r.tgl_bayar_lalu)}\t${Math.round(r.trx_bulan_ini||0)}\t${fmtDateID(r.tgl_bayar_ini)}\t${Math.round(r.janji_pokok||0)}\t${Math.round(r.janji_bunga||0)}\t${Math.round(r.nominal_janji||0)}\t${fmtDateID(r.tgl_komitmen)}\t${r.komit_keterangan||''}\t${r.collection_status||'NC'}\t${r.status_ket}\n`;
               });
           } else {
               csv = `Nama Nasabah\tID Nasabah\tAlamat\tNama AO\tRek Lama\tPlafond Lama\tOS Lunas (M-1)\tStatus\tRek Baru\tPlafond Baru\tTgl Realisasi Baru\n`;

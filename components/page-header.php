@@ -97,7 +97,10 @@ if (!function_exists('mb_render_page_header')) {
         $filterPanelId = $cfg['filter_panel_id'] ?? ($id . 'Filters');
         $infoModalId = $cfg['info_modal_id'] ?? '';
 
-        echo '<section id="' . mb_e($id) . '" class="mb-page-header">';
+        $sectionAttrs = ['id' => $id, 'class' => 'mb-page-header'];
+        if (!empty($cfg['hidden'])) $sectionAttrs['style'] = 'display:none!important';
+
+        echo '<section' . mb_attrs($sectionAttrs) . '>';
         echo '  <div class="mb-page-header__identity">';
         echo '    <span class="mb-page-header__icon">' . $icon . '</span>';
         echo '    <div class="mb-page-header__copy">';

@@ -30,6 +30,25 @@ class RbacController
         sendResponse(200, 'Hak akses berhasil dimuat.', rbacEffectivePermissions($this->pdo, $user));
     }
 
+    public function authorizeReportExport(array $input): void
+    {
+        $user = $this->user();
+        $featureKey = trim((string)($input['feature_key'] ?? ''));
+        $permission = trim((string)($input['permission'] ?? ''));
+
+        if ($featureKey !== 'page:report_mutasi_kredit'
+            || !in_array($permission, ['can_export', 'can_export_detail'], true)) {
+            sendResponse(400, 'Permintaan izin ekspor tidak valid.');
+        }
+
+        $access = rbacEffectivePermissions($this->pdo, $user);
+        if (empty($access['permissions'][$featureKey][$permission])) {
+            sendResponse(403, 'Anda tidak memiliki izin untuk mengekspor data ini.');
+        }
+
+        sendResponse(200, 'Izin ekspor tersedia.');
+    }
+
     public function bootstrap(): void
     {
         $this->admin();

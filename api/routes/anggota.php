@@ -2,7 +2,7 @@
 if (!defined('API_ROUTER_ENTRY')) { http_response_code(404); exit; }
 
 require_once __DIR__ . '/../helpers/response.php';
-require_once __DIR__ . '/../controllers/config/database_simpeg.php';
+require_once __DIR__ . '/../config/database_simpeg.php';
 require_once __DIR__ . '/../controllers/AnggotaController.php';
 
 $controller = new AnggotaController($pdoSimpeg);

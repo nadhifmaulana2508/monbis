@@ -3,7 +3,7 @@ declare(strict_types=1);
 if (!defined('API_ROUTER_ENTRY')) { http_response_code(404); exit; }
 
 require_once __DIR__ . '/../helpers/response.php';
-require_once __DIR__ . '/../controllers/config/database.php';
+require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../controllers/RbacController.php';
 
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
@@ -20,6 +20,9 @@ $type = strtolower(trim((string)($body['type'] ?? 'me')));
 switch ($type) {
     case 'me':
         $controller->me();
+        break;
+    case 'authorize_report_export':
+        $controller->authorizeReportExport($body);
         break;
     case 'bootstrap':
         $controller->bootstrap();

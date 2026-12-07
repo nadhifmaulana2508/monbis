@@ -154,6 +154,10 @@ function forwardSsoAuthPost(string $endpoint, array $input, string $token = ''):
 
 function monbisLogPasswordChangeRequest(PDO $pdo, array $user, int $httpStatus): void
 {
+    if (rbacIsLocalRequest()) {
+        return;
+    }
+
     try {
         $ipAddress = trim((string)($_SERVER['REMOTE_ADDR'] ?? ''));
         if (!filter_var($ipAddress, FILTER_VALIDATE_IP)) $ipAddress = null;
@@ -254,12 +258,13 @@ if ($endpoint === 'login' && $method === 'POST') {
     if (!$appHeaders) sendResponse(503, 'Token aplikasi SSO belum dikonfigurasi di api/.env.');
 
     $loginUrl = rtrim(getSsoApiBase(), '/') . '/api/auth/login';
-    $payload = json_encode([
+    $loginPayload = [
         'id_peg' => $employeeId,
         'password' => $password,
         'app' => 'monbis',
         'type' => $loginType,
-    ]);
+    ];
+    $payload = json_encode($loginPayload);
     $body = false;
     $status = 0;
     $curlErrorNumber = 0;
@@ -414,7 +419,7 @@ if (in_array($endpoint, ['update-profile', 'change-password'], true) && $method 
         sendResponse(503, 'Validasi keamanan akun sedang tidak tersedia. Silakan coba lagi.');
     }
     if ($endpoint === 'change-password') {
-        require_once __DIR__ . '/../controllers/config/database.php';
+        require_once __DIR__ . '/../config/database.php';
         require_once __DIR__ . '/../helpers/rbac.php';
         rbacEnsureSchema($pdo);
     }

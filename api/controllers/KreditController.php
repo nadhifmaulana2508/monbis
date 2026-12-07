@@ -1410,7 +1410,7 @@ class KreditController {
                     $colKey as kode_key,
                     kolektibilitas,
                     $colValue as nilai_nominal
-                FROM nominatif
+                FROM nominatif FORCE INDEX (idx_nominatif_filter)
                 WHERE created = :harian_date
                 $filterClause
             ),

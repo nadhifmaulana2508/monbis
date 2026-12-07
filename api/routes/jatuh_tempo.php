@@ -3,7 +3,7 @@ if (!defined('API_ROUTER_ENTRY')) { http_response_code(404); exit; }
 
 // 1. Load Controller & Database
 require_once __DIR__ . '/../controllers/JatuhTempoController.php';
-require_once __DIR__ . '/../controllers/config/database.php';
+require_once __DIR__ . '/../config/database.php';
 
 // 2. Inisialisasi
 $controller = new JatuhTempoController($pdo);
