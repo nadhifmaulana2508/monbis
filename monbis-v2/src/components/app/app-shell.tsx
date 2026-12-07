@@ -3,13 +3,13 @@ import type { LucideIcon } from "lucide-react"
 import {
   BarChart3,
   ChevronRight,
+  LayoutDashboard,
   Landmark,
   LogOut,
   Menu,
   Moon,
   PanelLeftClose,
   PanelLeftOpen,
-  SlidersHorizontal,
   Sun,
   X,
   UserRound,
@@ -20,6 +20,7 @@ import { cn } from "@/lib/utils"
 import { appRoutes, navigateApp } from "@/lib/routes"
 import { logoutMonbisSession } from "@/lib/monbis-auth"
 import { ProfileSettingsModal } from "./profile-settings-modal"
+import { ReportFilterProvider } from "./report-filter"
 import {
   defaultPreferences,
   getCurrentUser,
@@ -46,7 +47,7 @@ type AppShellProps = {
   title: string
   description: string
   activeHref: string
-  navbarContent?: ReactNode
+  reportFilterContent?: ReactNode
   showPageTitle?: boolean
 }
 
@@ -78,6 +79,11 @@ function handleAppLinkClick(event: MouseEvent<HTMLAnchorElement>, href: string, 
 }
 
 const navGroups: NavGroup[] = [
+  {
+    label: "Ringkasan",
+    hideLabel: true,
+    items: [{ label: "Dashboard", href: appRoutes.dashboard, icon: LayoutDashboard }],
+  },
   {
     label: "Laporan kredit",
     hideLabel: true,
@@ -139,10 +145,12 @@ function Navigation({
   activeHref,
   compact,
   onNavigate,
+  onExpand,
 }: {
   activeHref: string
   compact: boolean
   onNavigate?: () => void
+  onExpand?: () => void
 }) {
   const [openItem, setOpenItem] = useState<string | null>(() => (
     navGroups.flatMap((group) => group.items)
@@ -183,7 +191,7 @@ function Navigation({
                       aria-expanded={compact ? undefined : isOpen}
                       aria-label={compact ? item.label : undefined}
                       title={compact ? item.label : undefined}
-                      onClick={() => !compact && toggleItem(item.label)}
+                      onClick={() => compact ? onExpand?.() : toggleItem(item.label)}
                       className={cn(
                         "group flex min-h-10 w-full items-center gap-3 rounded-lg px-3 text-left text-sm font-medium text-muted-foreground outline-none transition-colors hover:bg-muted hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 sm:min-h-11",
                         compact && "justify-center px-0",
@@ -245,9 +253,9 @@ function Navigation({
 function Brand({ compact, onNavigate }: { compact: boolean; onNavigate?: () => void }) {
   return (
     <a
-      href={appRoutes.realisasiGrowth}
+      href={appRoutes.dashboard}
       aria-label="MONBIS, buka halaman utama"
-      onClick={(event) => handleAppLinkClick(event, appRoutes.realisasiGrowth, onNavigate)}
+      onClick={(event) => handleAppLinkClick(event, appRoutes.dashboard, onNavigate)}
       className={cn(
         "flex min-h-11 items-center gap-3 rounded-lg px-2 outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
         compact && "justify-center px-0",
@@ -273,12 +281,32 @@ function Sidebar({
   mobile = false,
   activeHref,
   onClose,
+  onToggleCollapse,
+  onToggleTheme,
+  onOpenProfile,
+  onLogout,
+  theme,
+  systemDark,
+  currentUserName,
 }: {
   compact: boolean
   mobile?: boolean
   activeHref: string
   onClose?: () => void
+  onToggleCollapse?: () => void
+  onToggleTheme: () => void
+  onOpenProfile: () => void
+  onLogout: () => void
+  theme: ThemeMode
+  systemDark: boolean
+  currentUserName: string
 }) {
+  const dark = theme === "dark" || (theme === "system" && systemDark)
+  const actionClass = cn(
+    "min-h-10 w-full justify-start gap-3 rounded-lg px-3 text-sm font-medium text-muted-foreground",
+    compact && "justify-center px-0",
+  )
+
   return (
     <aside
       aria-label="Navigasi MONBIS"
@@ -289,11 +317,26 @@ function Sidebar({
     >
       <div
         className={cn(
-          "flex min-h-16 items-center border-b border-sidebar-border px-3",
+          "flex min-h-16 items-center border-b border-sidebar-border px-2",
+          compact && !mobile && "min-h-24 flex-col justify-center gap-1 py-2",
           compact && !mobile ? "justify-center" : "justify-between",
         )}
       >
         <Brand compact={compact && !mobile} onNavigate={onClose} />
+        {!mobile && onToggleCollapse && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            className="size-9 shrink-0"
+            aria-label={compact ? "Bentangkan sidebar" : "Ciutkan sidebar"}
+            aria-expanded={!compact}
+            title={compact ? "Bentangkan sidebar" : "Ciutkan sidebar"}
+            onClick={onToggleCollapse}
+          >
+            {compact ? <PanelLeftOpen aria-hidden="true" /> : <PanelLeftClose aria-hidden="true" />}
+          </Button>
+        )}
         {mobile && (
           <Button
             type="button"
@@ -309,14 +352,23 @@ function Sidebar({
       </div>
 
       <div className="min-h-0 flex-1 overscroll-contain overflow-y-auto px-2.5 py-4 sm:px-3 sm:py-5">
-        <Navigation
-          activeHref={activeHref}
-          compact={compact && !mobile}
-          onNavigate={onClose}
-        />
+        <Navigation activeHref={activeHref} compact={compact && !mobile} onNavigate={onClose} onExpand={onToggleCollapse} />
       </div>
 
-      {!compact && <div className="min-h-3 border-t border-sidebar-border" />}
+      {!mobile && <div className="mt-auto space-y-1 border-t border-sidebar-border p-2">
+        <Button type="button" variant="ghost" className={actionClass} onClick={onToggleTheme} aria-label={`Ganti tema, saat ini ${themeLabel(theme)}`} title={`Tema ${themeLabel(theme)}`}>
+          {dark ? <Moon aria-hidden="true" /> : <Sun aria-hidden="true" />}
+          {!compact && <span>Tema {dark ? "gelap" : "terang"}</span>}
+        </Button>
+        <Button type="button" variant="ghost" className={actionClass} onClick={onOpenProfile} aria-label={`Buka profil ${currentUserName}`} title={`Profil ${currentUserName}`}>
+          <UserRound aria-hidden="true" />
+          {!compact && <span className="min-w-0 truncate">Profil</span>}
+        </Button>
+        <Button type="button" variant="ghost" className={cn(actionClass, "hover:text-destructive")} onClick={onLogout} aria-label="Keluar dari MONBIS" title="Keluar dari MONBIS">
+          <LogOut aria-hidden="true" />
+          {!compact && <span>Keluar</span>}
+        </Button>
+      </div>}
     </aside>
   )
 }
@@ -326,12 +378,11 @@ export function AppShell({
   title,
   description,
   activeHref,
-  navbarContent,
+  reportFilterContent,
   showPageTitle = true,
 }: AppShellProps) {
   const [collapsed, setCollapsed] = useState(false)
   const [mobileOpen, setMobileOpen] = useState(false)
-  const [navbarFilterOpen, setNavbarFilterOpen] = useState(false)
   const [profileOpen, setProfileOpen] = useState(false)
   const [theme, setTheme] = useState<ThemeMode>(getStoredTheme)
   const [currentUser] = useState(getCurrentUser)
@@ -339,6 +390,17 @@ export function AppShell({
   const [systemDark, setSystemDark] = useState(() => (
     typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches
   ))
+
+  const toggleTheme = () => setTheme((current) => {
+    const isDark = current === "dark" || (current === "system" && systemDark)
+    const next = isDark ? "light" : "dark"
+    document.documentElement.classList.add("theme-switching")
+    applyTheme(next, systemDark)
+    window.requestAnimationFrame(() => {
+      window.requestAnimationFrame(() => document.documentElement.classList.remove("theme-switching"))
+    })
+    return next
+  })
 
   async function logout() {
     const next = `${window.location.pathname}${window.location.search}`
@@ -398,14 +460,24 @@ export function AppShell({
 
   return (
     <div className="density-app flex h-[100dvh] min-h-0 overflow-hidden bg-muted/35 text-foreground">
-      <div className="flex h-full min-h-0 w-full">
+      <div className="flex h-full min-h-0 w-full flex-col lg:flex-row">
         <div
           className={cn(
             "relative z-40 hidden h-full shrink-0 border-sidebar-border transition-[width] duration-150 lg:block",
             collapsed ? "w-[76px]" : "w-64",
           )}
         >
-          <Sidebar compact={collapsed} activeHref={activeHref} />
+          <Sidebar
+            compact={collapsed}
+            activeHref={activeHref}
+            onToggleCollapse={() => setCollapsed((value) => !value)}
+            onToggleTheme={toggleTheme}
+            onOpenProfile={() => setProfileOpen(true)}
+            onLogout={() => void logout()}
+            theme={theme}
+            systemDark={systemDark}
+            currentUserName={currentUser.name}
+          />
         </div>
 
         {mobileOpen && (
@@ -422,117 +494,36 @@ export function AppShell({
                 mobile
                 activeHref={activeHref}
                 onClose={() => setMobileOpen(false)}
+                onToggleTheme={toggleTheme}
+                onOpenProfile={() => { setProfileOpen(true); setMobileOpen(false) }}
+                onLogout={() => void logout()}
+                theme={theme}
+                systemDark={systemDark}
+                currentUserName={currentUser.name}
               />
             </div>
           </div>
         )}
 
-        <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
-          <header id="monbis-app-navbar" className="relative z-50 shrink-0 border-b border-border/80 bg-background/95 backdrop-blur-sm">
-            <div className="flex min-h-14 items-center justify-between gap-2 px-3 sm:min-h-16 sm:gap-3 sm:px-6 lg:px-8">
-              <div className="flex min-w-0 items-center gap-2">
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="size-10 lg:hidden sm:size-11"
-                  aria-label="Buka menu navigasi"
-                  aria-expanded={mobileOpen}
-                  onClick={() => setMobileOpen(true)}
-                >
-                  <Menu aria-hidden="true" />
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon"
-                  className="hidden size-10 lg:inline-flex sm:size-11"
-                  aria-label={collapsed ? "Bentangkan sidebar" : "Ciutkan sidebar"}
-                  aria-expanded={!collapsed}
-                  onClick={() => setCollapsed((value) => !value)}
-                >
-                  {collapsed ? (
-                    <PanelLeftOpen aria-hidden="true" />
-                  ) : (
-                    <PanelLeftClose aria-hidden="true" />
-                  )}
-                </Button>
-                {showPageTitle && (
-                  <div className="min-w-0">
-                    <p className="hidden truncate text-xs font-medium text-muted-foreground sm:block">
-                      {`MONBIS / ${activeHref === appRoutes.labaRugi ? "Laporan Keuangan" : "Laporan kredit"}`}
-                    </p>
-                    <h1 className="truncate text-sm font-semibold tracking-tight sm:text-base">
-                      {title}
-                    </h1>
-                  </div>
-                )}
-              </div>
+        <header className="flex h-14 shrink-0 items-center justify-between gap-2 border-b bg-background px-3 lg:hidden">
+          <Button type="button" variant="outline" size="icon-lg" className="size-11" aria-label={mobileOpen ? "Tutup navigasi" : "Buka navigasi"} aria-expanded={mobileOpen} onClick={() => setMobileOpen((open) => !open)}>
+            {mobileOpen ? <X aria-hidden="true" /> : <Menu aria-hidden="true" />}
+          </Button>
+          <div className="flex items-center gap-2">
+            <Button type="button" variant="outline" size="icon-lg" className="size-11" aria-label={`Beralih ke mode ${theme === "dark" || (theme === "system" && systemDark) ? "terang" : "gelap"}`} onClick={toggleTheme}>
+              {theme === "dark" || (theme === "system" && systemDark) ? <Sun aria-hidden="true" /> : <Moon aria-hidden="true" />}
+            </Button>
+            <Button type="button" variant="outline" size="icon-lg" className="size-11" aria-label={`Buka profil ${currentUser.name}`} onClick={() => setProfileOpen(true)}>
+              <UserRound aria-hidden="true" />
+            </Button>
+          </div>
+        </header>
 
-              <div className="flex shrink-0 items-center gap-2">
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  className="size-11 sm:size-8"
-                  aria-label={`Aktifkan tema ${theme === "dark" || (theme === "system" && systemDark) ? "terang" : "gelap"}`}
-                  title={`Tema saat ini: ${themeLabel(theme)} · Klik untuk mengganti`}
-                  onClick={() => setTheme((current) => {
-                    const next = current === "dark" ? "light" : "dark"
-                    document.documentElement.classList.add("theme-switching")
-                    applyTheme(next, systemDark)
-                    window.requestAnimationFrame(() => {
-                      window.requestAnimationFrame(() => document.documentElement.classList.remove("theme-switching"))
-                    })
-                    return next
-                  })}
-                >
-                  {theme === "dark" || (theme === "system" && systemDark) ? <Moon aria-hidden="true" /> : <Sun aria-hidden="true" />}
-                </Button>
-                {navbarContent && (
-                  <Button
-                    type="button"
-                    variant={navbarFilterOpen ? "signalYellow" : "outline"}
-                    size="sm"
-                    className="min-h-11 sm:min-h-8"
-                    aria-expanded={navbarFilterOpen}
-                    aria-controls="navbar-filter-panel"
-                    onClick={() => setNavbarFilterOpen((value) => !value)}
-                  >
-                    <SlidersHorizontal data-icon="inline-start" aria-hidden="true" />
-                    Filter
-                  </Button>
-                )}
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="icon"
-                  className="size-11 sm:size-8"
-                  aria-label={`Buka profil ${currentUser.name}`}
-                  title={`Profil ${currentUser.name}`}
-                  onClick={() => setProfileOpen(true)}
-                >
-                  <UserRound aria-hidden="true" />
-                </Button>
-                <Button type="button" variant="outline" size="sm" className="size-11 px-0 sm:h-8 sm:w-auto sm:px-2.5" onClick={() => void logout()} aria-label="Keluar dari MONBIS" title="Keluar dari MONBIS">
-                  <LogOut aria-hidden="true" />
-                  <span className="hidden sm:inline">Keluar</span>
-                </Button>
-              </div>
-            </div>
-            {navbarContent && navbarFilterOpen && (
-              <div id="navbar-filter-panel" className="border-t bg-muted/20 px-4 py-2.5 sm:px-6 sm:py-3 lg:px-8">
-                <div className="mx-auto max-w-[1600px]">{navbarContent}</div>
-              </div>
-            )}
-            {showPageTitle && (
-              <p className="px-4 pb-3 text-xs text-muted-foreground sm:hidden">
-                {description}
-              </p>
-            )}
-          </header>
-
-          <main className="relative z-0 min-h-0 min-w-0 flex-1 overflow-hidden">{children}</main>
+        <div className="flex min-h-0 min-w-0 flex-1 flex-col lg:h-full">
+          <main className="relative z-0 min-h-0 min-w-0 flex-1 overflow-hidden">
+            {showPageTitle && <div className="border-b bg-background px-4 py-3 sm:px-6 lg:px-8"><h1 className="text-sm font-semibold">{title}</h1><p className="mt-0.5 text-xs text-muted-foreground">{description}</p></div>}
+            <ReportFilterProvider value={reportFilterContent}>{children}</ReportFilterProvider>
+          </main>
         </div>
       </div>
       <ProfileSettingsModal

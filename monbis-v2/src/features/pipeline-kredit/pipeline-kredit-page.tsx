@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { ArrowLeftRight, CalendarDays, Download, Info, LoaderCircle, SlidersHorizontal } from "lucide-react"
 
 import { AppShell } from "@/components/app/app-shell"
+import { ReportFilterButton } from "@/components/app/report-filter"
 import { ReportExportMenu } from "@/components/report-export-menu"
 import { ReportInfoDialog } from "@/components/report-info-dialog"
 import { ReportModalCloseButton } from "@/components/report-modal-close-button"
@@ -18,7 +19,7 @@ import { buildPipelineDetailPayload, buildPipelinePayload, defaultPipelineFilter
 import { PipelineKreditTable } from "./pipeline-kredit-table"
 import type { PipelineBreakdown, PipelineDetailPayload, PipelineDetailRow, PipelineFilters, PipelineRow, PipelineSelection } from "./pipeline-kredit-types"
 
-const fieldClass = "h-8 rounded-lg border bg-background px-2 text-xs font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+const fieldClass = "h-12 min-w-0 rounded-xl border bg-muted/30 px-3 text-sm font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
 const areaOptions = [
   ["ALL", "Konsolidasi"], ["KOR-SEMARANG", "Korwil Semarang"], ["KOR-SOLO", "Korwil Solo"], ["KOR-BANYUMAS", "Korwil Banyumas"], ["KOR-PEKALONGAN", "Korwil Pekalongan"],
 ]
@@ -31,12 +32,12 @@ function PipelineFilterPanel({ filters, onChange, disabled, offices }: { filters
       const code = String(office.kode_kantor).padStart(3, "0")
       return { value: `CAB-${code}`, label: `${code} - ${office.nama_kantor || "Tanpa nama"}` }
     })]
-  return <div className="grid grid-cols-2 gap-2 lg:grid-cols-5">
-    <label className="grid min-w-0 gap-1 text-[0.68rem] font-medium text-muted-foreground"><span className="flex items-center gap-1.5"><CalendarDays className="size-3.5" />Actual</span><input type="date" value={filters.actualDate} onChange={(event) => onChange({ actualDate: event.target.value })} className={fieldClass} /></label>
-    <label className="grid min-w-0 gap-1 text-[0.68rem] font-medium text-muted-foreground"><span>Closing</span><input type="date" value={filters.closingDate} onChange={(event) => onChange({ closingDate: event.target.value })} className={fieldClass} /></label>
-    <label className="grid min-w-0 gap-1 text-[0.68rem] font-medium text-muted-foreground"><span>Tahun jatuh tempo</span><input type="number" min={2000} max={2100} value={filters.year} onChange={(event) => onChange({ year: event.target.value })} className={fieldClass} /></label>
-    <label className="grid min-w-0 gap-1 text-[0.68rem] font-medium text-muted-foreground"><span className="flex items-center gap-1.5"><SlidersHorizontal className="size-3.5" />Area</span><SearchableSelect disabled={disabled} value={filters.area} onChange={(value) => onChange({ area: value })} placeholder="Pilih area" options={areaItems} /></label>
-    <label className="grid min-w-0 gap-1 text-[0.68rem] font-medium text-muted-foreground"><span>Kolektibilitas</span><select value={filters.includeDp ? "L_DP" : "L"} onChange={(event) => onChange({ includeDp: event.target.value === "L_DP" })} className={`${fieldClass} cursor-pointer`}><option value="L">L saja</option><option value="L_DP">L + DP</option></select></label>
+  return <div className="grid min-w-0 grid-cols-2 gap-3">
+    <label className="grid min-w-0 gap-1.5 text-xs font-semibold text-muted-foreground"><span className="flex items-center gap-1.5"><CalendarDays className="size-3.5" />Actual</span><input type="date" value={filters.actualDate} onChange={(event) => onChange({ actualDate: event.target.value })} className={fieldClass} /></label>
+    <label className="grid min-w-0 gap-1.5 text-xs font-semibold text-muted-foreground"><span>Closing</span><input type="date" value={filters.closingDate} onChange={(event) => onChange({ closingDate: event.target.value })} className={fieldClass} /></label>
+    <label className="order-4 grid min-w-0 gap-1.5 text-xs font-semibold text-muted-foreground"><span>Tahun jatuh tempo</span><input type="number" min={2000} max={2100} value={filters.year} onChange={(event) => onChange({ year: event.target.value })} className={fieldClass} /></label>
+    <label className="order-3 grid min-w-0 gap-1.5 text-xs font-semibold text-muted-foreground"><span className="flex items-center gap-1.5"><SlidersHorizontal className="size-3.5" />Area</span><SearchableSelect disabled={disabled} value={filters.area} onChange={(value) => onChange({ area: value })} placeholder="Pilih area" options={areaItems} className="h-12 rounded-xl px-3 text-sm font-semibold" /></label>
+    <label className="order-5 grid min-w-0 gap-1.5 text-xs font-semibold text-muted-foreground"><span>Kolektibilitas</span><select value={filters.includeDp ? "L_DP" : "L"} onChange={(event) => onChange({ includeDp: event.target.value === "L_DP" })} className={`${fieldClass} cursor-pointer`}><option value="L">L saja</option><option value="L_DP">L + DP</option></select></label>
   </div>
 }
 
@@ -106,12 +107,12 @@ export function PipelineKreditPage() {
     return `${areaLabel} | Closing ${formatPipelineDate(filters.closingDate)} | Actual ${formatPipelineDate(filters.actualDate)}`
   }, [filters, offices])
   const title = effectiveBreakdown === "CABANG" ? "Nama Kantor" : effectiveBreakdown === "KANKAS" ? "Nama Kankas" : "Nama AO"
-  return <AppShell title="Pipeline Kredit" description="Rekap dan detail pipeline kredit berdasarkan periode terpilih." activeHref={appRoutes.pipelineKredit} navbarContent={<PipelineFilterPanel filters={filters} onChange={updateFilters} disabled={userCode !== "000"} offices={offices} />} showPageTitle={false}>
+  return <AppShell title="Pipeline Kredit" description="Rekap dan detail pipeline kredit berdasarkan periode terpilih." activeHref={appRoutes.pipelineKredit} reportFilterContent={<PipelineFilterPanel filters={filters} onChange={updateFilters} disabled={userCode !== "000"} offices={offices} />} showPageTitle={false}>
     <div className="density-page mx-auto flex h-full min-h-0 w-full max-w-[1600px] flex-col px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
       <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-background">
         <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5 sm:px-5">
           <div className="flex min-w-0 items-center gap-2"><div className="min-w-0"><div className="flex items-center gap-1.5"><h1 className="truncate text-sm font-semibold tracking-tight sm:text-base">Pipeline Kredit</h1><Button type="button" variant="ghost" size="icon-sm" className="rounded-full text-primary" aria-label="Informasi Pipeline Kredit" title="Informasi Pipeline Kredit" aria-expanded={infoOpen} onClick={() => setInfoOpen((value) => !value)}><Info className="size-4" /></Button></div></div></div>
-          <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground sm:gap-3"><span className="hidden max-w-[38rem] truncate lg:inline">{summary}</span><span className="hidden md:inline">{loading ? "Mengambil data..." : `${pipelineNumberFormat.format(rows.length)} ${title.toLowerCase()}`}</span>{branch && <Button type="button" variant="outline" size="sm" className="min-h-9" onClick={() => setBreakdown((value) => value === "KANKAS" ? "AO" : "KANKAS")} aria-label="Ganti breakdown"><ArrowLeftRight /><span className="hidden sm:inline">{effectiveBreakdown === "KANKAS" ? "Kankas" : "AO"}</span></Button>}<ReportExportMenu target={() => document.querySelector<HTMLElement>(".density-page > section .report-table-scroll table")} filename={`Pipeline_Kredit_${filters.year}`} disabled={loading || rows.length === 0} onExportExcel={() => downloadPipelineExcel(rows, filters)} /></div>
+          <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground sm:gap-3"><span className="hidden max-w-[38rem] truncate lg:inline">{summary}</span><span className="hidden md:inline">{loading ? "Mengambil data..." : `${pipelineNumberFormat.format(rows.length)} ${title.toLowerCase()}`}</span>{branch && <Button type="button" variant="outline" size="sm" className="min-h-9" onClick={() => setBreakdown((value) => value === "KANKAS" ? "AO" : "KANKAS")} aria-label="Ganti breakdown"><ArrowLeftRight /><span className="hidden sm:inline">{effectiveBreakdown === "KANKAS" ? "Kankas" : "AO"}</span></Button>}<ReportFilterButton /><ReportExportMenu target={() => document.querySelector<HTMLElement>(".density-page > section .report-table-scroll table")} filename={`Pipeline_Kredit_${filters.year}`} disabled={loading || rows.length === 0} onExportExcel={() => downloadPipelineExcel(rows, filters)} /></div>
         </header>
         <div className="relative min-h-0 flex-1 overflow-auto report-table-scroll">
           {loading && <div className="absolute inset-0 z-20 flex items-center justify-center gap-2 bg-background/80 text-sm text-muted-foreground"><LoaderCircle className="size-4 animate-spin" /> Menyiapkan pipeline...</div>}

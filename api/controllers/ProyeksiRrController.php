@@ -151,6 +151,10 @@ final class ProyeksiRrController
             'btc' => (float)$movements['btc'],
             'migration' => (float)$movements['migration_d0'],
             'flow_par' => (float)$movements['flow_par'],
+            'migration_dpd0_par' => (float)$movements['migration_d0'],
+            'migration_dpd0_npl' => (float)$movements['migration_d0_npl'],
+            'migration_par_npl' => (float)$movements['migration_par_npl'],
+            'back_to_current_par' => (float)$movements['back_to_current_par'],
             'recovery_npl' => $recovery,
             'npl_upgrade' => (float)$movements['commitment_npl_upgrade'],
             'npl_backflow' => (float)$movements['commitment_npl_backflow'],
@@ -496,6 +500,8 @@ final class ProyeksiRrController
 
         $movements = [
             'flow_par' => 0.0, 'flow_par_noa' => 0,
+            'migration_d0_npl' => 0.0, 'migration_par_npl' => 0.0,
+            'back_to_current_par' => 0.0,
             'recovery_npl' => 0.0, 'recovery_npl_noa' => 0,
             'btc' => 0.0, 'btc_noa' => 0,
             'migration_d0' => 0.0, 'migration_d0_noa' => 0,
@@ -517,11 +523,17 @@ final class ProyeksiRrController
             $closingIsNpl = in_array($closingCollection, ['KL', 'D', 'M'], true);
             $actualIsNpl = in_array($actualCollection, ['KL', 'D', 'M'], true);
             $actualIsGood = in_array($actualCollection, $goodCollections, true);
+            $closingIsDpd0 = in_array($closingCollection, ['L', '1'], true) && $closingDpd === 0;
+            $closingIsPar = (in_array($closingCollection, ['L', '1'], true) && $closingDpd > 0)
+                || in_array($closingCollection, ['DP', 'DPK', '2'], true);
+            $actualIsCurrent = in_array($actualCollection, ['L', '1'], true) && $actualDpd === 0 && $actualBalance > 0;
 
             if (in_array($closingCollection, $goodCollections, true)
                 && $actualIsNpl && $actualBalance > 0) {
                 $movements['flow_par'] += $actualBalance;
                 $movements['flow_par_noa']++;
+                if ($closingIsDpd0) $movements['migration_d0_npl'] += $actualBalance;
+                elseif ($closingIsPar) $movements['migration_par_npl'] += $actualBalance;
             }
             if ($closingIsNpl) {
                 if ($actual === null) {
@@ -549,6 +561,9 @@ final class ProyeksiRrController
             if ($closingDpd > 0 && in_array($actualCollection, ['L', '1'], true) && $actualDpd === 0 && $actualBalance > 0) {
                 $movements['btc'] += $actualBalance;
                 $movements['btc_noa']++;
+            }
+            if ($closingIsPar && $actualIsCurrent) {
+                $movements['back_to_current_par'] += $actualBalance;
             }
             if (in_array($closingCollection, ['L', '1'], true) && $closingDpd === 0
                 && $actualIsGood && $actualDpd > 0 && $actualBalance > 0) {

@@ -12,6 +12,9 @@ docs/*
 !docs/prd-ui-consistency.md
 !docs/prd-cs-call.md
 !docs/prd-simulasi-proyeksi-rr-npl.md
+!docs/prd-proksi-baseline.md
+!docs/prd-standar-tagihan-tabungan-ao.md
+!docs/prd-monbis-v2-konsistensi-migrasi.md
 
 api-tests
 

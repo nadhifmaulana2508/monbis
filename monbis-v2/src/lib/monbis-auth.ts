@@ -99,14 +99,18 @@ export async function logoutMonbisSession() {
   }
 }
 
-export async function loginMonbis(employeeId: string, password: string) {
+export async function getMonbisLoginOptions() {
+  return requestAuth<{ dev_sso_enabled?: boolean }>("login-options")
+}
+
+export async function loginMonbis(employeeId: string, password: string, type: "prod" | "dev" = "prod") {
   const normalizedEmployeeId = employeeId.trim()
   if (!normalizedEmployeeId) throw new Error("ID Pegawai wajib diisi.")
   if (!password) throw new Error("Password wajib diisi.")
 
   const payload = await requestAuth<MonbisUser>("login", {
     method: "POST",
-    body: JSON.stringify({ id_peg: normalizedEmployeeId, password }),
+    body: JSON.stringify({ id_peg: normalizedEmployeeId, password, app: "monbis", type }),
   })
   if (!payload.data || typeof payload.data !== "object") throw new Error("Data pegawai tidak ditemukan.")
   const user = normalizeUser(payload.data)

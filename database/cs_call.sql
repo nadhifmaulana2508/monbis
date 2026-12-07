@@ -9,6 +9,14 @@ CREATE TABLE IF NOT EXISTS telpon_nasabah (
     PRIMARY KEY (no_rekening)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+CREATE TABLE IF NOT EXISTS cs_call_phone_status (
+    no_rekening VARCHAR(32) NOT NULL,
+    contact_status ENUM('CONTACTABLE', 'INACTIVE', 'WRONG', 'NO_PHONE', 'UNREACHABLE') NOT NULL DEFAULT 'CONTACTABLE',
+    updated_by VARCHAR(32) NOT NULL,
+    updated_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    PRIMARY KEY (no_rekening)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 CREATE TABLE IF NOT EXISTS cs_call_case (
     id BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
     no_rekening VARCHAR(32) NOT NULL,
@@ -34,7 +42,19 @@ CREATE TABLE IF NOT EXISTS cs_call_attempt (
     attempted_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     PRIMARY KEY (id),
     KEY idx_cs_call_attempt_case (case_id, id),
+    KEY idx_cs_call_attempt_case_date (case_id, attempted_at),
     KEY idx_cs_call_attempt_promise (promise_date, outcome),
     CONSTRAINT fk_cs_call_attempt_case FOREIGN KEY (case_id)
         REFERENCES cs_call_case (id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
+CREATE TABLE IF NOT EXISTS cs_call_attempt_evidence (
+    attempt_id BIGINT UNSIGNED NOT NULL,
+    mime_type ENUM('image/png', 'image/jpeg', 'image/webp') NOT NULL,
+    image_data MEDIUMBLOB NOT NULL,
+    image_size INT UNSIGNED NOT NULL,
+    created_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
+    PRIMARY KEY (attempt_id),
+    CONSTRAINT fk_cs_call_evidence_attempt FOREIGN KEY (attempt_id)
+        REFERENCES cs_call_attempt (id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

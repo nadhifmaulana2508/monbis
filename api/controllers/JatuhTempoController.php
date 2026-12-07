@@ -34,6 +34,24 @@ class JatuhTempoController
         return $field === 'baki_debet' ? 'Baki Debet' : 'Saldo Bank';
     }
 
+    /** Lookup AO satu baris, cocokkan kode group dan id pegawai dalam kantor yang sama. */
+    private function aoNameSql(): string
+    {
+        $groupMatch = "TRIM(CAST(ao_map.kode_group2 AS CHAR)) = TRIM(CAST(t1.kode_group2 AS CHAR))";
+        $employeeMatch = "TRIM(CAST(ao_map.id_peg AS CHAR)) = TRIM(CAST(t1.kode_group2 AS CHAR))";
+
+        return "(SELECT NULLIF(TRIM(CAST(ao_map.nama_ao AS CHAR)), '')
+                 FROM ao_kredit ao_map
+                WHERE LPAD(TRIM(CAST(ao_map.kode_kantor AS CHAR)), 3, '0')
+                      = LPAD(TRIM(CAST(t1.kode_cabang AS CHAR)), 3, '0')
+                  AND NULLIF(TRIM(CAST(t1.kode_group2 AS CHAR)), '') IS NOT NULL
+                  AND ({$groupMatch} OR {$employeeMatch})
+                ORDER BY CASE WHEN {$groupMatch} THEN 0 ELSE 1 END,
+                         TRIM(CAST(ao_map.id_peg AS CHAR)) ASC,
+                         TRIM(CAST(ao_map.nama_ao AS CHAR)) ASC
+                LIMIT 1)";
+    }
+
     private function normalizeKolektibilitas($value): array
     {
         $values = is_array($value) ? $value : preg_split('/[,;|]+/', (string) $value);
@@ -159,6 +177,7 @@ class JatuhTempoController
         $korwil = $this->normalizeKorwil($b['korwil'] ?? null);
         $requestedBreakdown = strtoupper(trim((string) ($b['breakdown_by'] ?? '')));
         $hasBreakdown = in_array($requestedBreakdown, ['KANKAS', 'AO'], true);
+        $aoNameSql = $this->aoNameSql();
 
         try {
             $isBranch = $office !== null;
@@ -181,9 +200,9 @@ class JatuhTempoController
                 $groupJoin = "LEFT JOIN kankas k ON TRIM(k.kode_group1) = TRIM(t1.kode_group1) AND LPAD(CAST(k.kode_kantor AS CHAR), 3, '0') = LPAD(CAST(t1.kode_cabang AS CHAR), 3, '0')";
             } elseif ($breakdown === 'AO') {
                 $groupCode = "COALESCE(NULLIF(TRIM(t1.kode_group2), ''), 'UNASSIGNED')";
-                $groupLabel = "COALESCE(NULLIF(MAX(ao.nama_ao), ''), CONCAT('AO ', {$groupCode}))";
+                $groupLabel = "COALESCE(MAX({$aoNameSql}), 'AO belum terpetakan')";
                 $groupBy = $groupCode;
-                $groupJoin = "LEFT JOIN ao_kredit ao ON TRIM(ao.kode_group2) = TRIM(t1.kode_group2) AND LPAD(CAST(ao.kode_kantor AS CHAR), 3, '0') = LPAD(CAST(t1.kode_cabang AS CHAR), 3, '0')";
+                $groupJoin = '';
             } else {
                 $groupCode = "LPAD(CAST(t1.kode_cabang AS CHAR), 3, '0')";
                 $groupLabel = "COALESCE(MAX(kk.nama_kantor), CONCAT('CABANG ', {$groupCode}))";
@@ -367,6 +386,7 @@ class JatuhTempoController
             $totalRecords = (int) $stmtCount->fetchColumn();
             $totalPages = max(1, (int) ceil($totalRecords / $limit));
 
+            $aoNameSql = $this->aoNameSql();
             $sql = "SELECT
                         t1.kode_cabang, t1.no_rekening AS no_rekening_lama, t1.nama_nasabah,
                         t1.alamat, t1.hp AS no_hp, t1.kode_group1 AS kankas, t1.kode_group2,
@@ -383,7 +403,7 @@ class JatuhTempoController
                         COALESCE(t2.{$nominal}, 0) AS nominal_sisa,
                         COALESCE(t2.{$nominal}, 0) AS baki_debet_lama,
                         t1.tgl_jatuh_tempo,
-                        COALESCE(ao.nama_ao, t1.kode_group2) AS nama_ao,
+                        COALESCE({$aoNameSql}, 'AO belum terpetakan') AS nama_ao,
                         t3.nasabah_id AS topup_nasabah_id,
                         t3.nominal_baru, t3.plafond_baru, t3.tgl_realisasi_baru,
                         CASE
@@ -409,9 +429,6 @@ class JatuhTempoController
                     LEFT JOIN kankas k
                       ON TRIM(k.kode_group1) = TRIM(t1.kode_group1)
                      AND LPAD(CAST(k.kode_kantor AS CHAR), 3, '0') = LPAD(CAST(t1.kode_cabang AS CHAR), 3, '0')
-                    LEFT JOIN ao_kredit ao
-                      ON TRIM(ao.kode_group2) = TRIM(t1.kode_group2)
-                     AND LPAD(CAST(ao.kode_kantor AS CHAR), 3, '0') = LPAD(CAST(t1.kode_cabang AS CHAR), 3, '0')
                     WHERE {$whereSql}
                     ORDER BY t1.tgl_jatuh_tempo ASC, t1.no_rekening ASC
                     LIMIT :limit OFFSET :offset";
@@ -438,11 +455,8 @@ class JatuhTempoController
             $this->addKolektibilitasWhere($aoWhere, $aoParams, $kolektibilitas, 't1', 'ao_kolek');
             $this->addScopeWhere($aoWhere, $aoParams, $office, $korwil, 't1');
             if ($kankas !== null) { $aoWhere[] = 'TRIM(t1.kode_group1) = :ao_kankas'; $aoParams[':ao_kankas'] = $kankas; }
-            $sqlAO = "SELECT DISTINCT t1.kode_group2, COALESCE(ao.nama_ao, t1.kode_group2) AS nama_ao
+            $sqlAO = "SELECT DISTINCT t1.kode_group2, COALESCE({$aoNameSql}, 'AO belum terpetakan') AS nama_ao
                       FROM nominatif t1
-                      LEFT JOIN ao_kredit ao
-                        ON TRIM(ao.kode_group2) = TRIM(t1.kode_group2)
-                       AND LPAD(CAST(ao.kode_kantor AS CHAR), 3, '0') = LPAD(CAST(t1.kode_cabang AS CHAR), 3, '0')
                       WHERE " . implode(' AND ', $aoWhere) . ' ORDER BY nama_ao ASC';
             $stmtAO = $this->pdo->prepare($sqlAO);
             $this->bind($stmtAO, $aoParams);

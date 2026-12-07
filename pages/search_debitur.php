@@ -9,7 +9,7 @@ $sdHeaderLabels = [
     'VA Mandiri', 'VA Permata', 'Tabungan', 'Transaksi Lalu', 'Transaksi Sekarang', 'Status Bayar',
     'Pipeline', 'Tindakan', 'Plan AO Rem', 'Nom PTP', 'Tgl PTP', 'Status Bucket', 'Keterangan',
 ];
-$sdHeaderWidths = [40, 210, 190, 176, 180, 130, 112, 112, 96, 96, 136, 152, 160, 96, 96, 144, 144, 112, 160, 128, 128, 96, 80, 112, 96, 80, 112, 128];
+$sdHeaderWidths = [40, 210, 190, 176, 180, 130, 112, 112, 96, 96, 136, 152, 160, 96, 96, 144, 144, 160, 160, 128, 128, 96, 80, 112, 96, 80, 112, 128];
 $sdHiddenHeaders = [13, 14, 15, 16, 21, 22, 23, 24, 25, 26, 27];
 $sdHeaderClasses = [
     0 => 'hide-mobile sd-col-kc',
@@ -480,6 +480,7 @@ mb_render_report_page([
   #SD_table th.sd-col-nas, #SD_table td.sd-col-nas { left:40px !important; width:210px; min-width:210px; max-width:210px; box-shadow:none !important; }
   #SD_root.sd-hide-savings #SD_table .sd-savings-sensitive { display:none !important; }
   #SD_table .sd-installment-detail { display:block; margin-top:2px; color:#64748b; font-size:9px; font-weight:600; line-height:1.1; white-space:nowrap; }
+  #SD_table .sd-savings-need { display:block; margin-top:2px; color:#64748b; font-size:9px; font-weight:700; line-height:1.1; white-space:nowrap; }
   #SD_table .sd-due-priority { display:block; width:max-content; margin:3px auto 0; padding:2px 5px; color:#9f1239; background:#fff1f2; border:1px solid #fecdd3; border-radius:5px; font-size:8px; font-weight:800; line-height:1.1; }
   #SD_table .sd-balance-status { display:flex; width:max-content; margin:3px 0 0 auto; padding:1px 5px; border:1px solid; border-radius:999px; font-size:9px; font-weight:750; line-height:1.25; white-space:nowrap; }
   #SD_table .sd-balance-status.is-sufficient { color:#166534; background:#f0fdf4; border-color:#bbf7d0; }
@@ -566,7 +567,8 @@ mb_render_report_page([
   :root[data-monbis-theme="dark"] #SD_table .sd-status-teal { color:#99f6e4 !important; background:#134e4a !important; border-color:#0f766e !important; }
   :root[data-monbis-theme="dark"] #SD_table .sd-status-indigo { color:#c7d2fe !important; background:#312e81 !important; border-color:#4338ca !important; }
   :root[data-monbis-theme="dark"] #SD_table .sd-status-orange { color:#fed7aa !important; background:#7c2d12 !important; border-color:#c2410c !important; }
-  :root[data-monbis-theme="dark"] #SD_table .sd-installment-detail { color:#94a3b8; }
+   :root[data-monbis-theme="dark"] #SD_table .sd-installment-detail,
+   :root[data-monbis-theme="dark"] #SD_table .sd-savings-need { color:#94a3b8; }
   :root[data-monbis-theme="dark"] #SD_table .sd-cell-detail { color:#94a3b8; }
   :root[data-monbis-theme="dark"] #SD_table .sd-due-priority { color:#fecdd3; background:#881337; border-color:#9f1239; }
   :root[data-monbis-theme="dark"] #searchDebiturNavbarFilterPanel .dashboard-navbar-filter__field label { color:#94a3b8; }
@@ -1174,14 +1176,18 @@ mb_render_report_page([
       const el = document.getElementById('SD_totalRow');
       if (!sum || dataList.length === 0) { el.innerHTML = ''; return; }
       
-      let totalPlafon = 0, totalCkpn = 0, totalBdH1 = 0, totalBd = 0, totalSaldoBankAct = 0, totalTotung = 0, totalTab = 0, totalTPokok = 0, totalTBunga = 0;
+      let totalPlafon = 0, totalCkpn = 0, totalBdH1 = 0, totalBd = 0, totalSaldoBankAct = 0, totalTotung = 0, totalTab = 0, totalNeedSaldo = 0, totalTPokok = 0, totalTBunga = 0;
       let totalKewajiban = 0, totalKewajibanPokok = 0, totalKewajibanBunga = 0;
       let sumPokokLalu = 0, sumBungaLalu = 0, sumPokokSkrg = 0, sumBungaSkrg = 0, sumNomPTP = 0;
 
       dataList.forEach(d => {
           totalPlafon += Number(d.plafon || 0); totalCkpn += Number(d.nilai_ckpn || 0); 
           totalBdH1 += Number(d.baki_debet_m1 || 0); totalBd += Number(d.baki_debet || 0); totalSaldoBankAct += Number(d.saldo_bank_actual || 0);
-          totalTotung += Number(d.totung || 0); if (SD_canViewSavings) totalTab += Number(d.saldo_tabungan || 0);
+          totalTotung += Number(d.totung || 0);
+          if (SD_canViewSavings) {
+              totalTab += Number(d.saldo_tabungan || 0);
+              totalNeedSaldo += SD_getSavingsNeed(d, SD_getSavingsRule(d).dueReached);
+          }
           totalTPokok += Number(d.tunggakan_pokok || 0); totalTBunga += Number(d.tunggakan_bunga || 0);
           totalKewajiban += Number(d.kewajiban_angsuran || 0);
           totalKewajibanPokok += Number(d.kewajiban_angsuran_pokok || 0);
@@ -1193,6 +1199,9 @@ mb_render_report_page([
 
       const basis = document.getElementById('SD_nominal_field')?.value === 'saldo_bank' ? 'saldo_bank' : 'baki_debet';
       const currentNominalTotal = basis === 'saldo_bank' ? totalSaldoBankAct : totalBd;
+      const totalSaldoCukup = totalTab >= totalNeedSaldo;
+      const totalSaldoStatus = totalSaldoCukup ? 'Saldo cukup' : 'Saldo kurang';
+      const totalSaldoStatusClass = totalSaldoCukup ? 'is-sufficient' : 'is-insufficient';
       el.innerHTML = `
         <tr>
           <td class="px-2 py-2 border-r text-center hide-mobile sd-col-kc">ALL</td>
@@ -1207,7 +1216,7 @@ mb_render_report_page([
           <td class="sd-temporary-hidden px-3 py-2 border-r text-right text-indigo-700">${nf.format(totalKewajibanBunga)}</td>
           <td class="sd-temporary-hidden px-3 py-2 border-r text-center text-slate-500">-</td>
           <td class="sd-temporary-hidden px-3 py-2 border-r text-center text-slate-500">-</td>
-          <td class="sd-savings-sensitive px-3 py-2 border-r text-right">${SD_canViewSavings ? nf.format(totalTab) : ''}</td>
+          <td class="sd-savings-sensitive px-3 py-2 border-r text-right">${SD_canViewSavings ? `${nf.format(totalTab)}<small class="sd-savings-need">Kewajiban debitur: ${nf.format(totalNeedSaldo)}</small><small class="sd-balance-status ${totalSaldoStatusClass}">${totalSaldoStatus}</small>` : ''}</td>
           <td class="sd-compact-cell px-3 py-2 border-r text-right bg-slate-100/50"><strong>P: ${nf.format(sumPokokLalu)}</strong><small class="sd-cell-detail">B: ${nf.format(sumBungaLalu)}</small></td>
           <td class="sd-compact-cell px-3 py-2 border-r text-right bg-blue-50/50"><strong>P: ${nf.format(sumPokokSkrg)}</strong><small class="sd-cell-detail">B: ${nf.format(sumBungaSkrg)}</small></td>
           <td class="px-3 py-2 border-r text-center bg-blue-50/50">-</td>
@@ -1346,7 +1355,7 @@ mb_render_report_page([
           <td class="sd-temporary-hidden px-3 py-2 border-r text-right text-indigo-700 bg-indigo-50/20">${nf.format(d.kewajiban_angsuran_bunga||0)}</td>
           <td class="sd-temporary-hidden px-3 py-2 border-r text-center text-slate-600 font-mono text-[9px] bg-indigo-50/20 truncate" title="${d.va_mandiri||''}">${d.va_mandiri||'-'}</td>
           <td class="sd-temporary-hidden px-3 py-2 border-r text-center text-slate-600 font-mono text-[9px] bg-indigo-50/20 truncate" title="${d.va_permata||''}">${d.va_permata||'-'}</td>
-          <td class="sd-savings-sensitive px-3 py-2 border-r text-right text-slate-600" title="${aturanSaldo.label}">${SD_canViewSavings ? `${nf.format(saldoTabungan)}<small class="sd-balance-status ${saldoStatusClass}">${saldoStatus}</small>` : ''}</td>
+          <td class="sd-savings-sensitive px-3 py-2 border-r text-right text-slate-600" title="${aturanSaldo.label} Kewajiban debitur: ${nf.format(kebutuhanSaldo)}">${SD_canViewSavings ? `${nf.format(saldoTabungan)}<small class="sd-savings-need">Kewajiban debitur: ${nf.format(kebutuhanSaldo)}</small><small class="sd-balance-status ${saldoStatusClass}">${saldoStatus}</small>` : ''}</td>
           
           <td class="sd-compact-cell px-3 py-2 border-r text-right text-slate-700 bg-slate-50/50"><strong>P ${nf.format(d.pokok_lalu||0)} · B ${nf.format(d.bunga_lalu||0)}</strong><small class="sd-cell-detail">Tgl: ${d.tgl_trans_lalu||'-'}</small></td>
           <td class="sd-compact-cell px-3 py-2 border-r text-right text-blue-700 bg-blue-50/20" title="Tgl transaksi: ${d.tgl_trans_sekarang||'-'}"><strong>P: ${nf.format(d.pokok_sekarang||0)}</strong><small class="sd-cell-detail">B: ${nf.format(d.bunga_sekarang||0)}</small><small class="sd-cell-detail">Tgl: ${d.tgl_trans_sekarang||'-'}</small></td>

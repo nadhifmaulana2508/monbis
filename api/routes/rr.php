@@ -7,6 +7,7 @@ if (!defined('API_ROUTER_ENTRY')) { http_response_code(404); exit; }
 
 // 1. Load Dependencies (Gunakan require_once ke helper pusat)
 require_once __DIR__ . '/../helpers/response.php';
+require_once __DIR__ . '/../helpers/rbac.php';
 require_once __DIR__ . '/../config/database.php';
 require_once __DIR__ . '/../controllers/RepaymentRateController.php';
 
@@ -45,6 +46,27 @@ switch ($method) {
 
         // Normalisasi input (kecilkan huruf & hapus spasi)
         $type = strtolower(trim($input['type']));
+
+        $rrPageTypes = ['rekap_rr', 'rekap_rr_area', 'rekap_rr_collection_area', 'detail_rekap_rr'];
+        $canViewRrSavings = false;
+        $isRrExport = in_array($type, $rrPageTypes, true) || ($type === 'detail_lunas_rr' && ($input['export_action'] ?? '') === 'detail');
+        if ($isRrExport) {
+            $user = rbacRequireUser($pdo);
+            $rrPermissions = rbacEffectivePermissions($pdo, $user)['permissions']['page:rekap_rr'] ?? [];
+            if (empty($rrPermissions['can_view'])) {
+                sendResponse(403, 'Anda tidak memiliki akses ke menu Repayment Rate.');
+            }
+            $canViewRrSavings = !empty($rrPermissions['can_view_savings']);
+            if (($input['export_action'] ?? '') === 'detail' && empty($rrPermissions['can_export_detail'])) {
+                sendResponse(403, 'Anda tidak memiliki izin untuk mengekspor detail Repayment Rate.');
+            }
+            if (in_array($type, ['detail_rekap_rr', 'detail_lunas_rr'], true)
+                && (int)($input['limit'] ?? 10) > 500
+                && empty($rrPermissions['can_export_detail'])) {
+                sendResponse(403, 'Unduh detail Repayment Rate tidak diizinkan.');
+            }
+            $controller->setCanViewSavings($canViewRrSavings);
+        }
 
         // --- A. REKAP UTAMA (RR) ---
         if ($type === 'rekap_rr') {

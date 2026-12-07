@@ -3,6 +3,7 @@ const route = (path: string) => `${routeBase}${path}`
 
 export const appRoutes = {
   loginMonbisV2: route("/login-monbis-v2"),
+  dashboard: route("/dashboard"),
   realisasiGrowth: route("/realisasi-kredit-growth"),
   jatuhTempo: route("/jatuh-tempo"),
   pipelineKredit: route("/pipeline-kredit"),

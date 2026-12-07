@@ -5,6 +5,7 @@ import { appRoutes } from "@/lib/routes"
 import { logoutMonbisSession, validateMonbisSession } from "@/lib/monbis-auth"
 import { installIdleLogout } from "../../shared/idle-session"
 import { LoginPage } from "@/features/login/login-page"
+import { DashboardPage } from "@/features/dashboard/dashboard-page"
 import { JatuhTempoPage } from "@/features/jatuh-tempo/jatuh-tempo-page"
 import { PipelineKreditPage } from "@/features/pipeline-kredit/pipeline-kredit-page"
 import { NplPage } from "@/features/npl/npl-page"
@@ -19,6 +20,7 @@ import { LabaRugiPage } from "@/features/laba-rugi/laba-rugi-page"
 
 const reportRoutes = Object.values(appRoutes).filter((route) => route !== appRoutes.loginMonbisV2)
 const routeTitles = new Map<string, string>([
+  [appRoutes.dashboard, "Ringkasan Portofolio"],
   [appRoutes.jatuhTempo, "Jatuh Tempo Kredit"],
   [appRoutes.pipelineKredit, "Pipeline Kredit"],
   [appRoutes.npl, "NPL"],
@@ -34,11 +36,11 @@ const routeTitles = new Map<string, string>([
 
 function requestedRoute() {
   const requested = new URLSearchParams(window.location.search).get("next")
-  if (!requested) return appRoutes.realisasiGrowth
+  if (!requested) return appRoutes.dashboard
   try {
     const candidate = new URL(requested, window.location.origin).pathname
-    return reportRoutes.includes(candidate) ? candidate : appRoutes.realisasiGrowth
-  } catch { return appRoutes.realisasiGrowth }
+    return reportRoutes.includes(candidate) ? candidate : appRoutes.dashboard
+  } catch { return appRoutes.dashboard }
 }
 
 function loginHref(next: string) {
@@ -60,7 +62,7 @@ function App() {
   const isLoginRoute = pathname === appRoutes.loginMonbisV2
   const isKnownRoute = reportRoutes.includes(pathname)
   const [session, setSession] = useState<"checking" | "signed-out" | "signed-in">("checking")
-  const activePath = isAppRoot ? appRoutes.realisasiGrowth : pathname
+  const activePath = isAppRoot ? appRoutes.dashboard : pathname
 
   const handleIdleLogout = useCallback(async () => {
     await logoutMonbisSession()
@@ -91,7 +93,7 @@ function App() {
     if (session === "checking") return
     if (session === "signed-out") {
       if (isLoginRoute) return
-      const next = isKnownRoute ? `${pathname}${window.location.search}` : appRoutes.realisasiGrowth
+      const next = isKnownRoute ? `${pathname}${window.location.search}` : appRoutes.dashboard
       window.location.replace(loginHref(next))
       return
     }
@@ -99,10 +101,11 @@ function App() {
       window.location.replace(requestedRoute())
       return
     }
-    if (session === "signed-in" && (isAppRoot || !isKnownRoute)) window.location.replace(appRoutes.realisasiGrowth)
+    if (session === "signed-in" && (isAppRoot || !isKnownRoute)) window.location.replace(appRoutes.dashboard)
   }, [isAppRoot, isKnownRoute, isLoginRoute, pathname, session])
 
-  const page = useMemo(() => pathname === appRoutes.jatuhTempo ? <JatuhTempoPage />
+  const page = useMemo(() => pathname === appRoutes.dashboard ? <DashboardPage />
+    : pathname === appRoutes.jatuhTempo ? <JatuhTempoPage />
     : pathname === appRoutes.pipelineKredit ? <PipelineKreditPage />
       : pathname === appRoutes.npl ? <NplPage />
         : pathname === appRoutes.rbbRealisasiKredit ? <RbbRealisasiKreditPage />

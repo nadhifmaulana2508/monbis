@@ -27,13 +27,44 @@ switch ($method) {
         // Pastikan ada parameter 'type' agar tidak error
         $type = $input['type'] ?? '';
 
+        $detailTypes = ['detail_migrasi_bucket', 'detail_lunas_migrasi'];
+        $exportAction = trim((string)($input['export_action'] ?? ''));
+        if ($exportAction !== '') {
+            if ($exportAction !== 'detail' || !in_array($type, $detailTypes, true)) {
+                sendResponse(400, 'Jenis ekspor detail tidak valid.');
+            }
+
+        } elseif (in_array($type, $detailTypes, true) && (int)($input['limit'] ?? 10) > 50) {
+            sendResponse(403, 'Ekspor detail Migrasi Soft Collection tidak diizinkan.');
+        }
+
+        require_once __DIR__ . '/../helpers/rbac.php';
+        try {
+            $rbacUser = rbacFindUserByEmployeeId($pdo, (string)($user['employee_id'] ?? ''));
+            $access = $rbacUser ? rbacEffectivePermissions($pdo, $rbacUser) : null;
+        } catch (Throwable $e) {
+            if ($exportAction !== '') {
+                sendResponse(503, 'Izin ekspor belum dapat diverifikasi. Silakan coba lagi.');
+            }
+            $access = null;
+        }
+
+        if (empty($access['permissions']['page:migrasi_bucket_sc']['can_view'])) {
+            sendResponse(403, 'Anda tidak memiliki akses ke Migrasi Soft Collection.');
+        }
+
+        $canViewSavings = !empty($access['permissions']['page:migrasi_bucket_sc']['can_view_savings']);
+        if ($exportAction !== '' && empty($access['permissions']['page:migrasi_bucket_sc']['can_export_detail'])) {
+            sendResponse(403, 'Anda tidak memiliki izin untuk mengekspor detail Migrasi Soft Collection.');
+        }
+
         if ($type === 'rekap_migrasi_bucket') {
             // Untuk Matriks / Summary di Atas
             $controller->migrasiBucketOsc($input);
 
-        } elseif ($type === 'detail_migrasi_bucket' || $type === 'detail_lunas_migrasi') {
+        } elseif (in_array($type, $detailTypes, true)) {
             // Untuk Tabel Rincian Nasabah (Drilldown)
-            $controller->getMigrasiDetail($input);
+            $controller->getMigrasiDetail($input, $user, $canViewSavings);
 
         } else {
             sendResponse(400, "Tipe request tidak dikenali: " . $type);

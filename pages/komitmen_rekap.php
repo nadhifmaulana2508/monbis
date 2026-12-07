@@ -1,5 +1,10 @@
 <?php
 require_once __DIR__ . '/../components/bootstrap.php';
+if (($_GET['tab'] ?? '') === 'control') {
+  $legacyPeriod = preg_match('/^\d{4}-\d{2}$/', (string)($_GET['period'] ?? '')) ? '?period=' . rawurlencode((string)$_GET['period']) : '';
+  header('Location: ' . rtrim((string)BASE_APP, '/') . '/komitmen_target' . $legacyPeriod . '#monthly-input', true, 302);
+  exit;
+}
 mb_ui_assets('.');
 $canOpenCalculator = !empty($rbacInitialAccess['permissions']['page:komitmen_kalkulator']['can_view']);
 $canCreateCalculator = !empty($rbacInitialAccess['permissions']['page:komitmen_kalkulator']['can_create']);
@@ -22,7 +27,7 @@ $calculatorUrl = rtrim((string)BASE_APP, '/') . '/komitmen_kalkulator';
   #komitmenRekap input,#komitmenRekap select,#komitmenRekap button { min-width:0; min-height:38px; border:1px solid #d5dfeb; border-radius:8px; padding:0 10px; background:#fff; color:#1e293b; font:inherit; font-size:12px; }
   #komitmenRekap button { align-self:end; padding:0 15px; border-color:#2563eb; background:#2563eb; color:#fff; font-weight:800; cursor:pointer; }
   #komitmenRekap button:disabled { opacity:.55; cursor:wait; }
-  #komitmenRekap .km-kpis { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; padding:10px 12px; }
+  #komitmenRekap .km-kpis { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; padding:10px 12px; }
   #komitmenRekap .km-kpi { padding:10px; border:1px solid #e4eaf2; border-radius:9px; background:#fbfcfe; }
   #komitmenRekap .km-kpi span { display:block; color:var(--km-muted); font-size:10px; font-weight:700; }
   #komitmenRekap .km-kpi strong { display:block; margin-top:3px; color:var(--km-ink); font-size:19px; line-height:1.2; }
@@ -50,7 +55,9 @@ $calculatorUrl = rtrim((string)BASE_APP, '/') . '/komitmen_kalkulator';
   #komitmenRekap .km-cycle-admin-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px; }
   #komitmenRekap .km-cycle-admin-head h2 { margin:0; color:var(--km-ink); font-size:13px; }
   #komitmenRekap .km-cycle-admin-head p { margin:3px 0 0; color:var(--km-muted); font-size:11px; }
-  #komitmenRekap .km-cycle-form { display:grid; grid-template-columns:minmax(180px,1.4fr) repeat(2,minmax(120px,.7fr)) auto; align-items:end; gap:8px; }
+  #komitmenRekap .km-cycle-form { display:grid; grid-template-columns:minmax(180px,1fr) minmax(180px,1.6fr) auto; align-items:end; gap:8px; }
+  #komitmenRekap .km-cycle-target-context { align-self:center; margin:0; color:var(--km-muted); font-size:11px; line-height:1.5; }
+  #komitmenRekap .km-cycle-target-context a { color:#2563eb; font-weight:750; }
   #komitmenRekap .km-cycle-state { margin-top:9px; color:var(--km-muted); font-size:11px; }
   #komitmenRekap .km-pill { display:inline-flex; align-items:center; min-height:22px; padding:0 8px; border:1px solid #dce5ef; border-radius:6px; color:#475569; font-size:10px; font-weight:800; }
   #komitmenRekap .km-pill.is-open { border-color:#bbf7d0; background:#f0fdf4; color:#166534; }
@@ -139,36 +146,85 @@ $calculatorUrl = rtrim((string)BASE_APP, '/') . '/komitmen_kalkulator';
   :is(.mb-theme-dark,:root[data-monbis-theme="dark"]) #komitmenRekap .km-muted { color:#a7b4c5; }
   :is(.mb-theme-dark,:root[data-monbis-theme="dark"]) #komitmenRekap .km-actions a.is-disabled { color:#a7b4c5; background:#1e293b; }
   @media(prefers-reduced-motion:reduce) { #komitmenRekap *,#komitmenRekap *::before,#komitmenRekap *::after { scroll-behavior:auto !important; transition:none !important; animation:none !important; } }
+  #komitmenRekap { padding:12px; color:#26364c; background:#f1f3f8; }
+  #komitmenRekap .km-card { border-color:#e3e8ef; border-radius:9px; box-shadow:0 1px 2px rgba(15,23,42,.04); }
+  #kmPageHeader { display:flex; align-items:center; min-height:68px; padding:10px 14px !important; }
+  #kmPageHeader .mb-page-header__title { color:#182f4a; font-size:19px; font-weight:800; }
+  #kmPageHeader .mb-page-header__subtitle { margin-top:3px; color:#687c94; font-size:11px; }
+  #komitmenRekap .km-draft-state { display:inline-flex; align-items:center; min-height:26px; padding:4px 8px; border:1px solid #ecd79e; border-radius:5px; background:#fff8e7; color:#85620f; font-size:10px; font-weight:750; white-space:nowrap; }
+  #komitmenRekap .km-draft-state[hidden] { display:none !important; }
+  #komitmenRekap .km-tabs { gap:18px; margin:0 0 10px; padding:0 4px; border:0; border-bottom:1px solid #dce3ec; border-radius:0; background:transparent; }
+  #komitmenRekap .km-tab { min-height:38px; padding:0 5px; border-radius:0; border-bottom:2px solid transparent; color:#65768a; font-size:11px; }
+  #komitmenRekap .km-tabs .km-tab[aria-selected="true"] { border-bottom-color:#2563eb; background:transparent; color:#174b7d; box-shadow:none; }
+  #komitmenRekap .km-table-wrap { max-height:calc(100dvh - 350px); min-height:260px; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; scrollbar-width:thin; }
+  #komitmenRekap .km-table-wrap table { color:#27384e; }
+  #komitmenRekap .km-table-wrap th { background:#f1f2f4; color:#505763; font-size:10px; }
+  #komitmenRekap .km-table-wrap td { font-size:11px; }
+  #kmFilter:not(.hidden) { position:fixed; z-index:160; width:min(720px,calc(100vw - 24px)); max-height:calc(100dvh - 24px); overflow:auto; }
+  #kmFilter .dashboard-navbar-filter__fields { grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px 16px; }
+  #kmFilter .dashboard-navbar-filter__field { min-width:0; display:grid; gap:4px; }
+  #kmFilter .dashboard-navbar-filter__field label { color:#4b5e74; font-size:10px; font-weight:750; }
+  #kmFilter input,#kmFilter select { width:100%; min-width:0; min-height:38px; border:1px solid #d5dfeb; border-radius:6px; padding:0 9px; background:#fff; color:#1e293b; font:inherit; font-size:12px; }
+  #kmFilter input:focus-visible,#kmFilter select:focus-visible,#kmFilter button:focus-visible { outline:2px solid #2563eb; outline-offset:2px; }
+  #kmFilter .km-filter-hint { margin:0; color:#946d16; font-size:10px; line-height:1.45; }
+  #kmFilter .km-filter-hint[hidden] { display:none !important; }
+  #kmFilter .dashboard-navbar-filter__actions { display:flex; justify-content:flex-end; margin:0 -16px -16px; padding:14px 16px 16px; border-top:1px solid #e2e8f0; background:#fff; }
+  #kmFilter .dashboard-navbar-filter__submit { display:inline-flex !important; min-height:54px; min-width:146px; border:0; border-radius:0; padding:0 18px; background:#111827; color:#fff; font:inherit; font-size:13px; font-weight:800; cursor:pointer; }
+  #kmFilter .dashboard-navbar-filter__submit:hover { background:#020617; }
+  #kmFilter .dashboard-navbar-filter__submit:disabled { opacity:.55; cursor:wait; }
+  :is(.mb-theme-dark,:root[data-monbis-theme="dark"]) #kmFilter .dashboard-navbar-filter__actions { border-color:#334155; background:#0f172a; }
+  :is(.mb-theme-dark,:root[data-monbis-theme="dark"]) #kmFilter .dashboard-navbar-filter__submit { background:#e2e8f0; color:#111827; }
+  :is(.mb-theme-dark,:root[data-monbis-theme="dark"]) #komitmenRekap { color:#d5deea; background:#0b1220; }
+  :is(.mb-theme-dark,:root[data-monbis-theme="dark"]) #komitmenRekap .km-card { border-color:#334155; background:#111827; box-shadow:none; }
+  :is(.mb-theme-dark,:root[data-monbis-theme="dark"]) #kmPageHeader .mb-page-header__title { color:#e7edf5; }
+  :is(.mb-theme-dark,:root[data-monbis-theme="dark"]) #kmPageHeader .mb-page-header__subtitle { color:#a7b6c9; }
+  :is(.mb-theme-dark,:root[data-monbis-theme="dark"]) #komitmenRekap .km-tabs { border-color:#334155; }
+  :is(.mb-theme-dark,:root[data-monbis-theme="dark"]) #komitmenRekap .km-tabs .km-tab[aria-selected="true"] { color:#93c5fd; }
+  :is(.mb-theme-dark,:root[data-monbis-theme="dark"]) #komitmenRekap .km-table-wrap th { background:#1b2533; color:#cbd5e1; }
+  :is(.mb-theme-dark,:root[data-monbis-theme="dark"]) #komitmenRekap .km-table-wrap td { color:#d0d9e5; }
+  :is(.mb-theme-dark,:root[data-monbis-theme="dark"]) #kmFilter .dashboard-navbar-filter__field label { color:#cbd5e1; }
+  :is(.mb-theme-dark,:root[data-monbis-theme="dark"]) #kmFilter input,
+  :is(.mb-theme-dark,:root[data-monbis-theme="dark"]) #kmFilter select { border-color:#475569; background:#0f172a; color:#e7edf5; }
+  :is(.mb-theme-dark,:root[data-monbis-theme="dark"]) #kmFilter .km-filter-hint { color:#fbbf24; }
+  @media(max-width:1023px) {
+    #kmFilter .dashboard-navbar-filter__fields { grid-template-columns:repeat(2,minmax(0,1fr)); }
+    #komitmenRekap .km-table-wrap { max-height:calc(100dvh - 310px); }
+  }
+  @media(max-width:760px) {
+    #komitmenRekap { padding:8px 7px 16px; }
+    #kmPageHeader { align-items:flex-start; flex-direction:column; gap:6px; }
+    #komitmenRekap .km-kpis { gap:7px; padding:8px; }
+    #komitmenRekap .km-kpi { border-radius:7px; }
+    #komitmenRekap .km-table-wrap { max-height:none; min-height:0; }
+    #kmFilter:not(.hidden) { right:8px; width:calc(100vw - 16px); padding:12px; }
+    #kmFilter .dashboard-navbar-filter__actions { margin:0 -12px -12px; padding:12px; justify-content:flex-end; }
+  }
+  @media(max-width:380px) { #kmFilter .dashboard-navbar-filter__fields { grid-template-columns:1fr; } }
 </style>
 
-<main id="komitmenRekap" class="mb-report-page">
-  <header class="mb-page-header km-card" style="padding:12px">
+<div id="komitmenRekap" class="mb-report-page">
+  <header id="kmPageHeader" class="mb-page-header km-card" style="padding:12px">
     <div class="mb-page-header__copy">
-      <h1 class="mb-page-header__title">Rekap Komitmen RR &amp; NPL</h1>
-      <p class="mb-page-header__subtitle">Pantau komitmen per siklus, actual berjalan, dan hasil akhir bulan setiap cabang.</p>
+      <h1 class="mb-page-header__title">Rekap Komitmen</h1>
+      <p id="kmAppliedContext" class="mb-page-header__subtitle">Memuat periode dan posisi aktual.</p>
     </div>
+    <span id="kmDraftState" class="km-draft-state" hidden>Filter belum diterapkan</span>
   </header>
-  <nav class="km-tabs" role="tablist" aria-label="Menu komitmen">
-    <button id="kmTabRecap" class="km-tab" type="button" role="tab" aria-selected="true" aria-controls="kmPanelRecap" tabindex="0">Rekap Komitmen</button>
-    <button id="kmTabControl" class="km-tab" type="button" role="tab" aria-selected="false" aria-controls="kmPanelControl" tabindex="-1">Kontrol Siklus</button>
-  </nav>
-  <section id="kmPanelRecap" class="km-tab-panel" role="tabpanel" aria-labelledby="kmTabRecap">
+  <section id="kmPanelRecap">
     <div id="kmMessage" class="km-alert" role="status" aria-live="polite">Memuat rekap komitmen...</div>
-    <section class="km-card" aria-label="Filter rekap komitmen">
-      <form id="kmFilter" class="km-toolbar">
-        <div class="km-field"><label for="kmPeriod">Periode EOM</label><input id="kmPeriod" type="month" required></div>
-        <div class="km-field"><label for="kmCycle">Siklus komitmen</label><select id="kmCycle"><option value="">Siklus terbaru</option></select></div>
-        <div class="km-field"><label for="kmBranch">Cabang</label><select id="kmBranch"><option value="ALL">Semua wilayah</option></select></div>
-        <div class="km-field"><label for="kmActualDate">Tanggal actual sampai</label><input id="kmActualDate" type="date" required></div>
-        <div class="km-field"><label for="kmBasis">Basis nominal</label><select id="kmBasis"><option value="saldo_bank">Saldo Bank</option><option value="baki_debet">Baki Debet</option></select></div>
-        <button id="kmShow" type="submit" disabled>Tampilkan</button>
-      </form>
-    </section>
+    <form id="kmFilter" class="dashboard-navbar-filter hidden flex-col" aria-label="Filter Rekap Komitmen">
+      <div class="dashboard-navbar-filter__fields">
+        <div class="dashboard-navbar-filter__field"><label for="kmPeriod">Periode EOM</label><input id="kmPeriod" type="month" required></div>
+        <div class="dashboard-navbar-filter__field"><label for="kmBranch">Cabang</label><select id="kmBranch"><option value="ALL">Semua wilayah</option></select></div>
+        <div class="dashboard-navbar-filter__field"><label for="kmActualDate">Tanggal actual sampai</label><input id="kmActualDate" type="date" required></div>
+        <div class="dashboard-navbar-filter__field"><label for="kmBasis">Basis nominal</label><select id="kmBasis"><option value="saldo_bank">Saldo Bank</option><option value="baki_debet">Baki Debet</option></select></div>
+      </div>
+      <div class="dashboard-navbar-filter__actions"><button id="kmShow" class="dashboard-navbar-filter__submit" type="submit" disabled>Terapkan</button></div>
+    </form>
     <section class="km-card" aria-label="Ringkasan komitmen">
       <div class="km-kpis">
         <div class="km-kpi"><span>Cabang ditampilkan</span><strong id="kmCountBranches">-</strong></div>
-        <div class="km-kpi"><span>Siklus dalam bulan</span><strong id="kmCountCycles">-</strong></div>
-        <div class="km-kpi"><span>Cabang mengisi siklus</span><strong id="kmCountCommitted">-</strong></div>
+        <div class="km-kpi"><span>Cabang berkomitmen</span><strong id="kmCountCommitted">-</strong></div>
         <div class="km-kpi"><span>Cabang dengan actual</span><strong id="kmCountActual">-</strong></div>
       </div>
     </section>
@@ -182,24 +238,7 @@ $calculatorUrl = rtrim((string)BASE_APP, '/') . '/komitmen_kalkulator';
       <div id="kmMobileRows" class="km-mobile-list" aria-live="polite"></div>
     </section>
   </section>
-  <section id="kmPanelControl" class="km-tab-panel" role="tabpanel" aria-labelledby="kmTabControl" hidden>
-    <section id="kmCycleAdmin" class="km-card km-cycle-admin" aria-label="Pengaturan siklus komitmen" hidden>
-      <div class="km-cycle-admin-head"><div><h2>Kontrol siklus komitmen</h2><p>Tetapkan target, lalu buka input komitmen untuk seluruh cabang.</p></div><span id="kmCycleBadge" class="km-pill">Belum ada siklus aktif</span></div>
-      <form id="kmCycleForm" class="km-cycle-form">
-        <div class="km-field"><label for="kmCycleName">Nama siklus</label><input id="kmCycleName" type="text" maxlength="100" placeholder="Contoh: Komitmen Minggu 1" required></div>
-        <div class="km-field"><label for="kmTargetRr">Target RR (%)</label><input id="kmTargetRr" type="number" min="0" max="100" step="0.01" value="74.15" required></div>
-        <div class="km-field"><label for="kmTargetNpl">Batas NPL (%)</label><input id="kmTargetNpl" type="number" min="0" max="100" step="0.01" value="14.90" required></div>
-        <button id="kmOpenCycle" type="submit">Buka siklus</button>
-      </form>
-      <div class="km-cycle-state"><span id="kmCycleAdminState">Siklus yang ditutup tetap tersimpan untuk evaluasi.</span> <button id="kmCloseCycle" type="button" hidden>Tutup siklus</button></div>
-    </section>
-    <section id="kmCycleReadOnly" class="km-card km-cycle-readonly" aria-live="polite">
-      <h2>Status siklus komitmen</h2>
-      <p id="kmCycleReadOnlyState">Memuat status siklus...</p>
-      <p>Pengelolaan siklus tersedia untuk Kantor Pusat, Divisi Pemasaran, Divisi Penyelesaian Kredit, dan Divisi Operasional.</p>
-    </section>
-  </section>
-</main>
+</div>
 
 <script>
 (() => {
@@ -219,31 +258,9 @@ $calculatorUrl = rtrim((string)BASE_APP, '/') . '/komitmen_kalkulator';
     if (className) node.className = className;
     return node;
   };
-  const state = { cycles: [], cycle: null, activeCycle: null, rows: [], allowBranchSelection: false, canManage: false, busy: false };
-  const tabs = [['kmTabRecap', 'kmPanelRecap'], ['kmTabControl', 'kmPanelControl']];
-  function activateTab(tabId, moveFocus) {
-    for (const [id, panelId] of tabs) {
-      const selected = id === tabId;
-      el(id).setAttribute('aria-selected', selected ? 'true' : 'false');
-      el(id).tabIndex = selected ? 0 : -1;
-      el(panelId).hidden = !selected;
-    }
-    if (moveFocus) el(tabId).focus();
-  }
-  for (const [tabId] of tabs) {
-    el(tabId).addEventListener('click', () => activateTab(tabId, false));
-    el(tabId).addEventListener('keydown', event => {
-      const current = tabs.findIndex(([id]) => id === tabId);
-      let next = current;
-      if (event.key === 'ArrowRight') next = (current + 1) % tabs.length;
-      else if (event.key === 'ArrowLeft') next = (current - 1 + tabs.length) % tabs.length;
-      else if (event.key === 'Home') next = 0;
-      else if (event.key === 'End') next = tabs.length - 1;
-      else return;
-      event.preventDefault();
-      activateTab(tabs[next][0], true);
-    });
-  }
+  const state = { cycle: null, rows: [], allowBranchSelection: false, busy: false, applied: null };
+  const filterPanel = el('kmFilter');
+  const filterToggle = el('komitmenRekapNavbarFilterToggle');
   const today = new Date();
   const currentMonth = today.getFullYear() + '-' + String(today.getMonth() + 1).padStart(2, '0');
   const paramsOnLoad = new URLSearchParams(location.search);
@@ -263,6 +280,26 @@ $calculatorUrl = rtrim((string)BASE_APP, '/') . '/komitmen_kalkulator';
     input.max = end;
     if (input.value && input.value.slice(0, 7) !== month) input.value = '';
   }
+  function updateFilterDraft() {
+    const draft = {
+      period: el('kmPeriod').value,
+      branch: el('kmBranch').value || 'ALL',
+      actualDate: el('kmActualDate').value,
+      basis: el('kmBasis').value,
+    };
+    const applied = state.applied;
+    const dirty = !applied || draft.period !== applied.period || draft.branch !== applied.branch || draft.actualDate !== applied.actualDate || draft.basis !== applied.basis;
+    el('kmDraftState').hidden = !dirty;
+  }
+  function setFilterBusy(busy) {
+    state.busy = busy;
+    for (const id of ['kmPeriod','kmBranch','kmActualDate','kmBasis']) {
+      const field = el(id);
+      field.disabled = busy || (id === 'kmBranch' && !state.allowBranchSelection);
+    }
+    el('kmShow').disabled = busy;
+    if (filterToggle) filterToggle.disabled = busy;
+  }
   function summary(position) {
     if (!position || !Number(position.row_count)) return null;
     const kyd = Number(position.l || 0) + Number(position.dp || 0) + Number(position.kl || 0) + Number(position.d || 0) + Number(position.m || 0);
@@ -281,37 +318,6 @@ $calculatorUrl = rtrim((string)BASE_APP, '/') . '/komitmen_kalkulator';
     if (!actual || !commitment) return '-';
     return signedMoney(actual.kyd - commitment.kyd) + ' · RR ' + (actual.rr == null || commitment.rr == null ? '-' : signedPp(actual.rr - commitment.rr)) + ' · NPL ' + (actual.npl == null || commitment.npl == null ? '-' : signedPp(actual.npl - commitment.npl));
   }
-  function updateCycleAdmin() {
-    const active = state.cycles.find(cycle => cycle.status === 'open') || null;
-    state.activeCycle = active;
-    el('kmCycleAdmin').hidden = !state.canManage;
-    el('kmCycleReadOnly').hidden = state.canManage;
-    const latest = active || state.cycles[0] || null;
-    el('kmCycleReadOnlyState').textContent = active
-      ? active.cycle_name + ' sedang terbuka. Cabang dapat mengisi atau memperbarui komitmen pada siklus ini.'
-      : latest ? latest.cycle_name + ' sudah ditutup. Siklus tetap tersimpan untuk evaluasi.'
-        : 'Belum ada siklus komitmen untuk periode ini.';
-    if (active) {
-      el('kmCycleBadge').textContent = 'Siklus ' + active.cycle_no + ' terbuka';
-      el('kmCycleBadge').className = 'km-pill is-open';
-      el('kmCycleAdminState').textContent = active.cycle_name + ' · target RR ' + percent(Number(active.target_rr) / 100) + ' · batas NPL ' + percent(Number(active.target_npl) / 100) + '. Cabang dapat menyimpan revisi selama siklus terbuka.';
-      el('kmCloseCycle').hidden = false;
-      el('kmOpenCycle').disabled = true;
-      el('kmCycleName').disabled = true;
-      el('kmTargetRr').disabled = true;
-      el('kmTargetNpl').disabled = true;
-    } else {
-      el('kmCycleBadge').textContent = 'Tidak ada siklus aktif';
-      el('kmCycleBadge').className = 'km-pill is-closed';
-      el('kmCycleAdminState').textContent = 'Pusat menentukan arah dan waktu input. Siklus yang ditutup tetap tersimpan untuk evaluasi.';
-      el('kmCloseCycle').hidden = true;
-      el('kmOpenCycle').disabled = false;
-      el('kmCycleName').disabled = false;
-      el('kmTargetRr').disabled = false;
-      el('kmTargetNpl').disabled = false;
-      if (!el('kmCycleName').value) el('kmCycleName').value = 'Komitmen Minggu ' + (state.cycles.length + 1);
-    }
-  }
   function makeLink(row) {
     const wrap = text('div', '', 'km-actions');
     if (!canOpenCalculator || !state.cycle) return wrap;
@@ -322,11 +328,10 @@ $calculatorUrl = rtrim((string)BASE_APP, '/') . '/komitmen_kalkulator';
     link.addEventListener('click', () => {
       try {
         sessionStorage.setItem('monbis.komitmenKredit.context', JSON.stringify({
-          period: el('kmPeriod').value,
+          period: state.applied?.period || el('kmPeriod').value,
           branch: row.branch_code,
-          cycleId: Number(state.cycle.id),
-          actualDate: el('kmActualDate').value,
-          basis: el('kmBasis').value,
+          actualDate: state.applied?.actualDate || el('kmActualDate').value,
+          basis: state.applied?.basis || el('kmBasis').value,
           recordId: Number(record?.id || 0)
         }));
       } catch (error) {}
@@ -369,18 +374,18 @@ $calculatorUrl = rtrim((string)BASE_APP, '/') . '/komitmen_kalkulator';
       const targetMet = actual.rr >= Number(state.cycle.target_rr) / 100 && actual.npl <= Number(state.cycle.target_npl) / 100;
       box.append(text('small', targetMet ? 'Target pusat tercapai' : 'Target pusat belum tercapai', targetMet ? 'km-result-good' : 'km-result-gap'));
     }
-    box.append(text('small', 'Snapshot EOM dibanding proyeksi siklus.'));
+    box.append(text('small', 'Snapshot EOM dibanding proyeksi komitmen bulan ini.'));
     return box;
   }
   function appendCell(row, value, muted) {
     row.append(text('td', value, muted ? 'km-muted' : ''));
   }
-  function render(data) {
+  function render(data, request) {
     state.rows = data.rows || [];
-    state.cycles = data.cycles || [];
     state.cycle = data.selected_cycle || null;
     state.allowBranchSelection = !!data.allow_branch_selection;
-    state.canManage = !!data.can_manage_cycles;
+    el('kmPeriod').value = data.period;
+    el('kmBasis').value = request.basis;
     const branch = el('kmBranch');
     const wantedBranch = data.selected_branch || (state.allowBranchSelection ? 'ALL' : '');
     branch.replaceChildren();
@@ -397,30 +402,23 @@ $calculatorUrl = rtrim((string)BASE_APP, '/') . '/komitmen_kalkulator';
     branch.value = Array.from(branch.options).some(option => option.value === wantedBranch) ? wantedBranch : (state.allowBranchSelection ? 'ALL' : (branch.options[0] ? branch.options[0].value : ''));
     branch.disabled = !state.allowBranchSelection;
 
-    const cycleSelect = el('kmCycle');
-    const wantedCycle = state.cycle ? String(state.cycle.id) : '';
-    cycleSelect.replaceChildren();
-    const latestOption = text('option', 'Siklus terbaru');
-    latestOption.value = '';
-    cycleSelect.append(latestOption);
-    for (const cycle of state.cycles) {
-      const option = text('option', 'Siklus ' + cycle.cycle_no + ' · ' + cycle.cycle_name + (cycle.status === 'open' ? ' · terbuka' : ''));
-      option.value = String(cycle.id);
-      cycleSelect.append(option);
-    }
-    cycleSelect.value = Array.from(cycleSelect.options).some(option => option.value === wantedCycle) ? wantedCycle : '';
-
     setDateBounds(data.period);
     el('kmActualDate').value = data.actual_date_selected || '';
-    const cycleLabel = state.cycle ? ' · ' + state.cycle.cycle_name + ' · target RR ' + percent(Number(state.cycle.target_rr) / 100) + ', NPL ' + percent(Number(state.cycle.target_npl) / 100) : ' · Belum ada siklus';
-    el('kmPeriodLabel').textContent = 'Closing ' + data.closing_date + ' · actual dipilih sampai ' + data.actual_date_selected + cycleLabel + (data.projection_date <= new Date().toISOString().slice(0, 10) ? ' · EOM ' + data.projection_date : ' · EOM belum tiba');
-    const subtitle = document.querySelector('#komitmenRekap .mb-page-header__subtitle');
-    if (subtitle) subtitle.textContent = 'Bandingkan komitmen dengan actual pada tanggal pilihan dan closing bulan lalu.';
+    state.applied = {
+      period: data.period,
+      branch: data.selected_branch || 'ALL',
+      actualDate: data.actual_date_selected || '',
+      basis: request.basis,
+    };
+    const targetLabel = state.cycle ? ' · target RR ' + percent(Number(state.cycle.target_rr) / 100) + ', NPL ' + percent(Number(state.cycle.target_npl) / 100) : ' · target belum ditetapkan';
+    el('kmPeriodLabel').textContent = 'Closing ' + data.closing_date + ' · actual sampai ' + data.actual_date_selected + targetLabel + (data.projection_date <= new Date().toISOString().slice(0, 10) ? ' · EOM ' + data.projection_date : ' · EOM belum tiba');
+    const selectedBranchName = branch.options[branch.selectedIndex]?.textContent || 'Cakupan cabang';
+    const inputStatus = !state.cycle ? 'Input belum dibuka' : state.cycle.status === 'open' ? 'Input dibuka' : 'Input ditutup';
+    el('kmAppliedContext').textContent = data.period + ' · ' + inputStatus + ' · ' + selectedBranchName + ' · Actual s.d. ' + data.actual_date_selected + ' · ' + (request.basis === 'baki_debet' ? 'Baki Debet' : 'Saldo Bank');
     el('kmCountBranches').textContent = String(state.rows.length);
-    el('kmCountCycles').textContent = String(state.cycles.length);
     el('kmCountCommitted').textContent = String(state.rows.filter(row => row.commitment).length);
     el('kmCountActual').textContent = String(state.rows.filter(row => summary(row.actual)).length);
-    updateCycleAdmin();
+    updateFilterDraft();
 
     const table = document.querySelector('#komitmenRekap .km-table-wrap table');
     const header = table.querySelector('thead tr');
@@ -439,7 +437,7 @@ $calculatorUrl = rtrim((string)BASE_APP, '/') . '/komitmen_kalkulator';
       tr.append(text('td', item.branch_code + ' · ' + item.branch_name, 'km-branch'));
       appendCell(tr, metric(closing), !closing);
       const commitmentCell = text('td', metric(commitment), !commitment);
-      if (item.commitment) commitmentCell.append(text('small', 'Disimpan ' + (item.commitment.created_at || 'pada siklus ini'), 'km-record-meta'));
+      if (item.commitment) commitmentCell.append(text('small', 'Disimpan ' + (item.commitment.created_at || 'bulan ini'), 'km-record-meta'));
       tr.append(commitmentCell);
       const actualCell = text('td', metric(actual), !actual);
       if (item.actual_date && item.actual_date !== data.actual_date_selected) actualCell.append(text('small', 'Snapshot ' + item.actual_date, 'km-record-meta'));
@@ -462,7 +460,7 @@ $calculatorUrl = rtrim((string)BASE_APP, '/') . '/komitmen_kalkulator';
         card.append(line);
       };
       addMetric('Closing M-1', metric(closing));
-      addMetric(state.cycle ? state.cycle.cycle_name : 'Proyeksi komitmen EOM', metric(commitment));
+      addMetric('Proyeksi komitmen EOM', metric(commitment));
       const actualSnapshotNote = item.actual_date && item.actual_date !== data.actual_date_selected ? ' · snapshot ' + item.actual_date : '';
       addMetric('Actual s.d. ' + (data.actual_date_selected || 'tanggal pilihan'), metric(actual) + actualSnapshotNote);
       addMetric('Actual vs komitmen', difference(actual, commitment));
@@ -482,69 +480,92 @@ $calculatorUrl = rtrim((string)BASE_APP, '/') . '/komitmen_kalkulator';
       mobile.append(text('p', 'Tidak ada cabang untuk filter ini.', 'km-meta'));
     }
   }
-  async function loadList() {
+  async function loadList(filters = null) {
     if (state.busy) return;
-    state.busy = true;
-    el('kmShow').disabled = true;
+    const request = filters || {
+      period: el('kmPeriod').value,
+      branch: el('kmBranch').value || 'ALL',
+      actualDate: el('kmActualDate').value,
+      basis: el('kmBasis').value,
+    };
+    setFilterBusy(true);
     showMessage('Memuat rekap dan actual…');
     try {
-      const body = { period: el('kmPeriod').value, kode_cabang: el('kmBranch').value || 'ALL', nominal_field: el('kmBasis').value };
-      if (el('kmCycle').value) body.cycle_id = el('kmCycle').value;
-      if (el('kmActualDate').value) body.actual_date = el('kmActualDate').value;
+      const body = { period: request.period, kode_cabang: request.branch, nominal_field: request.basis };
+      if (request.actualDate) body.actual_date = request.actualDate;
       const options = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
-      const request = window.apiFetch ? window.apiFetch(apiBase + '/list', options) : fetch(apiBase + '/list', { credentials: 'include', ...options });
-      const response = await request;
+      const fetchRequest = window.apiFetch ? window.apiFetch(apiBase + '/list', options) : fetch(apiBase + '/list', { credentials: 'include', ...options });
+      const response = await fetchRequest;
       const json = await response.json();
       if (!response.ok || json.status !== 200) throw new Error(json.message || 'Rekap komitmen gagal dimuat.');
-      render(json.data);
-      if (!json.data.cycles.length) showMessage(state.canManage ? 'Belum ada siklus. Buka tab Kontrol Siklus untuk menetapkan target dan membuka input.' : 'Belum ada siklus input yang dibuka oleh pengelola siklus.');
-      else if (state.activeCycle) showMessage(state.activeCycle.cycle_name + ' sedang terbuka. Komitmen cabang dapat diperbarui selama siklus berlangsung.');
-      else showMessage('Siklus ditutup. Evaluasi akhir aktif setelah snapshot actual EOM tersedia.');
+      render(json.data, filters || { ...request, basis: body.nominal_field });
+      if (!state.cycle) showMessage('Input bulanan belum dibuka. Kelola target dan akses input di menu Target RR & NPL.');
+      else if (state.cycle.status === 'open') showMessage('Input bulan ini terbuka. Cabang dapat menyimpan komitmen.');
+      else showMessage('Input bulanan ditutup. Actual tetap dapat dibandingkan dengan proyeksi.');
+      setFilterOpen(false);
     } catch (error) {
       showMessage(error.message || 'Rekap komitmen gagal dimuat.', true);
     } finally {
-      state.busy = false;
-      el('kmShow').disabled = false;
+      setFilterBusy(false);
+      updateFilterDraft();
     }
   }
-  async function postAction(action, body) {
-    const options = { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
-    const response = await (window.apiFetch ? window.apiFetch(apiBase + '/' + action, options) : fetch(apiBase + '/' + action, { credentials: 'include', ...options }));
-    const json = await response.json();
-    if (!response.ok || json.status !== 200) throw new Error(json.message || 'Aksi gagal.');
-    return json.data;
+  function positionFilterPanel() {
+    if (!filterPanel || !filterToggle || filterPanel.classList.contains('hidden')) return;
+    const anchor = filterToggle.getBoundingClientRect();
+    const margin = 12;
+    const width = Math.min(filterPanel.offsetWidth || 680, window.innerWidth - margin * 2);
+    const left = Math.max(margin, Math.min(anchor.left, window.innerWidth - width - margin));
+    const below = anchor.bottom + 8;
+    const top = below + filterPanel.offsetHeight <= window.innerHeight - margin ? below : Math.max(margin, anchor.top - filterPanel.offsetHeight - 8);
+    Object.assign(filterPanel.style, { left: `${left}px`, right: 'auto', top: `${top}px` });
+  }
+  function setFilterOpen(open, focus = false) {
+    if (!filterPanel || !filterToggle) return;
+    filterPanel.classList.toggle('hidden', !open);
+    filterToggle.classList.toggle('is-active', open);
+    filterToggle.setAttribute('aria-expanded', String(open));
+    filterToggle.setAttribute('aria-label', open ? 'Tutup filter Rekap Komitmen' : 'Buka filter Rekap Komitmen');
+    filterToggle.title = open ? 'Tutup filter Rekap Komitmen' : 'Buka filter Rekap Komitmen';
+    if (open) {
+      positionFilterPanel();
+      if (focus) el('kmPeriod').focus();
+    } else {
+      filterPanel.style.removeProperty('left');
+      filterPanel.style.removeProperty('right');
+      filterPanel.style.removeProperty('top');
+      if (focus) filterToggle.focus();
+    }
+  }
+  function installFilterPanel() {
+    if (!filterPanel || !filterToggle) return;
+    if (filterPanel.parentElement !== document.body) document.body.append(filterPanel);
+    filterToggle.addEventListener('click', event => {
+      event.stopPropagation();
+      setFilterOpen(filterPanel.classList.contains('hidden'), filterPanel.classList.contains('hidden'));
+    });
+    document.addEventListener('click', event => {
+      if (filterPanel.classList.contains('hidden')) return;
+      const path = typeof event.composedPath === 'function' ? event.composedPath() : [];
+      if (!path.includes(filterPanel) && !filterPanel.contains(event.target) && !path.includes(filterToggle)) setFilterOpen(false);
+    });
+    document.addEventListener('keydown', event => {
+      if (event.key === 'Escape' && !filterPanel.classList.contains('hidden')) setFilterOpen(false, true);
+    });
+    window.addEventListener('resize', positionFilterPanel, { passive: true });
+    window.addEventListener('scroll', positionFilterPanel, { passive: true, capture: true });
   }
   el('kmFilter').addEventListener('submit', event => { event.preventDefault(); loadList(); });
-  for (const id of ['kmPeriod', 'kmCycle', 'kmBranch', 'kmActualDate', 'kmBasis']) {
-    el(id).addEventListener('change', () => {
-      if (id === 'kmPeriod') { el('kmCycle').value = ''; el('kmActualDate').value = ''; setDateBounds(el('kmPeriod').value); }
-      loadList();
-    });
+  el('kmPeriod').addEventListener('change', () => {
+    el('kmActualDate').value = '';
+    setDateBounds(el('kmPeriod').value);
+    updateFilterDraft();
+  });
+  for (const id of ['kmBranch', 'kmActualDate', 'kmBasis']) {
+    el(id).addEventListener('change', updateFilterDraft);
+    el(id).addEventListener('input', updateFilterDraft);
   }
-  el('kmCycleForm').addEventListener('submit', async event => {
-    event.preventDefault();
-    el('kmOpenCycle').disabled = true;
-    try {
-      await postAction('cycle-open', { period: el('kmPeriod').value, cycle_name: el('kmCycleName').value.trim(), target_rr: Number(el('kmTargetRr').value), target_npl: Number(el('kmTargetNpl').value) });
-      el('kmCycle').value = '';
-      await loadList();
-    } catch (error) {
-      showMessage(error.message || 'Siklus gagal dibuka.', true);
-      el('kmOpenCycle').disabled = false;
-    }
-  });
-  el('kmCloseCycle').addEventListener('click', async () => {
-    if (!state.activeCycle || !window.confirm('Tutup ' + state.activeCycle.cycle_name + '? Cabang tidak dapat mengubah komitmen sampai pusat membuka siklus berikutnya.')) return;
-    el('kmCloseCycle').disabled = true;
-    try {
-      await postAction('cycle-close', { cycle_id: state.activeCycle.id });
-      await loadList();
-    } catch (error) {
-      showMessage(error.message || 'Siklus gagal ditutup.', true);
-    } finally {
-      el('kmCloseCycle').disabled = false;
-    }
-  });
+  installFilterPanel();
   loadList();
 })();
 </script>

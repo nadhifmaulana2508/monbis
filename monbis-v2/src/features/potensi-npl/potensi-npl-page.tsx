@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Info, LoaderCircle, RefreshCw } from "lucide-react"
 
 import { AppShell } from "@/components/app/app-shell"
+import { ReportFilterButton } from "@/components/app/report-filter"
 import { ReportExportMenu } from "@/components/report-export-menu"
 import { ReportInfoDialog } from "@/components/report-info-dialog"
 import type { SearchableOption } from "@/components/searchable-select"
@@ -124,12 +125,12 @@ export function PotensiNplPage() {
   const filterPanel = <PotensiNplFilterPanel filters={filters} areas={areas} disabled={access === false || userCode !== "000"} onChange={updateFilters} />
   const context = `${filters.nominalField === "saldo_bank" ? "Saldo Bank" : "Baki Debet"} | Closing ${filters.closingDate || "-"} | Actual ${filters.actualDate || "-"} | ${areaLabel}`
 
-  return <AppShell title="Potensi NPL" description="Monitoring kandidat NPL, status penyelamatan, dan komitmen pembayaran cabang." activeHref={appRoutes.potensiNpl} navbarContent={filterPanel} showPageTitle={false}>
+  return <AppShell title="Potensi NPL" description="Monitoring kandidat NPL, status penyelamatan, dan komitmen pembayaran cabang." activeHref={appRoutes.potensiNpl} reportFilterContent={filterPanel} showPageTitle={false}>
     <div className="density-page mx-auto flex h-full min-h-0 w-full max-w-[1600px] flex-col px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
       <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-background">
         <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5 sm:px-5">
           <div className="flex min-w-0 items-center gap-1.5"><h1 className="truncate text-sm font-semibold tracking-tight sm:text-base">Potensi NPL</h1><Button type="button" variant="ghost" size="icon-sm" className="shrink-0 rounded-full text-primary" aria-label="Informasi Potensi NPL" onClick={() => setInfoOpen(true)}><Info className="size-4" aria-hidden="true" /></Button></div>
-          <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground sm:gap-3"><span className="hidden max-w-[42rem] truncate lg:inline">{context}</span><span className="hidden md:inline">{loading ? "Memuat data…" : `${potensiNumber.format(rows.length)} kantor`}</span><ReportExportMenu target={tableRef} filename={`Rekap_Potensi_NPL_${filters.actualDate || "actual"}`} disabled={loading || rows.length === 0} onExportExcel={() => exportPotensi(sortedRows, total, filters, sort)} /></div>
+          <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground sm:gap-3"><span className="hidden max-w-[42rem] truncate lg:inline">{context}</span><span className="hidden md:inline">{loading ? "Memuat data…" : `${potensiNumber.format(rows.length)} kantor`}</span><ReportFilterButton /><ReportExportMenu target={tableRef} filename={`Rekap_Potensi_NPL_${filters.actualDate || "actual"}`} disabled={loading || rows.length === 0} onExportExcel={() => exportPotensi(sortedRows, total, filters, sort)} /></div>
           <p className="w-full truncate text-[0.68rem] text-muted-foreground lg:hidden">{filters.nominalField === "saldo_bank" ? "Saldo Bank" : "Baki Debet"} | {areaLabel}</p>
         </header>
         <div className="relative min-h-0 flex-1 overflow-hidden">

@@ -8,6 +8,32 @@
  */
 class LoanInstallmentHelper
 {
+    public static function calculateSavingsStatus($balance, float $arrearsPrincipal, float $arrearsInterest, float $monthlyBill, $dueDate, $reportDate): string
+    {
+        if ($balance === null || !is_numeric($balance)) {
+            return 'Data tabungan tidak tersedia';
+        }
+
+        $dueText = trim((string)$dueDate);
+        $reportText = trim((string)$reportDate);
+        $dueDay = self::dayOfMonth($dueText);
+        $reportDay = self::dayOfMonth($reportText);
+        $dueReached = false;
+        if ($dueDay !== null && $reportDay !== null) {
+            $hasIsoDates = preg_match('/^\d{4}-\d{2}-\d{2}$/', $dueText)
+                && preg_match('/^\d{4}-\d{2}-\d{2}$/', $reportText);
+            $dueReached = $hasIsoDates
+                ? substr($dueText, 0, 7) < substr($reportText, 0, 7)
+                    || (substr($dueText, 0, 7) === substr($reportText, 0, 7) && $dueDay <= $reportDay)
+                : $dueDay <= $reportDay;
+        }
+
+        $need = max(0.0, $arrearsPrincipal) + max(0.0, $arrearsInterest);
+        if (!$dueReached) $need += max(0.0, $monthlyBill);
+
+        return (float)$balance >= $need ? 'Saldo cukup' : 'Saldo kurang';
+    }
+
     public static function calculateMonthlyBill(array $loan, string $periodDate): array
     {
         $principal = max(0.0, (float)($loan['jml_pinjaman'] ?? 0));
@@ -139,5 +165,18 @@ class LoanInstallmentHelper
         $elapsed = $installmentNo - 1;
         return max(0.0, $principal * pow(1 + $monthlyRate, $elapsed)
             - $payment * ((pow(1 + $monthlyRate, $elapsed) - 1) / $monthlyRate));
+    }
+
+    private static function dayOfMonth(string $value): ?int
+    {
+        $day = null;
+        if (preg_match('/^\d{4}-\d{1,2}-(\d{1,2})(?:$|[T\s])/', $value, $match)) {
+            $day = (int)$match[1];
+        } elseif (preg_match('/^(\d{1,2})[/.\-]\d{1,2}[/.\-]\d{4}$/', $value, $match)) {
+            $day = (int)$match[1];
+        } elseif (preg_match('/^\d{1,2}$/', $value)) {
+            $day = (int)$value;
+        }
+        return $day !== null && $day >= 1 && $day <= 31 ? $day : null;
     }
 }

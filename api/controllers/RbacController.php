@@ -36,7 +36,7 @@ class RbacController
         $featureKey = trim((string)($input['feature_key'] ?? ''));
         $permission = trim((string)($input['permission'] ?? ''));
 
-        if ($featureKey !== 'page:report_mutasi_kredit'
+        if (!in_array($featureKey, ['page:report_mutasi_kredit', 'page:migrasi_bucket_sc', 'page:rekap_rr', 'page:migrasi_kolek'], true)
             || !in_array($permission, ['can_export', 'can_export_detail'], true)) {
             sendResponse(400, 'Permintaan izin ekspor tidak valid.');
         }

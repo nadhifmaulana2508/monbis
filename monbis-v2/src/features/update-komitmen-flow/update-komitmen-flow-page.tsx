@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react"
 import { CalendarDays, Check, ChevronDown, LoaderCircle, PencilLine, Search, TriangleAlert, X } from "lucide-react"
 
 import { AppShell } from "@/components/app/app-shell"
+import { ReportFilterButton } from "@/components/app/report-filter"
 import { AppToast } from "@/components/app/app-toast"
 import { DetailSearchToggle } from "@/components/report-detail-filters"
 import { ReportDetailLayer } from "@/components/report-detail-layer"
@@ -198,18 +199,18 @@ export function UpdateKomitmenFlowPage() {
     } finally { if (!controller.signal.aborted) setSaving(false) }
   }
 
-  const navbarFilters = <div className="flex min-w-0 items-center gap-2">
-    <label htmlFor="update-commitment-filter" className="shrink-0 text-xs font-medium text-muted-foreground">Status komitmen</label>
-    <select id="update-commitment-filter" value={commitmentFilter} onChange={(event) => { setCommitmentFilter(event.target.value); setPage(1) }} aria-label="Filter komitmen" className="h-9 min-w-0 w-full max-w-64 rounded-md border bg-background px-2 text-xs sm:w-56">
+  const navbarFilters = <div className="grid min-w-0 grid-cols-2 gap-3">
+    <label htmlFor="update-commitment-filter" className="col-span-2 grid min-w-0 gap-1.5 text-xs font-semibold text-muted-foreground"><span>Status komitmen</span>
+    <select id="update-commitment-filter" value={commitmentFilter} onChange={(event) => { setCommitmentFilter(event.target.value); setPage(1) }} aria-label="Filter komitmen" className="h-12 min-w-0 w-full rounded-xl border bg-muted/30 px-3 text-sm font-semibold text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring/50">
       <option value="ALL">Semua Komitmen</option><option value="SUDAH">Sudah Komitmen</option><option value="BELUM">Belum Komitmen</option>
-    </select>
+    </select></label>
   </div>
 
   const content = <div className="density-page mx-auto flex h-full min-h-0 w-full max-w-[1800px] flex-col gap-3 px-3 py-3 sm:gap-4 sm:px-6 sm:py-5 lg:px-8">
     <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-background">
       <header className="flex shrink-0 items-center justify-between gap-3 border-b px-3 py-3 sm:px-5">
         <div className="min-w-0"><div className="flex items-center gap-2"><h1 className="truncate text-sm font-semibold sm:text-base">{heading}</h1><span className="shrink-0 rounded-md bg-muted px-2 py-1 text-[0.68rem] text-muted-foreground">{updateFlowNumber.format(filteredRows.length)} data</span></div><p className="mt-1 truncate text-[0.68rem] text-muted-foreground">{scope}</p></div>
-        <DetailSearchToggle value={search} onChange={(value) => { setSearch(value); setPage(1) }} placeholder="Cari nama / rekening..." ariaLabel="Cari nama atau rekening" />
+        <ReportFilterButton /><DetailSearchToggle value={search} onChange={(value) => { setSearch(value); setPage(1) }} placeholder="Cari nama / rekening..." ariaLabel="Cari nama atau rekening" />
       </header>
       <Collapsible.Root defaultOpen={false} className="shrink-0 border-b px-3 py-1.5 sm:px-4">
         <Collapsible.Trigger render={<Button type="button" variant="ghost" size="sm" className="group h-8 px-2 text-muted-foreground" />}>
@@ -238,5 +239,5 @@ export function UpdateKomitmenFlowPage() {
     {form && request && <UpdateCommitmentDialog form={form} request={request} saving={saving} error={saveError} onChange={(next) => setForm((current) => current ? { ...current, ...next } : current)} onClose={() => { if (!saving) { setForm(null); setSaveError(null) } }} onSave={() => void saveCommitment()} />}
   </div>
 
-  return <AppShell title={heading} description="Perbarui komitmen pembayaran Flow PAR atau Potensi NPL." activeHref={appRoutes.updateKomitmenFlow} navbarContent={navbarFilters} showPageTitle={false}>{content}</AppShell>
+  return <AppShell title={heading} description="Perbarui komitmen pembayaran Flow PAR atau Potensi NPL." activeHref={appRoutes.updateKomitmenFlow} reportFilterContent={navbarFilters} showPageTitle={false}>{content}</AppShell>
 }

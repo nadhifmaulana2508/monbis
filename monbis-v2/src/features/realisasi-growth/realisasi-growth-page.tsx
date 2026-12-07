@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Info, LoaderCircle } from "lucide-react"
 
 import { AppShell } from "@/components/app/app-shell"
+import { ReportFilterButton } from "@/components/app/report-filter"
 import { ReportExportMenu } from "@/components/report-export-menu"
 import { Button } from "@/components/ui/button"
 import { downloadReportExcel } from "@/lib/download-report-excel"
@@ -263,7 +264,7 @@ export function RealisasiGrowthPage() {
       title="Realisasi Kredit & Growth"
       description="Perbandingan produksi, run off, saldo bank, dan pertumbuhan kredit."
       activeHref={appRoutes.realisasiGrowth}
-      navbarContent={filterPanel}
+      reportFilterContent={filterPanel}
       showPageTitle={false}
     >
       <div className="density-page mx-auto flex h-full min-h-0 w-full max-w-[1600px] flex-col px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
@@ -288,7 +289,7 @@ export function RealisasiGrowthPage() {
                 {filters.nominalField === "saldo_bank" ? "Saldo bank" : "Baki debet"} | Closing {formatDateLabel(filters.closingDate)} | Actual {formatDateLabel(filters.actualDate)}
               </span>
               <span className="hidden sm:inline">{loading ? "Mengambil data..." : `${rows.length.toLocaleString("id-ID")} kantor`}</span>
-              <ReportExportMenu target={tableExportRef} filename="Realisasi_Kredit_Growth" onExportExcel={handleExport} disabled={loading || rows.length === 0} />
+              <ReportFilterButton /><ReportExportMenu target={tableExportRef} filename="Realisasi_Kredit_Growth" onExportExcel={handleExport} disabled={loading || rows.length === 0} />
             </div>
           </div>
 

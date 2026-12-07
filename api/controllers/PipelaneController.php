@@ -1,6 +1,7 @@
 <?php
 // Panggil Helper Response
 require_once __DIR__ . '/../helpers/response.php';
+require_once __DIR__ . '/../helpers/LoanInstallmentHelper.php';
 
 class PipelineController {
     private $pdo;
@@ -13,6 +14,21 @@ class PipelineController {
 
     public function __construct($pdo) {
         $this->pdo = $pdo;
+    }
+
+    private function pipelineAoNameSql(): string {
+        return "(SELECT NULLIF(TRIM(CAST(ao_map.nama_ao AS CHAR)), '')
+                FROM ao_kredit ao_map
+                WHERE LPAD(TRIM(CAST(ao_map.kode_kantor AS CHAR)), 3, '0') = LPAD(TRIM(CAST(t1.kode_cabang AS CHAR)), 3, '0')
+                  AND NULLIF(TRIM(CAST(t1.kode_group2 AS CHAR)), '') IS NOT NULL
+                  AND NULLIF(TRIM(CAST(ao_map.nama_ao AS CHAR)), '') IS NOT NULL
+                  AND (TRIM(CAST(ao_map.kode_group2 AS CHAR)) = TRIM(CAST(t1.kode_group2 AS CHAR))
+                       OR TRIM(CAST(ao_map.id_peg AS CHAR)) = TRIM(CAST(t1.kode_group2 AS CHAR)))
+                ORDER BY CASE
+                    WHEN TRIM(CAST(ao_map.kode_group2 AS CHAR)) = TRIM(CAST(t1.kode_group2 AS CHAR)) THEN 0
+                    ELSE 1
+                END, TRIM(CAST(ao_map.id_peg AS CHAR)) ASC
+                LIMIT 1)";
     }
 
     private function normalizePipelineKolektibilitas($value): array {
@@ -43,18 +59,21 @@ class PipelineController {
                                        AND t3.no_rekening != t1.no_rekening 
                                        AND t3.tgl_realisasi > :closing_1      
                                        AND t3.tgl_realisasi <= :harian_3
-                LEFT JOIN ao_kredit ao ON t1.kode_group2 = ao.kode_group2
                 LEFT JOIN kankas kp ON TRIM(kp.kode_group1) = TRIM(t1.kode_group1)
                                    AND LPAD(CAST(kp.kode_kantor AS CHAR), 3, '0') = LPAD(CAST(t1.kode_cabang AS CHAR), 3, '0')
                 {$productJoins}
                 WHERE t1.created = :closing_2 
-                AND YEAR(t1.tgl_jatuh_tempo) = :tahun 
+                AND t1.tgl_jatuh_tempo >= :tahun_mulai
+                AND t1.tgl_jatuh_tempo < :tahun_berikutnya
                 AND t1.kolektibilitas IN (" . implode(', ', $kolekPlaceholders) . ")
                 AND t1.baki_debet > 0";
 
         $bindings = [
             ':harian_1'  => $harian_date, ':harian_2' => $harian_date, ':harian_3' => $harian_date,
-            ':closing_1' => $closing_date, ':closing_2' => $closing_date, ':tahun' => $tahun_jt
+            ':closing_1' => $closing_date,
+            ':closing_2' => $closing_date,
+            ':tahun_mulai' => sprintf('%04d-01-01', (int)$tahun_jt),
+            ':tahun_berikutnya' => sprintf('%04d-01-01', (int)$tahun_jt + 1)
         ];
         foreach ($kolektibilitas as $index => $kolek) $bindings[':pipeline_kolek_' . $index] = $kolek;
 
@@ -103,6 +122,7 @@ class PipelineController {
 
         try {
             $base = $this->preparePipelineQuery($closing, $harian, $tahun, $kc, null, null, null, $korwil, $kolektibilitas);
+            $aoNameSql = $this->pipelineAoNameSql();
 
             if ($breakdown === 'KANKAS') {
                 $groupCode = "COALESCE(NULLIF(TRIM(t1.kode_group1), ''), 'UNASSIGNED')";
@@ -110,7 +130,7 @@ class PipelineController {
                 $groupBy = $groupCode;
             } elseif ($breakdown === 'AO') {
                 $groupCode = "COALESCE(NULLIF(TRIM(t1.kode_group2), ''), 'UNASSIGNED')";
-                $groupLabel = "COALESCE(NULLIF(MAX(ao.nama_ao), ''), CONCAT('AO ', {$groupCode}))";
+                $groupLabel = "COALESCE(MAX({$aoNameSql}), 'AO belum terpetakan')";
                 $groupBy = $groupCode;
             } else {
                 $groupCode = "LPAD(CAST(t1.kode_cabang AS CHAR), 3, '0')";
@@ -168,7 +188,7 @@ class PipelineController {
     }
 
     // --- DETAIL ---
-    public function getDetailPipeline($input = null) {
+    public function getDetailPipeline($input = null, bool $canViewSavings = false) {
         $b = is_array($input) ? $input : [];
         $closing = $b['closing_date'] ?? date('Y-m-d', strtotime('last day of previous month'));
         $harian  = $b['harian_date'] ?? date('Y-m-d');
@@ -188,6 +208,16 @@ class PipelineController {
         try {
             // Lempar filter kankas ke logic builder
             $base = $this->preparePipelineQuery($closing, $harian, $tahun, $kc, $ao, $status, $kankas, null, $kolektibilitas, true);
+            $aoNameSql = $this->pipelineAoNameSql();
+            $savingsSelect = $canViewSavings
+                ? ", (SELECT tb.saldo_akhir
+                    FROM tabungan tb
+                    WHERE TRIM(CAST(tb.no_rekening AS CHAR)) = COALESCE(
+                        NULLIF(TRIM(CAST(t2.norek_tabungan AS CHAR)), ''),
+                        NULLIF(TRIM(CAST(t1.norek_tabungan AS CHAR)), '')
+                    )
+                    LIMIT 1) AS saldo_tabungan"
+                : '';
 
             // Statistik Header
             $sqlStats = "SELECT 
@@ -216,12 +246,18 @@ class PipelineController {
                         t1.kode_produk as kode_produk_lama,
                         t1.jml_pinjaman as plafon_awal,
                         t1.tgl_jatuh_tempo,
-                        COALESCE(ao.nama_ao, t1.kode_group2) as nama_ao,
+                        COALESCE({$aoNameSql}, 'AO belum terpetakan') as nama_ao,
                         COALESCE(t2.baki_debet, 0) as os_actual,
                         COALESCE(t2.kolektibilitas, 'Lunas') as kol_actual,
+                        COALESCE(t2.jml_pinjaman, t1.jml_pinjaman, 0) AS __bill_principal,
+                        COALESCE(t2.jml_angsuran, t1.jml_angsuran, 0) AS __bill_term,
+                        COALESCE(t2.suku_bunga_per_tahun, t1.suku_bunga_per_tahun, 0) AS __bill_rate,
+                        COALESCE(t2.type_kredit, t1.type_kredit, '') AS __bill_type,
+                        COALESCE(t2.tgl_realisasi, t1.tgl_realisasi) AS __bill_realization,
                         t3.no_rekening as rek_baru,
                         t3.jml_pinjaman as plafon_baru,
                         t3.tgl_realisasi as tgl_baru
+                        {$savingsSelect}
                     " . $base['query'] . " 
                     ORDER BY t1.tgl_jatuh_tempo ASC
                     LIMIT :lim OFFSET :off";
@@ -232,6 +268,21 @@ class PipelineController {
             $stmt->bindValue(':off', (int)$offset, PDO::PARAM_INT);
             $stmt->execute();
             $rows = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+            foreach ($rows as &$r) {
+                $bill = LoanInstallmentHelper::calculateMonthlyBill([
+                    'jml_pinjaman' => $r['__bill_principal'] ?? 0,
+                    'jml_angsuran' => $r['__bill_term'] ?? 0,
+                    'suku_bunga_per_tahun' => $r['__bill_rate'] ?? 0,
+                    'type_kredit' => $r['__bill_type'] ?? '',
+                    'tgl_realisasi' => $r['__bill_realization'] ?? null,
+                ], (string)$harian);
+                $r['kewajiban_angsuran_pokok'] = $bill['pokok'];
+                $r['kewajiban_angsuran_bunga'] = $bill['bunga'];
+                $r['kewajiban_angsuran'] = $bill['total'];
+                unset($r['__bill_principal'], $r['__bill_term'], $r['__bill_rate'], $r['__bill_type'], $r['__bill_realization']);
+            }
+            unset($r);
 
             foreach ($rows as &$r) {
                 $plafon = (float)$r['plafon_awal'];
@@ -259,7 +310,7 @@ class PipelineController {
             }
 
             // List AO
-            $sqlAO = "SELECT DISTINCT t1.kode_group2, COALESCE(ao.nama_ao, t1.kode_group2) as nama_ao " . $base['query'] . " ORDER BY nama_ao ASC";
+            $sqlAO = "SELECT DISTINCT t1.kode_group2, COALESCE({$aoNameSql}, 'AO belum terpetakan') as nama_ao " . $base['query'] . " ORDER BY nama_ao ASC";
             $stmtAO = $this->pdo->prepare($sqlAO);
             foreach ($base['params'] as $key => $val) $stmtAO->bindValue($key, $val);
             $stmtAO->execute();

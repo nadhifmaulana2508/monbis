@@ -1,3 +1,9 @@
+<?php
+$mkPermissions = $rbacInitialAccess['permissions']['page:migrasi_kolek'] ?? [];
+$mkCanExport = !empty($mkPermissions['can_export']);
+$mkCanExportDetail = !empty($mkPermissions['can_export_detail']);
+$mkCanViewSavings = !empty($mkPermissions['can_view_savings']);
+?>
 <div id="migrasiKolekPage" class="mk-page">
   <section class="mk-report-head">
     <div class="mk-heading">
@@ -17,7 +23,7 @@
       <button type="button" id="mkViewSwap" class="mk-view-swap" onclick="toggleMkReportView()" title="Tampilkan Rekap Migrasi Kolektibilitas" aria-label="Tampilkan Rekap Migrasi Kolektibilitas" aria-pressed="false">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 7h11"></path><path d="m14 3 4 4-4 4"></path><path d="M17 17H6"></path><path d="m10 13-4 4 4 4"></path></svg>
       </button>
-      <button type="button" id="mkExportBtn" class="mk-export-btn" onclick="exportMigrasiKolek()" title="Download Excel" aria-label="Download Excel">
+      <button type="button" id="mkExportBtn" class="mk-export-btn<?= $mkCanExport ? '' : ' hidden' ?>" onclick="exportMigrasiKolek()" title="Download Excel" aria-label="Download Excel"<?= $mkCanExport ? '' : ' hidden' ?>>
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 20h14"></path></svg>
       </button>
     </div>
@@ -200,6 +206,9 @@
           <p id="mkDetailModalMeta">Data sesuai filter aktif.</p>
         </div>
         <div id="mkDetailModalSummary" class="mk-modal-summary mk-modal-summary-inline"></div>
+        <?php if ($mkCanExportDetail): ?><button type="button" id="mkDetailExportBtn" class="mk-export-btn hidden" onclick="exportMigrasiKolekDetail()" title="Unduh detail" aria-label="Unduh detail" hidden>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 20h14"></path></svg>
+        </button><?php endif; ?>
         <button type="button" id="mkDetailClose" class="mk-modal-close" aria-label="Tutup detail kredit">×</button>
         </div>
       <div class="mk-modal-head-tools">
@@ -761,6 +770,11 @@
   const mkFmt = value => mkNf.format(Math.round(mkNum(value)));
   const mkPct = value => `${mkNum(value).toFixed(2)}%`;
   const mkApi = (url, options={}) => window.apiFetch ? window.apiFetch(url, options) : fetch(url, options);
+  const mkReadJson = async response => {
+    const body = await response.text();
+    try { return JSON.parse(body); }
+    catch (_) { throw new Error(`Server mengirim respons bukan JSON (HTTP ${response.status}). Periksa error PHP/API di server.`); }
+  };
   let mkAbort = null;
   let mkMainRequest = 0;
   let mkCockpitAbort = null;
@@ -1226,7 +1240,7 @@
     const requestPayload = {...mkScopedPayload(payload, 'npl_breakdown'), dimension};
     try {
       const response = await mkApi('./api/kredit/', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(requestPayload), signal:parentSignal || mkNplAbort.signal});
-      const result = await response.json();
+      const result = await mkReadJson(response);
       if (requestId === mkNplBreakdownRequest && result.status === 200) renderMkNplBreakdown(result.data || {});
       else if (requestId === mkNplBreakdownRequest) renderMkNplBreakdown({dimension, nominal_field:payload.nominal_field, data:[], grand_total:{}});
     } catch (_) {
@@ -1365,7 +1379,7 @@
       headers:{'Content-Type':'application/json'},
       body:JSON.stringify(body),
       signal
-    }).then(response => response.json());
+    }).then(mkReadJson);
     const flowRequest = postJson('./api/flow_par/', mkScopedPayload(payload, 'Flow Par Dashboard'));
     const potentialRequest = postJson('./api/npl/', mkScopedPayload(payload, 'Potensi NPL'));
     const rrRequest = postJson('./api/rr/', mkScopedPayload(payload, 'rr'));
@@ -1491,7 +1505,7 @@
     mkRecoveryAbort = new AbortController();
     try {
       const response = await mkApi('./api/npl/', {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload), signal:mkRecoveryAbort.signal});
-      const result = await response.json();
+      const result = await mkReadJson(response);
       if (requestId !== mkRecoveryRequest || modal.hidden) return;
       if (result.status !== 200) throw new Error(result.message || 'Detail Recovery NPL tidak tersedia.');
       mkRecoveryRows = Array.isArray(result.data) ? result.data : [];
@@ -1511,8 +1525,13 @@
     document.body.classList.remove('mk-modal-open');
   }
 
+  const MK_CAN_EXPORT = <?= json_encode($mkCanExport) ?>;
+  const MK_CAN_EXPORT_DETAIL = <?= json_encode($mkCanExportDetail) ?>;
+  const MK_CAN_VIEW_SAVINGS = <?= json_encode($mkCanViewSavings) ?>;
+  const MK_RBAC_API = './api/rbac/';
   let mkDetailMode = '';
   let mkDetailRows = [];
+  let mkDetailPayload = null;
   let mkDetailProjectionType = '';
   let mkDetailProjectionParams = {};
   let mkDetailMigrationSource = '';
@@ -1693,11 +1712,13 @@
     }
     if (mkDetailMode === 'mob') {
       const basis = mkEl('mkDetailModalBasis')?.textContent || 'SALDO BANK';
+      const savingsHeader = MK_CAN_VIEW_SAVINGS ? '<th class="num">SALDO TABUNGAN</th>' : '';
       body.innerHTML = `<table class="mk-recovery-table">
-        <thead><tr><th>REKENING</th><th>NAMA NASABAH</th><th>KOLEKTIBILITAS</th><th class="num">JML PINJAMAN</th><th class="num">${mkEscape(basis)} ACTUAL</th><th class="num">ANGSURAN / TGL TRANSAKSI</th><th>TGL REALISASI / JT</th><th class="num">HARI MENUNGGAK</th><th class="num">T.POKOK</th><th class="num">T.BUNGA</th><th class="num">TOTUNG</th></tr></thead>
+        <thead><tr><th>REKENING</th><th>NAMA NASABAH</th><th>AO KREDIT</th><th>KOLEKTIBILITAS</th><th class="num">JML PINJAMAN</th><th class="num">${mkEscape(basis)} ACTUAL</th><th class="num">ANGSURAN / TGL TRANSAKSI</th><th>TGL REALISASI / JT</th><th class="num">HARI MENUNGGAK</th><th class="num">T.POKOK</th><th class="num">T.BUNGA</th><th class="num">TOTUNG</th><th class="num">KEWAJIBAN POKOK</th><th class="num">KEWAJIBAN BUNGA</th><th class="num">KEWAJIBAN ANGSURAN</th><th>STATUS TABUNGAN</th>${savingsHeader}</tr></thead>
         <tbody>${rows.map(row => `<tr>
           <td>${mkEscape(row.no_rekening || '-')}</td>
           <td><span class="mk-recovery-name" title="${mkEscape(row.nama_nasabah || '-')}">${mkEscape(row.nama_nasabah || '-')}</span><small class="mk-recovery-sub">${mkEscape(row.kode_cabang || '-')}</small></td>
+          <td>${mkEscape(row.nama_ao || 'AO belum terpetakan')}</td>
           <td><span class="mk-recovery-type">${mkEscape(row.kolektibilitas || '-')}</span></td>
           <td class="num"><span class="mk-recovery-amount">${mkFmt(row.plafond)}</span></td>
           <td class="num"><span class="mk-recovery-amount">${mkFmt(row.os)}</span></td>
@@ -1707,6 +1728,11 @@
           <td class="num">${mkFmt(row.total_pokok)}</td>
           <td class="num">${mkFmt(row.total_bunga)}</td>
           <td class="num"><strong>${mkFmt(row.totung)}</strong></td>
+          <td class="num">${mkFmt(row.kewajiban_angsuran_pokok)}</td>
+          <td class="num">${mkFmt(row.kewajiban_angsuran_bunga)}</td>
+          <td class="num"><strong>${mkFmt(row.kewajiban_angsuran)}</strong></td>
+          <td>${mkEscape(row.status_tabungan || 'Data tabungan tidak tersedia')}</td>
+          ${MK_CAN_VIEW_SAVINGS ? `<td class="num">${mkFmt(row.tabungan)}</td>` : ''}
         </tr>`).join('')}</tbody>
       </table>`;
       return;
@@ -1778,6 +1804,12 @@
     const modal = mkEl('mkDetailModal');
     if (!modal) return;
     mkDetailMode = mode;
+    const detailExportButton = mkEl('mkDetailExportBtn');
+    if (detailExportButton) {
+      const hideExport = !(MK_CAN_EXPORT_DETAIL && mode === 'mob');
+      detailExportButton.hidden = hideExport;
+      detailExportButton.classList.toggle('hidden', hideExport);
+    }
     mkDetailPagination = null;
     modal.hidden = false;
     document.body.classList.add('mk-modal-open');
@@ -1864,11 +1896,12 @@
       };
       if (title) title.textContent = projectionTitles[mkDetailProjectionType] || 'Proyeksi pembayaran';
     }
+    mkDetailPayload = {...payload};
     const requestId = ++mkDetailRequest;
     try {
       const endpoint = mode === 'flow' ? './api/flow_par/' : (mode === 'potensi' ? './api/npl/' : ((mode === 'mob' || mode === 'npl') ? './api/kredit/' : (mode === 'rr_exit' ? './api/rr/' : './api/kolek/')));
       const response = await mkApi(endpoint, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload), signal:mkDetailAbort.signal});
-      const result = await response.json();
+      const result = await mkReadJson(response);
       if (requestId !== mkDetailRequest || modal.hidden) return;
       if (result.status !== 200) throw new Error(result.message || 'Detail tidak tersedia.');
       if (mode === 'projection' || mode === 'migration') {
@@ -1961,7 +1994,7 @@
     mkAbort=new AbortController();
     try{
       const response=await mkApi('./api/kolek/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload),signal:mkAbort.signal});
-      const result=await response.json();
+      const result=await mkReadJson(response);
       if(requestId!==mkMainRequest)return;
       if(result.status!==200||!result.data?.data)throw new Error(result.message||'Data migrasi tidak tersedia');
       mkLastData=result.data.data;
@@ -1988,7 +2021,7 @@
   async function populateMigrasiKolekArea(){
     const select=mkEl('migrasiKolekKantor');if(!select)return;const user=(window.getUser&&window.getUser())||null;const userCode=user?.kode?String(user.kode).padStart(3,'0'):'000';
     if(userCode!=='000'){select.innerHTML=`<option value="${mkEscape(userCode)}">${mkEscape(userCode)} - Cabang</option>`;select.value=userCode;select.disabled=true;return;}
-    try{const response=await mkApi('./api/kode/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'kode_kantor'})});const result=await response.json();const list=Array.isArray(result.data)?result.data:[];let html='<option value="">Konsolidasi</option>';['SEMARANG','SOLO','BANYUMAS','PEKALONGAN'].forEach(k=>{html+=`<option value="KORWIL:${k}">Korwil ${k[0]+k.slice(1).toLowerCase()}</option>`;});list.filter(x=>x.kode_kantor&&x.kode_kantor!=='000').sort((a,b)=>String(a.kode_kantor).localeCompare(String(b.kode_kantor))).forEach(x=>{const code=String(x.kode_kantor).padStart(3,'0');html+=`<option value="${code}">${code} - ${mkEscape(x.nama_kantor||x.nama_cabang||'')}</option>`;});select.innerHTML=html;}catch(_){select.innerHTML='<option value="">Konsolidasi</option>';}
+    try{const response=await mkApi('./api/kode/',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({type:'kode_kantor'})});const result=await mkReadJson(response);const list=Array.isArray(result.data)?result.data:[];let html='<option value="">Konsolidasi</option>';['SEMARANG','SOLO','BANYUMAS','PEKALONGAN'].forEach(k=>{html+=`<option value="KORWIL:${k}">Korwil ${k[0]+k.slice(1).toLowerCase()}</option>`;});list.filter(x=>x.kode_kantor&&x.kode_kantor!=='000').sort((a,b)=>String(a.kode_kantor).localeCompare(String(b.kode_kantor))).forEach(x=>{const code=String(x.kode_kantor).padStart(3,'0');html+=`<option value="${code}">${code} - ${mkEscape(x.nama_kantor||x.nama_cabang||'')}</option>`;});select.innerHTML=html;}catch(_){select.innerHTML='<option value="">Konsolidasi</option>';}
   }
   function bindMigrasiKolekNavbarFilter(){
     const panel=mkEl('migrasiKolekNavbarFilterPanel'),toggle=mkEl('migrasiKolekNavbarFilterToggle'),close=mkEl('migrasiKolekNavbarFilterClose');if(!panel||!toggle||toggle.dataset.bound==='1')return;const setOpen=open=>{panel.classList.toggle('hidden',!open);panel.classList.toggle('flex',open);toggle.setAttribute('aria-expanded',open?'true':'false');};toggle.addEventListener('click',e=>{e.stopPropagation();setOpen(panel.classList.contains('hidden'));});close?.addEventListener('click',()=>setOpen(false));document.addEventListener('click',e=>{if(!panel.contains(e.target)&&!toggle.contains(e.target))setOpen(false);});toggle.dataset.bound='1';
@@ -2011,9 +2044,50 @@
     document.addEventListener('keydown',event=>{if(event.key==='Escape'&&!modal.hidden)mkCloseDetail();});
     modal.dataset.bound='1';
   }
-  function exportMigrasiKolek(){
-    if(!mkLastData?.rows?.length)return;const t=mkLastData.totals||{};const lines=[['Keterangan','Nominal','NOA','Persentase']];const add=(label,value,pct='')=>lines.push([label,Math.round(mkNum(value?.os)),mkNum(value?.noa),pct]);add('M-1',{os:t.m1_os,noa:t.m1_noa});add('RR M-1',{os:t.rr_prev,noa:t.rr_prev_noa},mkPct(t.rr_prev_pct));add('RR Actual',{os:t.rr_actual,noa:t.rr_actual_noa},mkPct(t.rr_actual_pct));['L','DP','KL','D','M'].forEach(k=>add(`Actual ${k}`,t.actual?.[k],mkPct(t.actual?.[k]?.pct)));add('Realisasi Baru',t.realisasi_baru||t.realisasi);add('Restruck / Kapitalisasi',t.restruck);add('Angsuran Murni',t.angsuran);add('Pelunasan',t.pelunasan);add('Total Run Off',{os:t.run_off_total,noa:mkNum(t.angsuran?.noa)+mkNum(t.pelunasan?.noa)});const csv='\ufeff'+lines.map(row=>row.map(cell=>`"${String(cell??'').replace(/"/g,'""')}"`).join('\t')).join('\n');const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/tab-separated-values;charset=utf-8'}));a.download='migrasi-kolektibilitas.tsv';a.click();URL.revokeObjectURL(a.href);
+  async function authorizeMigrasiKolekExport(permission) {
+    const response = await mkApi(MK_RBAC_API, {method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({type:'authorize_report_export',feature_key:'page:migrasi_kolek',permission})});
+    const result = await mkReadJson(response);
+    if (!response.ok || Number(result?.status) !== 200) throw new Error(result?.message || 'Ekspor tidak diizinkan.');
   }
+  function downloadMkTsv(lines, filename) {
+    const csv='\ufeff'+lines.map(row=>row.map(cell=>`"${String(cell??'').replace(/"/g,'""')}"`).join('\t')).join('\n');
+    const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/tab-separated-values;charset=utf-8'}));a.download=filename;a.click();URL.revokeObjectURL(a.href);
+  }
+  async function exportMigrasiKolek(){
+    if(!MK_CAN_EXPORT||!mkLastData?.rows?.length)return;
+    try {
+      await authorizeMigrasiKolekExport('can_export');
+      const t=mkLastData.totals||{};const lines=[['Keterangan','Nominal','NOA','Persentase']];const add=(label,value,pct='')=>lines.push([label,Math.round(mkNum(value?.os)),mkNum(value?.noa),pct]);add('M-1',{os:t.m1_os,noa:t.m1_noa});add('RR M-1',{os:t.rr_prev,noa:t.rr_prev_noa},mkPct(t.rr_prev_pct));add('RR Actual',{os:t.rr_actual,noa:t.rr_actual_noa},mkPct(t.rr_actual_pct));['L','DP','KL','D','M'].forEach(k=>add(`Actual ${k}`,t.actual?.[k],mkPct(t.actual?.[k]?.pct)));add('Realisasi Baru',t.realisasi_baru||t.realisasi);add('Restruck / Kapitalisasi',t.restruck);add('Angsuran Murni',t.angsuran);add('Pelunasan',t.pelunasan);add('Total Run Off',{os:t.run_off_total,noa:mkNum(t.angsuran?.noa)+mkNum(t.pelunasan?.noa)});
+      downloadMkTsv(lines,'migrasi-kolektibilitas.tsv');
+    } catch (error) { alert(error.message || 'Gagal mengunduh rekap.'); }
+  }
+  async function exportMigrasiKolekDetail() {
+    if (!MK_CAN_EXPORT_DETAIL || mkDetailMode !== 'mob' || !mkDetailPayload) return;
+    const button = mkEl('mkDetailExportBtn');
+    if (button) button.disabled = true;
+    try {
+      await authorizeMigrasiKolekExport('can_export_detail');
+      const payload = {...mkDetailPayload, export_action:'detail', page:1, limit:50000, search:mkEl('mkDetailSearch')?.value?.trim() || ''};
+      const response = await mkApi('./api/kredit/', {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+      const result = await mkReadJson(response);
+      if (!response.ok || Number(result?.status) !== 200) throw new Error(result?.message || 'Ekspor detail gagal.');
+      const rows = Array.isArray(result?.data?.data) ? result.data.data : [];
+      const total = Number(result?.data?.total_records ?? rows.length);
+      if (rows.length < total) throw new Error(`Ekspor detail belum lengkap (${rows.length} dari ${total} baris).`);
+      if (!rows.length) throw new Error('Tidak ada data detail untuk diunduh.');
+      const headers = ['NO REKENING','NAMA NASABAH','AO KREDIT','KOLEKTIBILITAS','JML PINJAMAN',`${mkEl('mkDetailModalBasis')?.textContent || 'SALDO BANK'} ACTUAL`,'ANGSURAN','TGL TRANSAKSI','TGL REALISASI','TGL JATUH TEMPO','HARI MENUNGGAK','TUNGGAKAN POKOK','TUNGGAKAN BUNGA','TOTUNG','KEWAJIBAN POKOK','KEWAJIBAN BUNGA','KEWAJIBAN ANGSURAN','STATUS TABUNGAN'];
+      if (MK_CAN_VIEW_SAVINGS) headers.push('SALDO TABUNGAN');
+      const lines = [headers];
+      rows.forEach(row => {
+        const values = [row.no_rekening,row.nama_nasabah,row.nama_ao,row.kolektibilitas,row.plafond,row.os,row.transaksi,row.tgl_trans,row.tgl_realisasi,row.tgl_jatuh_tempo,row.hari_menunggak,row.tunggakan_pokok,row.tunggakan_bunga,row.totung,row.kewajiban_angsuran_pokok,row.kewajiban_angsuran_bunga,row.kewajiban_angsuran,row.status_tabungan];
+        if (MK_CAN_VIEW_SAVINGS) values.push(row.tabungan);
+        lines.push(values);
+      });
+      downloadMkTsv(lines, `migrasi-kolek-detail-mob-${payload.bulan_realisasi || 'all'}.tsv`);
+    } catch (error) { alert(error.message || 'Gagal mengunduh detail.'); }
+    finally { if (button) button.disabled = false; }
+  }
+  window.exportMigrasiKolekDetail = exportMigrasiKolekDetail;
   window.exportMigrasiKolek=exportMigrasiKolek;
 
   function bindMkChartTooltips(){
@@ -2031,7 +2105,7 @@
   window.addEventListener('DOMContentLoaded',async()=>{
     bindMigrasiKolekNavbarFilter();bindMkRecoveryModal();bindMkDetailModal();bindMkChartTooltips();
     setMkFetchStatus(true, 'Menyiapkan filter...');
-    const loadDates=async()=>{try{const dateRes=await mkApi('./api/date/');const dateJson=await dateRes.json();const dates=dateJson.data||{};if(mkEl('migrasiKolekClosing'))mkEl('migrasiKolekClosing').value=dates.last_closing||'';if(mkEl('migrasiKolekHarian'))mkEl('migrasiKolekHarian').value=dates.last_created||'';}catch(_) {}};
+    const loadDates=async()=>{try{const dateRes=await mkApi('./api/date/');const dateJson=await mkReadJson(dateRes);const dates=dateJson.data||{};if(mkEl('migrasiKolekClosing'))mkEl('migrasiKolekClosing').value=dates.last_closing||'';if(mkEl('migrasiKolekHarian'))mkEl('migrasiKolekHarian').value=dates.last_created||'';}catch(_) {}};
     await Promise.allSettled([loadDates(),populateMigrasiKolekArea()]);
     fetchMigrasiKolekFromNavbar();
   });

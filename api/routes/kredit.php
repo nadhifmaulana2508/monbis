@@ -3,6 +3,7 @@ if (!defined('API_ROUTER_ENTRY')) { http_response_code(404); exit; }
 
 require_once __DIR__ . '/../controllers/KreditController.php';
 require_once __DIR__ . '/../config/database.php';
+require_once __DIR__ . '/../helpers/rbac.php';
 
 $controller = new KreditController($pdo);
 
@@ -11,6 +12,24 @@ $method = $_SERVER['REQUEST_METHOD'];
 
 // POST body
 $input = json_decode(file_get_contents("php://input"), true);
+
+$canViewMobSavings = false;
+if (in_array($input['type'] ?? '', ['mob_vintage', 'detail_mob_debitur'], true)) {
+    $user = rbacRequireUser($pdo);
+    $mobPermissions = rbacEffectivePermissions($pdo, $user)['permissions']['page:migrasi_kolek'] ?? [];
+    if (empty($mobPermissions['can_view'])) {
+        sendResponse(403, 'Anda tidak memiliki akses ke menu Migrasi Kolek.');
+    }
+    $canViewMobSavings = !empty($mobPermissions['can_view_savings']);
+    if (($input['export_action'] ?? '') === 'detail' && empty($mobPermissions['can_export_detail'])) {
+        sendResponse(403, 'Anda tidak memiliki izin untuk mengekspor detail Migrasi Kolek.');
+    }
+    if (($input['type'] ?? '') === 'detail_mob_debitur'
+        && (int)($input['limit'] ?? 10) > 500
+        && empty($mobPermissions['can_export_detail'])) {
+        sendResponse(403, 'Unduh detail Migrasi Kolek tidak diizinkan.');
+    }
+}
 
 switch ($method) {
     case 'POST':
@@ -32,7 +51,7 @@ switch ($method) {
         } elseif ($input['type'] === 'mob_vintage') {
             $controller->getRekapMob6Bulan($input);
         } elseif ($input['type'] === 'detail_mob_debitur') {
-            $controller->getDetailMobDebitur($input);
+            $controller->getDetailMobDebitur($input, $canViewMobSavings);
         } elseif ($input['type'] === 'Migrasi Kolek') {
             $controller->getMigrasiKolek($input);
         } elseif ($input['type'] === 'kolektibilitas') {

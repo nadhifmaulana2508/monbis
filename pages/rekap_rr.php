@@ -1,6 +1,10 @@
 <?php
 require_once __DIR__ . '/../components/bootstrap.php';
 mb_ui_assets('.');
+$rrPermissions = $rbacInitialAccess['permissions']['page:rekap_rr'] ?? [];
+$canExportRr = !empty($rrPermissions['can_export']);
+$canExportRrDetail = !empty($rrPermissions['can_export_detail']);
+$canViewRrSavings = !empty($rrPermissions['can_view_savings']);
 ?>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -1168,10 +1172,10 @@ mb_render_report_page([
         'icon' => mb_svg('chart'),
         'info_modal_id' => 'infoRR',
         'filters' => [],
-        'actions' => [[
+        'actions' => $canExportRr ? [[
             'tone' => 'success', 'icon' => 'download', 'title' => 'Download Excel',
             'attrs' => ['id' => 'rrExportMain', 'onclick' => 'exportExcelRekap()'],
-        ]],
+        ]] : [],
     ],
     'toolbar' => [
         'title' => 'Rekap Repayment Rate',
@@ -1253,9 +1257,9 @@ mb_render_info_modal([
                   <option value="AO">PER AO KREDIT</option>
                 </select>
               </div>
-              <button type="button" onclick="exportExcelRekap()" class="btn-icon h-[32px] md:h-[38px] w-[36px] md:w-[42px] bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-sm shrink-0" title="Download Excel">
+              <?php if ($canExportRr): ?><button type="button" onclick="exportExcelRekap()" class="btn-icon h-[32px] md:h-[38px] w-[36px] md:w-[42px] bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-sm shrink-0" title="Download Excel">
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="md:w-[18px] md:h-[18px]"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline></svg>
-              </button>
+              </button><?php endif; ?>
             </div>
           </form>
         </div>
@@ -1500,6 +1504,9 @@ $rrDetailSummaryHtml = <<<'HTML'
       </div>
     </div>
 HTML;
+if (!$canViewRrSavings) {
+    $rrDetailSummaryHtml = str_replace('id="rrSummaryCard5" class="rr-detail-summary-card"', 'id="rrSummaryCard5" class="rr-detail-summary-card hidden"', $rrDetailSummaryHtml);
+}
 $rrDetailContentHtml = <<<'HTML'
     <div class="mb-detail-content rr-detail-table-region">
       <div id="loadingModalRR" class="mb-loading is-hidden"><span class="mb-spinner"></span><span>Memuat Detail...</span></div>
@@ -1540,10 +1547,10 @@ mb_render_detail_modal([
             'BELUM_JATUH_TEMPO' => 'Belum Jatuh Tempo', 'BELUM_BAYAR' => 'Belum Bayar',
         ], 'attrs' => ['onchange' => 'loadDetailPage(1)']],
     ],
-    'actions' => [[
+    'actions' => $canExportRrDetail ? [[
         'tone' => 'success', 'icon' => 'download', 'title' => 'Export Excel', 'aria_label' => 'Export Excel',
         'attrs' => ['onclick' => 'downloadExcelFull(event)'],
-    ]],
+    ]] : [],
     'summary_html' => $rrDetailSummaryHtml,
     'content_html' => $rrDetailContentHtml,
     'footer_html' => $rrDetailFooterHtml,
@@ -1552,6 +1559,10 @@ mb_render_detail_modal([
 
 <script>
   const API_URL  = './api/rr/'; 
+  const API_RBAC_URL = './api/rbac/';
+  const CAN_EXPORT_RR = <?= json_encode($canExportRr) ?>;
+  const CAN_EXPORT_RR_DETAIL = <?= json_encode($canExportRrDetail) ?>;
+  const CAN_VIEW_RR_SAVINGS = <?= json_encode($canViewRrSavings) ?>;
   const API_DATE = './api/date/';
   const API_KODE_URL = './api/kode/'; 
   const RR_KORWIL = [
@@ -1913,6 +1924,10 @@ mb_render_detail_modal([
       catch (err) { throw new Error(`Response API tidak valid (HTTP ${res.status})`); }
       if (!res.ok) throw new Error(json?.message || `HTTP ${res.status}`);
       return json || {};
+  }
+
+  async function authorizeRrExport(permission) {
+      await apiCall(API_RBAC_URL, { type: 'authorize_report_export', feature_key: 'page:rekap_rr', permission });
   }
 
   const attrRR = (v) => String(v ?? '').replace(/[&<>"']/g, ch => ({
@@ -2327,8 +2342,15 @@ mb_render_detail_modal([
       return Math.abs(m1) > 0.000001 || Math.abs(actual) > 0.000001;
   }
 
-  window.exportExcelRekap = function() {
+  window.exportExcelRekap = async function() {
+      if (!CAN_EXPORT_RR) return;
       if(!rekapDataCache || rekapDataCache.length === 0) return alert("Tidak ada data rekap untuk didownload.");
+      try {
+          await authorizeRrExport('can_export');
+      } catch (error) {
+          alert(error.message || 'Ekspor rekap tidak diizinkan.');
+          return;
+      }
 
       const nameLabel = rekapMetaCache?.label_nama || (userKodeGlobal === '000' ? 'NAMA KANTOR' : 'NAMA KANKAS');
       const rows = [[
@@ -2423,7 +2445,7 @@ mb_render_detail_modal([
           setRRDetailSummaryCard(3,'Actual',fmt(actual));
           setRRDetailSummaryCard(4,'Tunggakan',fmt(tunggakan));
           setRRDetailSummaryCard(5,'Tabungan',fmt(tabungan));
-          setRRDetailSummaryCardVisible(5, true);
+          setRRDetailSummaryCardVisible(5, CAN_VIEW_RR_SAVINGS);
       }
 
       if (scope) scope.textContent = hasServerSummary ? 'Total sesuai filter aktif' : `Nominal halaman ${page} • debitur seluruh filter`;
@@ -2431,6 +2453,14 @@ mb_render_detail_modal([
 
   function renderModalHeaderRR() {
       const mHead = document.getElementById('headModalRR');
+      const obligationHeaders = `
+        <th class="px-2 md:px-3 border-b border-r border-slate-300 text-right">KEWAJIBAN POKOK</th>
+        <th class="px-2 md:px-3 border-b border-r border-slate-300 text-right">KEWAJIBAN BUNGA</th>
+        <th class="px-2 md:px-3 border-b border-r border-slate-300 text-right">KEWAJIBAN ANGSURAN</th>
+        <th class="px-2 md:px-3 border-b border-r border-slate-300 text-center">STATUS TABUNGAN</th>`;
+      const savingsHeader = CAN_VIEW_RR_SAVINGS
+        ? `<th class="px-2 md:px-4 bg-cyan-50 text-cyan-700 border-b border-r border-cyan-100 w-[90px] md:w-[130px] text-right cursor-pointer hover:bg-cyan-100 transition select-none" onclick="sortDetailRR('tabungan', 'number')"><div class="flex items-center justify-end">SALDO TABUNGAN ${getSortIcon('tabungan', sortDetailCol, sortDetailAsc)}</div></th>`
+        : '';
       
       if (currentMode === 'NORMAL') {
           mHead.innerHTML = `
@@ -2477,9 +2507,8 @@ mb_render_detail_modal([
                   <th class="px-2 md:px-4 bg-red-50 text-red-700 border-b border-r border-red-200 w-[90px] md:w-[130px] text-right cursor-pointer hover:bg-red-100 transition select-none" onclick="sortDetailRR('totung', 'number')">
                       <div class="flex items-center justify-end">TUNGGAKAN ${getSortIcon('totung', sortDetailCol, sortDetailAsc)}</div>
                   </th>
-                  <th class="px-2 md:px-4 bg-cyan-50 text-cyan-700 border-b border-r border-cyan-100 w-[90px] md:w-[130px] text-right cursor-pointer hover:bg-cyan-100 transition select-none" onclick="sortDetailRR('tabungan', 'number')">
-                      <div class="flex items-center justify-end">TABUNGAN ${getSortIcon('tabungan', sortDetailCol, sortDetailAsc)}</div>
-                  </th>
+                  ${obligationHeaders}
+                  ${savingsHeader}
                   <th class="px-2 md:px-3 border-b border-r border-slate-300 w-[50px] md:w-[70px] text-center cursor-pointer hover:bg-slate-200 transition select-none" onclick="sortDetailRR('dpd_curr', 'number')">
                       <div class="flex items-center justify-center">DPD ${getSortIcon('dpd_curr', sortDetailCol, sortDetailAsc)}</div>
                   </th>
@@ -2832,6 +2861,14 @@ mb_render_detail_modal([
               else if(r.status_ket==='MENUNGGAK') badge = `<span class="inline-flex items-center px-1.5 md:px-2.5 py-0.5 md:py-1 rounded text-[9px] md:text-xs font-bold bg-red-100 text-red-700 border border-red-200">MENUNGGAK</span>`;
               
               const paymentBadge = getPaymentBadgeRR(r);
+              const obligationCells = `
+                <td class="px-2 md:px-3 py-1.5 md:py-2 border-r border-slate-100 text-right font-medium text-slate-600 text-[9.5px] md:text-sm">${fmt(r.kewajiban_angsuran_pokok)}</td>
+                <td class="px-2 md:px-3 py-1.5 md:py-2 border-r border-slate-100 text-right font-medium text-slate-600 text-[9.5px] md:text-sm">${fmt(r.kewajiban_angsuran_bunga)}</td>
+                <td class="px-2 md:px-3 py-1.5 md:py-2 border-r border-slate-100 text-right font-bold text-slate-700 text-[9.5px] md:text-sm">${fmt(r.kewajiban_angsuran)}</td>
+                <td class="px-2 md:px-3 py-1.5 md:py-2 border-r border-slate-100 text-center text-[9px] md:text-xs">${attrRR(r.status_tabungan || 'Data tabungan tidak tersedia')}</td>`;
+              const savingsCell = CAN_VIEW_RR_SAVINGS
+                ? `<td class="px-2 md:px-4 py-1.5 md:py-2 border-r border-cyan-100 text-right font-bold text-cyan-700 bg-cyan-50/30 text-[9.5px] md:text-sm">${fmt(r.tabungan)}</td>`
+                : '';
 
               // 🔥 ALAMAT FULL TANPA HARDCODE 25 CHAR 🔥
               const alamatLengkap = r.alamat || '-';
@@ -2854,7 +2891,8 @@ mb_render_detail_modal([
                     <td class="px-2 md:px-4 py-1.5 md:py-2 border-r border-blue-100 text-right font-bold text-blue-700 bg-blue-50/30 text-[9.5px] md:text-sm">${fmt(r.os_m1)}</td>
                     <td class="px-2 md:px-4 py-1.5 md:py-2 border-r border-green-100 text-right font-bold text-green-700 bg-green-50/30 text-[9.5px] md:text-sm">${fmt(r.os_curr)}</td>
                     <td class="px-2 md:px-4 py-1.5 md:py-2 border-r border-red-100 text-right font-bold text-red-600 bg-red-50/30 text-[9.5px] md:text-sm">${fmt(r.totung)}</td>
-                    <td class="px-2 md:px-4 py-1.5 md:py-2 border-r border-cyan-100 text-right font-bold text-cyan-700 bg-cyan-50/30 text-[9.5px] md:text-sm">${fmt(r.tabungan)}</td>
+                    ${obligationCells}
+                    ${savingsCell}
                     <td class="px-2 md:px-3 py-1.5 md:py-2 border-r border-slate-100 text-center font-bold text-slate-700 text-[9.5px] md:text-sm">${r.dpd_curr}</td>
                     <td class="px-2 md:px-4 py-1.5 md:py-2 text-center">${badge}</td>
                 </tr>`;
@@ -2885,6 +2923,7 @@ mb_render_detail_modal([
   }
 
   async function downloadExcelFull(evt) {
+      if (!CAN_EXPORT_RR_DETAIL) return;
       const btn = evt?.currentTarget || evt?.target?.closest('button');
       if (!btn) return;
       const txt = btn.innerHTML;
@@ -2899,6 +2938,7 @@ mb_render_detail_modal([
 
           const payload = {
               ...currentDetailParams,
+              export_action: 'detail',
               kode_kankas: kankasModal?.value || null,
               kode_ao: aoModal?.value || null,
               hitung_berdasarkan: getTipeSaldoRR(),
@@ -2909,6 +2949,7 @@ mb_render_detail_modal([
               page: 1,
               limit: exportLimit
           };
+          await authorizeRrExport('can_export_detail');
           const firstRes = await apiCall(API_URL, payload);
           if (Number(firstRes?.status ?? 200) !== 200) throw new Error(firstRes?.message || 'Export gagal');
 
@@ -2943,21 +2984,29 @@ mb_render_detail_modal([
 
           const rowsForExcel = [];
           if(currentMode === 'NORMAL') {
-              rowsForExcel.push([
+               const headers = [
                   'KODE KANTOR', 'NO REKENING', 'NAMA NASABAH', 'ALAMAT', 'NO HP', 'KANKAS',
                   'NAMA AO', 'TGL REALISASI', 'TGL JT', 'STATUS PEMBAYARAN', 'ANGSURAN',
                   'TGL BAYAR', 'PLAFOND', 'TARGET (M-1)', 'ACTUAL (CURR)', 'TOT TUNGGAKAN',
-                  'TABUNGAN', 'DPD', 'STATUS TAGIH'
-              ]);
+                   'KEWAJIBAN POKOK', 'KEWAJIBAN BUNGA', 'KEWAJIBAN ANGSURAN', 'STATUS TABUNGAN'
+               ];
+               if (CAN_VIEW_RR_SAVINGS) headers.push('SALDO TABUNGAN');
+               headers.push('DPD', 'STATUS TAGIH');
+               rowsForExcel.push(headers);
               rows.forEach(r => {
-                  rowsForExcel.push([
+                   const row = [
                       rrDetailOfficeCode(r),
                       rrExcelText(r.no_rekening || ''), rrExcelText(r.nama_nasabah), rrExcelText(r.alamat), rrExcelText(r.no_hp || ''),
                       rrExcelText(r.kankas), rrExcelText(r.nama_ao), rrExcelText(r.tgl_realisasi), rrExcelText(r.tgl_jatuh_tempo), rrExcelText(r.status_pembayaran),
                       Math.round(Number(r.trx_bulan_ini) || 0), getTglBayarRR(r),
                       Math.round(Number(r.jml_pinjaman) || 0), Math.round(Number(r.os_m1) || 0),
-                      Math.round(Number(r.os_curr) || 0), Math.round(Number(r.totung) || 0), Math.round(Number(r.tabungan) || 0), Number(r.dpd_curr) || 0, rrExcelText(r.status_ket)
-                  ]);
+                       Math.round(Number(r.os_curr) || 0), Math.round(Number(r.totung) || 0),
+                       Math.round(Number(r.kewajiban_angsuran_pokok) || 0), Math.round(Number(r.kewajiban_angsuran_bunga) || 0),
+                       Math.round(Number(r.kewajiban_angsuran) || 0), rrExcelText(r.status_tabungan || 'Data tabungan tidak tersedia')
+                   ];
+                   if (CAN_VIEW_RR_SAVINGS) row.push(Math.round(Number(r.tabungan) || 0));
+                   row.push(Number(r.dpd_curr) || 0, rrExcelText(r.status_ket));
+                   rowsForExcel.push(row);
               });
           } else {
               rowsForExcel.push([

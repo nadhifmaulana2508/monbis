@@ -151,7 +151,10 @@ $showDevSsoToggle = defined('APP_ENV')
     try {
       const target = new URL(requestedNextPage, location.origin);
       const basePath = getBasePath();
-      const allowedPrefixes = ['/v2-react/', '/kpi/', `${basePath}/v2-react/`, `${basePath}/kpi/`]
+      const allowedPrefixes = [
+        '/v2-react/', '/v-2/', '/kpi/',
+        `${basePath}/v2-react/`, `${basePath}/v-2/`, `${basePath}/kpi/`,
+      ]
         .map((prefix) => prefix.replace(/\/{2,}/g, '/'));
       const sameOrigin = target.origin === location.origin;
       const localHost = ['localhost', '127.0.0.1'].includes(target.hostname);

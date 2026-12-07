@@ -1,3 +1,11 @@
+<?php
+$pipelinePermissions = (is_array($rbacInitialAccess ?? null)
+    ? ($rbacInitialAccess['permissions']['page:recom_pipelane'] ?? [])
+    : []);
+$pipelineCanExportRekap = !empty($pipelinePermissions['can_export']);
+$pipelineCanExportDetail = !empty($pipelinePermissions['can_export_detail']);
+$pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
+?>
 <style>
   /* Custom Scrollbar */
   .custom-scrollbar::-webkit-scrollbar { height: 8px; width: 8px; }
@@ -24,7 +32,7 @@
   /* Lapis 2 (Sub-Header Lunas/Topup/Retensi) */
   #tabelPipeline thead tr:nth-child(2) th { top: 50px; z-index: 39; height: 42px; }
   
-  /* Lapis 3 (Grand Total - Biru Soft) */
+   /* Lapis 3 (Sub-Header) */
   #tabelPipeline thead tr:nth-child(3) th { 
       top: 92px; z-index: 38; height: 56px; 
       background-color: #dbeafe !important; 
@@ -193,6 +201,7 @@
       background:#f0fdf4;
       color:#047857;
   }
+  #recomPipelaneHeader .jt-breakdown-toggle.hidden { display:none !important; }
   #recomPipelaneHeader .jt-breakdown-toggle svg,
   #recomPipelaneHeader .pipeline-kolek-toggle svg { width:15px; height:15px; flex:0 0 auto; }
   #recomPipelaneHeader .pipeline-kolek-wrap { position:relative; }
@@ -238,17 +247,16 @@
   #tabelPipeline thead tr:first-child th { top:0; height:30px; background:#f1f5f9 !important; }
   #tabelPipeline thead tr:nth-child(2) th { top:30px; height:30px; background:#eff6ff !important; }
   #tabelPipeline thead tr:nth-child(3) th { top:60px; height:30px; z-index:38; background:#eff6ff !important; }
-  #tabelPipeline thead tr:nth-child(4) th { top:90px; height:38px; z-index:38; background:#eff6ff !important; }
   #tabelPipeline tbody td { border-right:1px solid #f1f5f9; border-bottom:1px solid #f1f5f9; color:#334155; background-clip:padding-box; }
   #tabelPipeline tbody tr:nth-child(even) td { background:#fbfdff; }
   #tabelPipeline tbody tr:hover td,
   #tabelPipeline tbody tr:hover td.sticky-left-1,
   #tabelPipeline tbody tr:hover td.sticky-left-2 { background:#eff6ff !important; }
   #tabelPipeline .sticky-left-1 { width:82px; min-width:82px; max-width:82px; }
-  #tabelPipeline .sticky-left-2 { width:180px; min-width:180px; max-width:180px; }
+  #tabelPipeline .sticky-left-2 { width:152px; min-width:152px; max-width:152px; }
   #tabelPipeline .sticky-left-2 { left:68px; }
-  #rowTotalPipelineAtas th { top:90px; height:38px; background:#eff6ff !important; color:#1e40af !important; border-bottom:1px solid #bfdbfe !important; }
-  #rowTotalPipelineAtas th:not(.sticky-left-1):not(.sticky-left-2) { font-weight:500 !important; }
+  #rowTotalPipelineAtas th { height:38px; background:#eff6ff !important; color:#1e40af !important; border-bottom:1px solid #bfdbfe !important; }
+  #rowTotalPipelineAtas th:not(.sticky-left-1):not(.sticky-left-2) { font-weight:800 !important; }
   #rowTotalPipelineAtas th.sticky-left-1,
   #rowTotalPipelineAtas th.sticky-left-2 { z-index:59; background:#eff6ff !important; }
   #rowTotalPipelineAtas.pipeline-total-clickable { cursor:pointer; }
@@ -368,9 +376,9 @@
       #pipelineModalHeader #detailSubTitle { font-size:9px; margin-left:0; }
   }
   #tabelPipeline .sticky-left-1.jt-office-name {
-      width:180px;
-      min-width:180px;
-      max-width:180px;
+      width:152px;
+      min-width:152px;
+      max-width:152px;
   }
   #tabelPipeline .sticky-left-1:not(.jt-office-name) {
       width:68px;
@@ -452,6 +460,123 @@
   #tableExportModal tbody tr:hover td.mod-sticky-1,
   #tableExportModal tbody tr:hover td.mod-sticky-2,
   #tableExportModal tbody tr:hover td.pipeline-mobile-identity { background:#f5f8fb !important; }
+
+  #recomPipelanePage { background:#f5f7fa; }
+  #recomPipelaneHeader {
+      padding:11px 15px;
+      margin-bottom:9px !important;
+      gap:12px;
+      border-color:#dce4ed;
+      border-radius:14px;
+      box-shadow:0 2px 7px rgba(15,23,42,.045);
+  }
+  #recomPipelaneHeader h1 {
+      gap:10px;
+      margin:0;
+      color:#172b45;
+      font-size:23px;
+      font-weight:750;
+      line-height:1.15;
+      letter-spacing:-.025em;
+  }
+  #recomPipelaneHeader .recom-title-icon {
+      display:grid;
+      place-items:center;
+      flex:0 0 42px;
+      width:42px;
+      height:42px;
+      padding:0;
+      border:1px solid rgba(255,255,255,.22);
+      border-radius:11px;
+      background:#2563eb;
+      box-shadow:none;
+  }
+  #recomPipelaneHeader .recom-title-icon svg { width:21px; height:21px; }
+  #recomPipelaneHeader .recom-title-subtitle {
+      margin:3px 0 0;
+      color:#63748a;
+      font-size:11px;
+      line-height:1.4;
+  }
+  #recomPipelaneHeader .jt-breakdown-toggle,
+  #recomPipelaneHeader .pipeline-kolek-toggle {
+      width:38px;
+      height:38px;
+      border-radius:10px;
+      box-shadow:none;
+  }
+  #recomPipelaneHeader .jt-breakdown-toggle:hover,
+  #recomPipelaneHeader .pipeline-kolek-toggle:hover { box-shadow:0 2px 5px rgba(15,23,42,.08); }
+  #recomPipelanePage > #recomPipelaneTableCard {
+      border-color:#dfe6ee;
+      border-radius:12px;
+      box-shadow:0 1px 4px rgba(15,23,42,.035);
+  }
+  #tabelPipeline thead th {
+      padding-top:3px;
+      padding-bottom:3px;
+      border-right-color:#e4e9f0 !important;
+      border-bottom-color:#dbe3ec !important;
+      letter-spacing:.02em;
+  }
+  #tabelPipeline thead tr:first-child th { top:0; height:20px; z-index:40; background:#f3f6fa !important; }
+  #tabelPipeline thead tr:nth-child(2) th { top:var(--pipeline-head-row-2-top,20px); height:20px; z-index:39; background:#edf3fa !important; }
+  #tabelPipeline thead tr:nth-child(3) th { top:var(--pipeline-head-row-3-top,40px); height:20px; z-index:38; background:#f7f9fc !important; }
+  #tabelPipeline .sticky-left-2 { left:var(--pipeline-sticky-code-width,68px) !important; }
+  #rowTotalPipelineAtas th {
+      position:sticky !important;
+      top:var(--pipeline-head-total-top,60px) !important;
+      z-index:30 !important;
+      height:28px;
+      background:#edf3f9 !important;
+      color:#33475f !important;
+      font-weight:800 !important;
+      border-bottom:1px solid #d6e0eb !important;
+      box-shadow:0 4px 8px rgba(15,23,42,.05);
+  }
+  #rowTotalPipelineAtas th.sticky-left-1,
+  #rowTotalPipelineAtas th.sticky-left-2 {
+      position:sticky !important;
+      background:#edf3f9 !important;
+      z-index:80 !important;
+  }
+  #rowTotalPipelineAtas th.sticky-left-1 { left:0 !important; }
+  #rowTotalPipelineAtas th.sticky-left-2 { left:var(--pipeline-sticky-code-width,68px) !important; }
+  :root[data-monbis-theme="dark"] #rowTotalPipelineAtas th,
+  :root[data-monbis-theme="dark"] #rowTotalPipelineAtas th.sticky-left-1,
+  :root[data-monbis-theme="dark"] #rowTotalPipelineAtas th.sticky-left-2 {
+      background:#1b2638 !important;
+      color:#f4f4f5 !important;
+      border-color:#475569 !important;
+      box-shadow:0 4px 8px rgba(0,0,0,.18);
+  }
+  #tabelPipeline tbody td.pipeline-amount-col,
+  #tabelPipeline thead th.pipeline-amount-col {
+      text-align:right !important;
+      padding-right:11px !important;
+  }
+  #tabelPipeline tbody td.pipeline-amount-col { color:#26384d !important; font-weight:600; }
+  #tabelPipeline tbody td { border-color:#edf1f6 !important; }
+  #tabelPipeline tbody tr:nth-child(even) td { background:#fafbfd; }
+  #tabelPipeline tbody tr:hover td,
+  #tabelPipeline tbody tr:hover td.sticky-left-1,
+  #tabelPipeline tbody tr:hover td.sticky-left-2 { background:#f0f6fc !important; }
+  @media (max-width:767px) {
+      #recomPipelaneHeader { padding:8px 9px; gap:8px; border-radius:11px; }
+      #recomPipelaneHeader h1 { gap:8px; font-size:15px; }
+      #recomPipelaneHeader .recom-title-icon { flex-basis:32px; width:32px; height:32px; border-radius:9px; }
+      #recomPipelaneHeader .recom-title-icon svg { width:17px; height:17px; }
+      #recomPipelaneHeader .recom-title-subtitle { max-width:240px; font-size:9px; }
+      #recomPipelaneHeader .jt-breakdown-toggle,
+      #recomPipelaneHeader .pipeline-kolek-toggle { width:34px; height:34px; }
+      #tabelPipeline thead th { padding-top:2px; padding-bottom:2px; }
+      #tabelPipeline thead tr:first-child th { height:18px; }
+      #tabelPipeline thead tr:nth-child(2) th { height:18px; }
+      #tabelPipeline thead tr:nth-child(3) th { height:18px; }
+      #rowTotalPipelineAtas th { height:25px; }
+      #tabelPipeline tbody td.pipeline-amount-col,
+      #tabelPipeline thead th.pipeline-amount-col { padding-right:7px !important; }
+  }
 </style>
 
 <div id="recomPipelanePage" class="pipeline-page jt-page max-w-[1920px] mx-auto px-2 md:px-4 py-3 md:py-6 h-[calc(100vh-80px)] flex flex-col bg-slate-50 font-sans text-slate-800 overflow-hidden">
@@ -460,10 +585,10 @@
       
       <div class="recom-title-copy jt-title-copy flex flex-col gap-1 shrink-0">
           <h1 class="text-lg md:text-2xl font-bold text-slate-800 flex items-center gap-2 mb-0.5">
-              <span class="p-1.5 md:p-2 bg-blue-600 rounded-lg text-white shadow-sm">
-                  <svg class="w-4 h-4 md:w-5 md:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 10h18M7 15h1m4 0h1m-7 4h12a3 3 0 003-3V8a3 3 0 00-3-3H6a3 3 0 00-3 3v8a3 3 0 003 3z"></path></svg>
+              <span class="recom-title-icon p-1.5 md:p-2 bg-blue-600 rounded-lg text-white shadow-sm">
+                  <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="6" r="2"></circle><circle cx="19" cy="12" r="2"></circle><circle cx="12" cy="18" r="2"></circle><path d="m6.5 10.7 4-3.4m3 0 4 3.4m0 2.6-4 3.4m-3 0-4-3.4"></path></svg>
               </span>
-              <span>Pipelane Kredit</span>
+              <span>Rekomendasi Pipeline</span>
               <button type="button" onclick="openInfoModal()" class="recom-info-btn jt-info-btn" title="Informasi Status" aria-label="Buka informasi status pipeline">i
               </button>
           </h1>
@@ -489,7 +614,7 @@
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5"><circle cx="11" cy="11" r="7"></circle><line x1="21" y1="21" x2="16.65" y2="16.65"></line></svg>
                   <span class="ml-1.5 text-sm font-bold uppercase tracking-wider hidden sm:inline">CARI</span>
               </button>
-              <button type="button" onclick="exportExcelRekapPipeline()" class="btn-icon bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg px-3 md:px-4 h-full shadow-sm" title="Download Excel">
+              <button type="button" onclick="exportExcelRekapPipeline(event)" <?= $pipelineCanExportRekap ? '' : 'hidden' ?> class="<?= $pipelineCanExportRekap ? '' : 'hidden ' ?>btn-icon bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg px-3 md:px-4 h-full shadow-sm" title="Download Excel">
                   <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
               </button>
           </div>
@@ -508,7 +633,7 @@
                   <label class="pipeline-kolek-menu__option"><input type="checkbox" id="recomPipelaneKolekDP" value="DP" onchange="handlePipelineKolekChange()"> <span>DP</span></label>
               </div>
           </div>
-          <button type="button" onclick="exportExcelRekapPipeline()" class="btn-icon jt-download-btn bg-emerald-600 hover:bg-emerald-700 text-white h-[34px] md:h-[38px] w-[34px] md:w-[38px] rounded-lg shadow-sm" title="Download Excel" aria-label="Download Excel">
+          <button type="button" onclick="exportExcelRekapPipeline(event)" <?= $pipelineCanExportRekap ? '' : 'hidden' ?> class="<?= $pipelineCanExportRekap ? '' : 'hidden ' ?>btn-icon jt-download-btn bg-emerald-600 hover:bg-emerald-700 text-white h-[34px] md:h-[38px] w-[34px] md:w-[38px] rounded-lg shadow-sm" title="Download Excel" aria-label="Download Excel">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
           </button>
       </div>
@@ -592,7 +717,7 @@
                 <option value="">Semua AO</option>
             </select>
 
-            <button onclick="downloadExcelDetail(event)" class="btn-icon bg-emerald-600 hover:bg-emerald-700 text-white w-[34px] md:w-10 h-[34px] md:h-10 rounded-lg shadow-sm shrink-0" title="Download Excel" aria-label="Download Excel">
+            <button onclick="downloadExcelDetail(event)" <?= $pipelineCanExportDetail ? '' : 'hidden' ?> class="<?= $pipelineCanExportDetail ? '' : 'hidden ' ?>btn-icon bg-emerald-600 hover:bg-emerald-700 text-white w-[34px] md:w-10 h-[34px] md:h-10 rounded-lg shadow-sm shrink-0" title="Download Excel" aria-label="Download Excel">
                 <svg class="w-4 h-4 md:w-5 md:h-5" fill="none" stroke="currentColor" stroke-width="2.5" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
             </button>
             <button onclick="closeModal()" class="w-[34px] md:w-10 h-[34px] md:h-10 flex items-center justify-center rounded-xl bg-slate-200 hover:bg-red-500 hover:text-white text-slate-600 transition font-bold text-xl md:text-2xl leading-none shrink-0">&times;</button>
@@ -621,6 +746,12 @@
                     <th class="px-4 py-4 border-b border-r border-slate-300 w-[130px] text-right">PLAFON AWAL</th>
                     <th class="px-3 py-4 border-b border-r border-slate-300 w-[120px] text-center">TANGGAL JT</th>
                     <th class="px-4 py-4 border-b border-r border-blue-300 w-[130px] text-right bg-blue-50 text-blue-900">SISA OS</th>
+                    <th class="px-3 py-4 border-b border-r border-slate-300 w-[125px] text-right">KEWAJIBAN POKOK</th>
+                    <th class="px-3 py-4 border-b border-r border-slate-300 w-[125px] text-right">KEWAJIBAN BUNGA</th>
+                    <th class="px-3 py-4 border-b border-r border-slate-300 w-[135px] text-right">TOTAL KEWAJIBAN</th>
+                    <?php if ($pipelineCanViewSavings): ?>
+                    <th class="px-3 py-4 border-b border-r border-slate-300 w-[130px] text-right">SALDO TABUNGAN</th>
+                    <?php endif; ?>
                     <th class="px-4 py-4 border-b border-r border-slate-300 w-[140px] text-center">STATUS</th>
                     <th class="px-4 py-4 border-b border-r border-emerald-300 w-[140px] text-right bg-emerald-50 text-emerald-900">NOMINAL BARU</th>
                     <th class="px-3 py-4 border-b border-slate-300 w-[90px] text-center">AKSI</th>
@@ -646,6 +777,9 @@
   const API_URL  = './api/pipelane/'; 
   const API_KODE = './api/kode/'; 
   const API_DATE = './api/date/';
+  const CAN_EXPORT_PIPELINE_REKAP = <?= json_encode($pipelineCanExportRekap) ?>;
+  const CAN_EXPORT_PIPELINE_DETAIL = <?= json_encode($pipelineCanExportDetail) ?>;
+  const CAN_VIEW_PIPELINE_SAVINGS = <?= json_encode($pipelineCanViewSavings) ?>;
   const nf = new Intl.NumberFormat('id-ID');
   const fmt = n => nf.format(Math.round(Number(n||0)));
   const pipelineOfficeCode = row => row?.kode_cabang ?? row?.kode_kantor ?? row?.group_code ?? '';
@@ -688,7 +822,7 @@
   }
 
   function isBranchPipelineScope() {
-      return !!selectedPipelineOffice();
+      return !!normalizePipelineOffice(pipelineAreaValue());
   }
 
   function getPipelineBreakdown() {
@@ -850,6 +984,26 @@
       return await res.json();
   }
 
+  function syncPipelineStickyOffsets() {
+      const table = document.getElementById('tabelPipeline');
+      const rows = table?.tHead?.rows;
+      if (!table || !rows || rows.length < 3) return;
+      const heights = Array.from(rows).slice(0, 3).map(row => row.getBoundingClientRect().height);
+      const row1 = heights[0] || 0;
+      const row2 = heights[1] || 0;
+      const total = row1 + row2 + (heights[2] || 0);
+      table.style.setProperty('--pipeline-head-row-2-top', `${row1}px`);
+      table.style.setProperty('--pipeline-head-row-3-top', `${row1 + row2}px`);
+      table.style.setProperty('--pipeline-head-total-top', `${total}px`);
+      const codeHeader = table.querySelector('thead th.jt-code-col');
+      const codeWidth = codeHeader && getComputedStyle(codeHeader).display !== 'none'
+          ? codeHeader.getBoundingClientRect().width
+          : 0;
+      table.style.setProperty('--pipeline-sticky-code-width', `${codeWidth}px`);
+  }
+
+  window.addEventListener('resize', () => requestAnimationFrame(syncPipelineStickyOffsets), { passive:true });
+
   // --- SETUP HEADER REKAP UTAMA: mengikuti tabel Jatuh Tempo Kredit ---
   function setupHeaderPipeline(userKode) {
       const th = document.getElementById('headPipeline');
@@ -860,7 +1014,7 @@
       const colGroup = document.getElementById('pipelineColGroup');
       if (colGroup) {
           const codeHiddenOnMobile = showCode && window.innerWidth < 768;
-          const widths = showCode && !codeHiddenOnMobile ? [68, 180] : [codeHiddenOnMobile ? 135 : 180];
+          const widths = showCode && !codeHiddenOnMobile ? [68, 152] : [codeHiddenOnMobile ? 135 : 152];
           widths.push(32, 100, 32, 100, 60, 32, 100, 32, 100, 32, 100, 32, 100);
           colGroup.innerHTML = widths.map(width => `<col style="width:${width}px">`).join('');
       }
@@ -896,7 +1050,9 @@
               <th class="pipeline-head-ret pipeline-noa-col text-center border-r border-b">NOA</th>
               <th class="pipeline-head-ret pipeline-amount-col text-right border-r border-b">NOMINAL</th>
           </tr>
-          <tr id="rowTotalPipelineAtas"></tr>`;
+          <tr id="rowTotalPipelineAtas"></tr>
+          `;
+      requestAnimationFrame(syncPipelineStickyOffsets);
   }
 
   // --- FETCH REKAP UTAMA ---
@@ -980,11 +1136,11 @@
               if (showCode) {
                   rowHtml += `
                     <td class="sticky-left-1 px-3 py-2 border-r border-slate-100 font-mono text-slate-500 text-center hidden sm:table-cell bg-white group-hover:bg-slate-50 shadow-[inset_-1px_0_0_#e2e8f0] z-20 text-sm">${kodeK}</td>
-                    <td class="sticky-left-2 px-4 py-2 border-r border-slate-100 font-semibold text-slate-700 text-left truncate bg-white group-hover:bg-slate-50 shadow-[inset_-1px_0_0_#e2e8f0] z-20 text-sm" title="${namaK}">${namaK}</td>
+                    <td class="sticky-left-2 px-3 py-2 border-r border-slate-100 font-semibold text-slate-700 text-left truncate bg-white group-hover:bg-slate-50 shadow-[inset_-1px_0_0_#e2e8f0] z-20 text-sm" title="${namaK}">${namaK}</td>
                   `;
               } else {
                   rowHtml += `
-                    <td class="sticky-left-1 jt-office-name px-4 py-2 border-r border-slate-100 font-semibold text-slate-700 text-left truncate bg-white group-hover:bg-slate-50 shadow-[inset_-1px_0_0_#e2e8f0] z-20 text-sm" title="${namaK}">${namaK}</td>
+                    <td class="sticky-left-1 jt-office-name px-3 py-2 border-r border-slate-100 font-semibold text-slate-700 text-left truncate bg-white group-hover:bg-slate-50 shadow-[inset_-1px_0_0_#e2e8f0] z-20 text-sm" title="${namaK}">${namaK}</td>
                   `;
               }
 
@@ -1009,15 +1165,15 @@
 
           const pctTotal = T.tgt_nom > 0 ? ((T.sdh_nom / T.tgt_nom) * 100).toFixed(2).replace('.', ',') : '0,00';
 
-          // Inject Grand Total ke Bawah Thead
+          // Total berada di baris thead agar menempel bersama header saat tabel digulir.
           if (showCode) {
               trTot.innerHTML = `
                   <th class="sticky-left-1 px-3 border-r border-blue-200 text-center text-blue-900 hidden sm:table-cell bg-[#eff6ff]">-</th>
-                  <th class="sticky-left-2 px-4 border-r border-blue-200 text-left text-blue-900 uppercase tracking-widest font-extrabold text-sm md:text-base bg-[#eff6ff]">TOTAL </th>
+                  <th class="sticky-left-2 px-3 border-r border-blue-200 text-left text-blue-900 uppercase tracking-widest font-extrabold text-sm md:text-base bg-[#eff6ff]">TOTAL </th>
               `;
           } else {
               trTot.innerHTML = `
-                  <th class="sticky-left-1 jt-office-name px-4 border-r border-blue-200 text-left text-blue-900 uppercase tracking-widest font-extrabold text-sm md:text-base bg-[#eff6ff]">TOTAL </th>
+      <th class="sticky-left-1 jt-office-name px-3 border-r border-blue-200 text-left text-blue-900 uppercase tracking-widest font-extrabold text-sm md:text-base bg-[#eff6ff]">TOTAL </th>
               `;
           }
 
@@ -1036,6 +1192,7 @@
               <th class="pipeline-total-drop pipeline-noa-col text-center border-r align-middle">${fmtOrDash(T.drop_noa)}</th>
               <th class="pipeline-total-drop pipeline-amount-col text-right align-middle">${fmtOrDash(T.drop_nom)}</th>
           `;
+          requestAnimationFrame(syncPipelineStickyOffsets);
 
           if (trTot.children.length > 0) {
               const totalScope = selectedPipelineOffice() || '';
@@ -1062,26 +1219,49 @@
   }
 
   // --- EXPORT EXCEL REKAP UTAMA ---
-  window.exportExcelRekapPipeline = function() {
-      if(!rekapDataCache || rekapDataCache.length === 0) return alert("Tidak ada data rekap untuk didownload.");
+  window.exportExcelRekapPipeline = async function(event) {
+      if (!CAN_EXPORT_PIPELINE_REKAP) return alert('Anda tidak memiliki izin ekspor rekap.');
+      if (!rekapDataCache || rekapDataCache.length === 0) return alert('Tidak ada data rekap untuk didownload.');
 
-      const breakdown = getPipelineBreakdown();
-      const codeTitle = breakdown === 'AO' ? 'Kode AO' : breakdown === 'KANKAS' ? 'Kode Kankas' : 'Kode';
-      const nameTitle = breakdown === 'AO' ? 'Nama AO Kredit' : breakdown === 'KANKAS' ? 'Nama Kankas' : 'Nama Kantor';
-      let csv = `${codeTitle}\t${nameTitle}\tPotensi Kredit NOA\tPotensi Kredit Plafon\tRefinancing / Top Up NOA\tRefinancing / Top Up Plafon\t%\tLunas NOA\tLunas Plafon\tNominal <= 50% NOA\tNominal <= 50% Nominal\tNominal > 50% NOA\tNominal > 50% Nominal\tDrop NOA\tDrop Plafon\n`;
-      
-      rekapDataCache.forEach(r => {
-          const code = breakdown === 'CABANG' ? r.kode_cabang : (r.group_code || '');
-          const name = breakdown === 'CABANG' ? (r.nama_kantor || '') : (r.group_label || code);
-          const pct = Number(r.plafon_closing || 0) > 0 ? (Number(r.nominal_sudah || 0) / Number(r.plafon_closing) * 100).toFixed(2).replace('.', ',') + '%' : '0,00%';
-          csv += `'${code}\t${name}\t${r.noa_target}\t${Math.round(r.plafon_closing)}\t${r.noa_sudah}\t${Math.round(r.nominal_sudah)}\t${pct}\t${r.noa_lunas}\t${Math.round(r.nominal_lunas)}\t${r.noa_topup}\t${Math.round(r.os_topup)}\t${r.noa_retensi}\t${Math.round(r.os_retensi)}\t${r.noa_drop}\t${Math.round(r.os_drop)}\n`;
-      });
+      const button = event?.currentTarget;
+      if (button) button.disabled = true;
+      try {
+          const breakdown = getPipelineBreakdown();
+          const reqCabang = selectedPipelineOffice();
+          const json = await apiCall(API_URL, {
+              type: 'rekap_pipeline',
+              export_action: 'rekap',
+              closing_date: document.getElementById('closing_date').value,
+              harian_date: document.getElementById('harian_date').value,
+              tahun_jt: document.getElementById('tahun_jt').value,
+              kode_kantor: reqCabang,
+              korwil: selectedPipelineKorwil(),
+              breakdown_by: breakdown,
+              kolektibilitas: state.kolektibilitas
+          });
+          if (Number(json?.status || 0) >= 400) throw new Error(json.message || 'Ekspor rekap tidak diizinkan.');
+          const rows = Array.isArray(json.data) ? json.data : [];
+          const codeTitle = breakdown === 'AO' ? 'Kode AO' : breakdown === 'KANKAS' ? 'Kode Kankas' : 'Kode';
+          const nameTitle = breakdown === 'AO' ? 'Nama AO Kredit' : breakdown === 'KANKAS' ? 'Nama Kankas' : 'Nama Kantor';
+          let csv = `${codeTitle}\t${nameTitle}\tPotensi Kredit NOA\tPotensi Kredit Plafon\tRefinancing / Top Up NOA\tRefinancing / Top Up Plafon\t%\tLunas NOA\tLunas Plafon\tNominal <= 50% NOA\tNominal <= 50% Nominal\tNominal > 50% NOA\tNominal > 50% Nominal\tDrop NOA\tDrop Plafon\n`;
 
-      const blob = new Blob([csv], { type: 'application/vnd.ms-excel' });
-      const a = document.createElement('a');
-      a.href = window.URL.createObjectURL(blob);
-      a.download = `Rekomendasi_Pipeline_Kredit_${document.getElementById("tahun_jt").value}.xls`; 
-      a.click();
+          rows.forEach(r => {
+              const code = breakdown === 'CABANG' ? r.kode_cabang : (r.group_code || '');
+              const name = breakdown === 'CABANG' ? (r.nama_kantor || '') : (r.group_label || code);
+              const pct = Number(r.plafon_closing || 0) > 0 ? (Number(r.nominal_sudah || 0) / Number(r.plafon_closing) * 100).toFixed(2).replace('.', ',') + '%' : '0,00%';
+              csv += `'${code}\t${name}\t${r.noa_target}\t${Math.round(r.plafon_closing)}\t${r.noa_sudah}\t${Math.round(r.nominal_sudah)}\t${pct}\t${r.noa_lunas}\t${Math.round(r.nominal_lunas)}\t${r.noa_topup}\t${Math.round(r.os_topup)}\t${r.noa_retensi}\t${Math.round(r.os_retensi)}\t${r.noa_drop}\t${Math.round(r.os_drop)}\n`;
+          });
+
+          const blob = new Blob([csv], { type: 'application/vnd.ms-excel' });
+          const a = document.createElement('a');
+          a.href = window.URL.createObjectURL(blob);
+          a.download = `Rekomendasi_Pipeline_${document.getElementById('tahun_jt').value}.xls`;
+          a.click();
+      } catch (error) {
+          alert(error.message || 'Gagal memverifikasi izin ekspor rekap.');
+      } finally {
+          if (button) button.disabled = false;
+      }
   }
 
   // --- MODAL DETAIL NASABAH ---
@@ -1157,7 +1337,8 @@
           const aoList = json.data?.list_ao || [];
 
           let totBaru = 0, totBaseLunasSudah = 0;
-          let t_plafon_awal = 0, t_sisa_os = 0, t_nom_baru = 0; 
+          let t_plafon_awal = 0, t_sisa_os = 0, t_nom_baru = 0;
+          let t_kewajiban_pokok = 0, t_kewajiban_bunga = 0, t_kewajiban = 0, t_saldo_tabungan = 0;
 
           rows.forEach(r => {
               const isClear = r.status_ket.toUpperCase().includes("SUDAH") || r.status_ket.toUpperCase() === "LUNAS" || r.status_ket.toUpperCase() === "LUNAS (POTENSI)";
@@ -1168,6 +1349,12 @@
               t_plafon_awal += parseFloat(r.plafon_awal||0);
               if(!isClear) t_sisa_os += parseFloat(r.os_actual||0);
               t_nom_baru += parseFloat(r.plafon_baru||0);
+              t_kewajiban_pokok += Number(r.kewajiban_angsuran_pokok || 0);
+              t_kewajiban_bunga += Number(r.kewajiban_angsuran_bunga || 0);
+              t_kewajiban += Number(r.kewajiban_angsuran || 0);
+              if (CAN_VIEW_PIPELINE_SAVINGS && r.saldo_tabungan !== null && r.saldo_tabungan !== undefined) {
+                  t_saldo_tabungan += Number(r.saldo_tabungan || 0);
+              }
           });
           const pctBaru = totBaseLunasSudah > 0 ? ((totBaru / totBaseLunasSudah) * 100).toFixed(2) : 0;
 
@@ -1192,7 +1379,7 @@
           }
 
           if(rows.length === 0) {
-              tb.innerHTML = `<tr><td colspan="13" class="text-center py-20 text-slate-400 italic text-base">Tidak ada data nasabah.</td></tr>`;
+              tb.innerHTML = `<tr><td colspan="${16 + (CAN_VIEW_PIPELINE_SAVINGS ? 1 : 0)}" class="text-center py-20 text-slate-400 italic text-base">Tidak ada data nasabah.</td></tr>`;
               document.getElementById('pageInfo').innerText = '0 Data';
               return;
           }
@@ -1214,6 +1401,10 @@
               <th class="px-4 border-r border-b border-blue-200 text-right font-mono font-bold text-sm text-blue-900 bg-[#eff6ff]">${fmt(t_plafon_awal)}</th>
               <th class="px-3 border-r border-b border-blue-200 text-center bg-[#eff6ff]">-</th>
               <th class="px-4 border-r border-b border-blue-300 text-right font-mono font-bold text-sm text-blue-900 bg-blue-100/50">${fmt(t_sisa_os)}</th>
+              <th class="px-3 border-r border-b border-blue-200 text-right font-mono font-bold bg-[#eff6ff]">${fmt(t_kewajiban_pokok)}</th>
+              <th class="px-3 border-r border-b border-blue-200 text-right font-mono font-bold bg-[#eff6ff]">${fmt(t_kewajiban_bunga)}</th>
+              <th class="px-3 border-r border-b border-blue-200 text-right font-mono font-bold bg-[#eff6ff]">${fmt(t_kewajiban)}</th>
+              ${CAN_VIEW_PIPELINE_SAVINGS ? `<th class="px-3 border-r border-b border-blue-200 text-right font-mono font-bold bg-[#eff6ff]">${fmt(t_saldo_tabungan)}</th>` : ''}
               <th class="px-4 border-r border-b border-blue-200 text-center bg-[#eff6ff]">-</th>
               <th class="px-4 border-r border-b border-blue-200 text-right font-mono font-bold text-sm text-emerald-800 bg-emerald-50/50">${fmt(t_nom_baru)}</th>
               <th class="px-3 border-b border-blue-200 text-center bg-[#eff6ff]">-</th>
@@ -1288,6 +1479,10 @@
                     <td class="px-4 py-2 text-right font-medium text-sm text-slate-600 border-r border-slate-100">${fmt(r.plafon_awal)}</td>
                     <td class="px-3 py-2 text-center border-r border-slate-100">${strJt}</td>
                     <td class="px-4 py-2 text-right font-mono font-bold text-sm text-blue-700 bg-blue-50/30 border-r border-blue-100">${sisaOsVisual}</td>
+                    <td class="px-3 py-2 text-right font-mono text-sm border-r border-slate-100">${fmt(r.kewajiban_angsuran_pokok)}</td>
+                    <td class="px-3 py-2 text-right font-mono text-sm border-r border-slate-100">${fmt(r.kewajiban_angsuran_bunga)}</td>
+                    <td class="px-3 py-2 text-right font-mono font-bold text-sm border-r border-slate-100">${fmt(r.kewajiban_angsuran)}</td>
+                    ${CAN_VIEW_PIPELINE_SAVINGS ? `<td class="px-3 py-2 text-right font-mono text-sm border-r border-slate-100">${r.saldo_tabungan == null ? '-' : fmt(r.saldo_tabungan)}</td>` : ''}
                     <td class="px-4 py-2 text-center border-r border-slate-100"><span class="inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] md:text-xs font-bold uppercase tracking-widest border ${badgeClass}">${displayStatus}</span></td>
                     <td class="px-4 py-2 text-right bg-emerald-50/30 border-r border-slate-100">${nomBaru}</td>
                     <td class="px-3 py-2 text-center">${btnAksi}</td>
@@ -1303,6 +1498,7 @@
 
   // --- EXPORT EXCEL DETAIL ---
   window.downloadExcelDetail = async function(event) {
+      if (!CAN_EXPORT_PIPELINE_DETAIL) return alert('Anda tidak memiliki izin ekspor detail.');
       const btn = event?.target?.closest('button') || document.querySelector('#modalDetail button[title="Download Excel"]');
       if (!btn) return;
       const txt = btn.innerHTML;
@@ -1312,6 +1508,7 @@
       try {
           const payload = {
               type: 'detail_pipeline',
+              export_action: 'detail',
               closing_date: document.getElementById('closing_date').value,
               harian_date: document.getElementById('harian_date').value,
               tahun_jt: document.getElementById('tahun_jt').value,
@@ -1319,13 +1516,17 @@
               page: 1, limit: 10000 
           };
           const json = await apiCall(API_URL, payload);
+          if (Number(json?.status || 0) >= 400) throw new Error(json.message || 'Ekspor detail tidak diizinkan.');
           let rows = json.data?.data || [];
           
           if(rows.length===0) { alert('Data kosong'); btn.innerHTML=txt; btn.disabled=false; return; }
 
           rows.sort((a, b) => new Date(a.tgl_jatuh_tempo) - new Date(b.tgl_jatuh_tempo));
 
-          let csv = "No Rekening\tNama Nasabah\tNama Produk\tAlamat\tNo HP\tKankas\tNama AO\tPlafon Awal\tTgl JT\tSisa OS\tStatus\tTgl Realisasi Baru\tNominal Baru\n";
+          const headers = ['No Rekening', 'Nama Nasabah', 'Nama Produk', 'Alamat', 'No HP', 'Kankas', 'Nama AO', 'Plafon Awal', 'Tgl JT', 'Sisa OS', 'Kewajiban Pokok', 'Kewajiban Bunga', 'Total Kewajiban Angsuran'];
+          if (CAN_VIEW_PIPELINE_SAVINGS) headers.push('Saldo Tabungan');
+          headers.push('Status', 'Tgl Realisasi Baru', 'Nominal Baru');
+          let csv = headers.join('\t') + '\n';
           rows.forEach(r => {
               const isClear = r.status_ket.toUpperCase().includes("SUDAH") || r.status_ket.toUpperCase() === "LUNAS" || r.status_ket.toUpperCase() === "LUNAS (POTENSI)";
               const sisaOsEx = isClear ? 0 : Math.round(r.os_actual);
@@ -1334,17 +1535,24 @@
               const kankasEx = r.nama_kankas || r.kankas || '-';
               const productEx = r.nama_produk || (r.kode_produk_lama ? `PRODUK ${r.kode_produk_lama}` : '-');
 
-              csv += `'${r.no_rekening}\t${r.nama_nasabah}\t${productEx}\t${alamatEx}\t'${hpEx}\t${kankasEx}\t${r.nama_ao}\t${Math.round(r.plafon_awal)}\t${r.tgl_jatuh_tempo}\t${sisaOsEx}\t${r.status_ket}\t${r.tgl_baru||'-'}\t${Math.round(r.plafon_baru||0)}\n`;
+              const values = [
+                  `'${r.no_rekening}`, r.nama_nasabah, productEx, alamatEx, `'${hpEx}`, kankasEx, r.nama_ao,
+                  Math.round(r.plafon_awal), r.tgl_jatuh_tempo, sisaOsEx,
+                  Math.round(r.kewajiban_angsuran_pokok || 0), Math.round(r.kewajiban_angsuran_bunga || 0), Math.round(r.kewajiban_angsuran || 0)
+              ];
+              if (CAN_VIEW_PIPELINE_SAVINGS) values.push(r.saldo_tabungan == null ? '-' : Math.round(r.saldo_tabungan));
+              values.push(r.status_ket, r.tgl_baru || '-', Math.round(r.plafon_baru || 0));
+              csv += values.join('\t') + '\n';
           });
 
           const blob = new Blob([csv], { type: 'application/vnd.ms-excel' });
           const url = window.URL.createObjectURL(blob);
           const a = document.createElement('a');
           a.href = url;
-          a.download = `Detail_Pipeline_JT_${state.cabang}.xls`;
+          a.download = `Detail_Rekomendasi_Pipeline_${state.cabang}.xls`;
           document.body.appendChild(a); a.click(); document.body.removeChild(a);
 
-      } catch(e) { alert('Gagal export'); } finally { btn.innerHTML=txt; btn.disabled=false; }
+      } catch(e) { alert(e.message || 'Gagal export'); } finally { btn.innerHTML=txt; btn.disabled=false; }
   }
 
   function closeModal() { 

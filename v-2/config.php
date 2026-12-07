@@ -12,7 +12,7 @@ return [
     'api_base_url' => '',     // contoh: https://monbis.bkkjateng.co.id/api
     'auth_base_url' => '',    // contoh: https://monbis.bkkjateng.co.id
     // Fallback resmi jika FE dijalankan di dua lingkungan ini.
-    'local_backend_base_url' => 'http://localhost/report-dpk',
+    'local_backend_base_url' => '', // Otomatis mengikuti folder aplikasi, misalnya /report-dpk atau /monbis.
     'server_backend_base_url' => 'https://monbis.bkkjateng.co.id',
     'page_auth' => true,
 ];

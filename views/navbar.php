@@ -1418,7 +1418,7 @@ if (is_array($rbacInitialAccess ?? null)) {
           
           <a href="migrasi_bucket_sc" class="block px-2 py-2 text-[11px] truncate text-slate-600 rounded-md hover:text-blue-600 hover:bg-blue-50">Migrasi Soft Collection</a>
           
-          <a href="recom_pipelane" class="block px-2 py-2 text-[11px] truncate text-slate-600 rounded-md hover:text-blue-600 hover:bg-blue-50">Rekomendasi Pipelane AO Kredit</a>
+          <a href="recom_pipelane" class="block px-2 py-2 text-[11px] truncate text-slate-600 rounded-md hover:text-blue-600 hover:bg-blue-50">Rekomendasi Pipeline</a>
           <a href="jatuh_tempo" class="block px-2 py-2 text-[11px] truncate text-slate-600 rounded-md hover:text-blue-600 hover:bg-blue-50">Jatuh Tempo Kredit</a>
         </div>
       </div>
@@ -1444,6 +1444,36 @@ if (is_array($rbacInitialAccess ?? null)) {
           <a href="otp_bucket_fe" class="block px-2 py-2 text-[11px] truncate text-slate-600 rounded-md hover:text-blue-600 hover:bg-blue-50">Otp Bucket FE (31-90)</a>
         </div>
       </div>
+
+      <!-- Parent Proyeksi -->
+      <?php if (!empty($rbacInitialAccess['permissions']['page:komitmen_dashboard']['can_view']) || !empty($rbacInitialAccess['permissions']['page:komitmen_target']['can_view']) || !empty($rbacInitialAccess['permissions']['page:simulasi_proyeksi']['can_view']) || !empty($rbacInitialAccess['permissions']['page:rekap_proyeksi']['can_view'])): ?>
+      <div class="accordion-group">
+        <button class="accordion-btn w-full flex items-center justify-between px-3 py-2.5 text-slate-700 rounded-lg hover:bg-slate-100 font-medium transition-colors whitespace-nowrap focus:outline-none">
+          <div class="flex items-center shrink-0">
+            <svg class="w-6 h-6 shrink-0 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" d="M4 19V5m0 14h16M8 15l3-4 3 2 5-7"></path></svg>
+            <span class="ml-3 opacity-100 md:opacity-0 md:group-hover:opacity-100 transition-opacity duration-300">Proyeksi</span>
+          </div>
+          <svg class="caret w-4 h-4 shrink-0 transition-transform text-slate-400 opacity-100 md:opacity-0 md:group-hover:opacity-100" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
+        </button>
+        <div class="accordion-content hidden pl-[3.25rem] pr-2 py-1 space-y-1">
+          <?php if (!empty($rbacInitialAccess['permissions']['page:simulasi_proyeksi']['can_view'])): ?>
+            <a href="form_komitmen_proyeksi?new_simulation=1" data-rbac-feature="page:simulasi_proyeksi" class="block px-2 py-2 text-[11px] truncate text-slate-600 rounded-md hover:text-blue-600 hover:bg-blue-50">Form Komitmen Proyeksi</a>
+          <?php endif; ?>
+          <?php if (!empty($rbacInitialAccess['permissions']['page:komitmen_dashboard']['can_view'])): ?>
+            <a href="komitmen_dashboard" data-rbac-feature="page:komitmen_dashboard" class="block px-2 py-2 text-[11px] truncate text-slate-600 rounded-md hover:text-blue-600 hover:bg-blue-50">Dashboard Komitmen</a>
+          <?php endif; ?>
+          <?php if (!empty($rbacInitialAccess['permissions']['page:komitmen_target']['can_view'])): ?>
+            <a href="komitmen_target" data-rbac-feature="page:komitmen_target" class="block px-2 py-2 text-[11px] truncate text-slate-600 rounded-md hover:text-blue-600 hover:bg-blue-50">Target RR &amp; NPL</a>
+          <?php endif; ?>
+          <?php if (!empty($rbacInitialAccess['permissions']['page:simulasi_proyeksi']['can_view'])): ?>
+            <a href="simulasi_proyeksi" data-rbac-feature="page:simulasi_proyeksi" class="block px-2 py-2 text-[11px] truncate text-slate-600 rounded-md hover:text-blue-600 hover:bg-blue-50">Simulasi Proyeksi</a>
+          <?php endif; ?>
+          <?php if (!empty($rbacInitialAccess['permissions']['page:rekap_proyeksi']['can_view'])): ?>
+            <a href="rekap_proyeksi" data-rbac-feature="page:rekap_proyeksi" class="block px-2 py-2 text-[11px] truncate text-slate-600 rounded-md hover:text-blue-600 hover:bg-blue-50">Rekap Proyeksi</a>
+          <?php endif; ?>
+        </div>
+      </div>
+      <?php endif; ?>
 
       <!-- Parent Kalkulator -->
       <div class="accordion-group">
@@ -1635,7 +1665,8 @@ if (is_array($rbacInitialAccess ?? null)) {
       const initial = window.__RBAC_INITIAL__;
       if (!initial) return;
       const allowed = new Set(initial.allowed || []);
-      const featureKeyFromHref = href => {
+      const featureKeyFromHref = (href, explicitKey) => {
+        if (explicitKey) return explicitKey;
         const raw = String(href || '').split(/[?#]/)[0].replace(/^\.\//, '').replace(/^\/+/, '');
         const slug = raw.split('/').pop().replace(/\.php$/i, '').trim();
         return slug ? `page:${slug}` : '';
@@ -1646,7 +1677,7 @@ if (is_array($rbacInitialAccess ?? null)) {
         document.querySelectorAll('#sidebar nav .accordion-group').forEach(group => group.style.removeProperty('display'));
       } else {
         links.forEach(link => {
-          const key = featureKeyFromHref(link.getAttribute('href'));
+          const key = featureKeyFromHref(link.getAttribute('href'), link.dataset.rbacFeature);
           if (link.id === 'menuRbacAdmin' && allowed.has(key)) {
             link.style.removeProperty('display');
           }
@@ -2645,6 +2676,19 @@ if (is_array($rbacInitialAccess ?? null)) {
       </form>
       <?php endif; ?>
 
+      <?php if (($page ?? '') === 'komitmen_dashboard'): ?>
+      <form id="komitmenDashboardNavbarFilterPanel" class="dashboard-navbar-filter hidden flex-col" aria-label="Filter Dashboard Komitmen">
+        <div class="dashboard-navbar-filter__fields">
+          <div class="dashboard-navbar-filter__field"><label for="kdPeriod">Periode EOM</label><input id="kdPeriod" type="month" required></div>
+          <div class="dashboard-navbar-filter__field"><label for="kdBranch">Cakupan</label><select id="kdBranch"><option value="ALL">Konsolidasi</option></select></div>
+          <div class="dashboard-navbar-filter__field"><label for="kdActualDate">Tanggal actual sampai</label><input id="kdActualDate" type="date"></div>
+        </div>
+        <div class="dashboard-navbar-filter__actions">
+          <button type="submit" id="komitmenDashboardApplyFilter" class="dashboard-navbar-filter__submit">Terapkan</button>
+        </div>
+      </form>
+      <?php endif; ?>
+
       <?php if (($page ?? '') === 'proyeksi_rr'): ?>
     <form id="proyeksiRrNavbarFilterPanel" class="dashboard-navbar-filter hidden flex-col" aria-label="Filter Proyeksi RR dan NPL">
       <div class="dashboard-navbar-filter__head"><div><span class="dashboard-navbar-filter__eyebrow">Filter</span><strong class="dashboard-navbar-filter__title">Atur tanggal, area, dan nominal</strong></div>
@@ -2708,11 +2752,11 @@ if (is_array($rbacInitialAccess ?? null)) {
       <?php endif; ?>
 
       <?php if (in_array(($page ?? ''), ['recom_pipelane', 'pipelane_ao_jt'], true)): ?>
-      <form id="recomPipelaneNavbarFilterPanel" class="dashboard-navbar-filter hidden flex-col" aria-label="Filter Rekomendasi Pipelane AO Kredit" onsubmit="event.preventDefault(); fetchRekap();">
+      <form id="recomPipelaneNavbarFilterPanel" class="dashboard-navbar-filter hidden flex-col" aria-label="Filter Rekomendasi Pipeline" onsubmit="event.preventDefault(); fetchRekap();">
         <div class="dashboard-navbar-filter__head">
           <div>
             <span class="dashboard-navbar-filter__eyebrow">Filter</span>
-            <strong class="dashboard-navbar-filter__title">Atur filter Rekomendasi Pipelane AO Kredit</strong>
+            <strong class="dashboard-navbar-filter__title">Atur filter Rekomendasi Pipeline</strong>
           </div>
           <button type="button" id="recomPipelaneNavbarFilterClose" class="dashboard-navbar-filter__close" aria-label="Tutup filter" title="Tutup filter">
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M6 6l12 12M18 6L6 18"></path></svg>
@@ -2724,7 +2768,7 @@ if (is_array($rbacInitialAccess ?? null)) {
             <input type="date" id="harian_date" required onclick="this.showPicker && this.showPicker()" onchange="fetchRekap()">
           </div>
           <div class="dashboard-navbar-filter__field">
-            <label for="tahun_jt">Tahun Jatuh Tempo</label>
+            <label for="tahun_jt">Tahun Jatuh Tempo (Jan–Des)</label>
             <input type="number" id="tahun_jt" min="2000" max="2100" value="<?= (int) date('Y') ?>" required onchange="fetchRekap()">
           </div>
           <div class="dashboard-navbar-filter__field">
@@ -2897,6 +2941,16 @@ if (is_array($rbacInitialAccess ?? null)) {
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4h16l-6.5 7.5v6l-3 2v-8L4 4Z"></path></svg>
         </button>
         <?php endif; ?>
+        <?php if (($page ?? '') === 'komitmen_rekap'): ?>
+        <button type="button" id="komitmenRekapNavbarFilterToggle" class="dashboard-navbar-filter-toggle" aria-label="Buka filter Rekap Komitmen" title="Buka filter Rekap Komitmen" aria-expanded="false" aria-controls="kmFilter">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 4h16l-6.5 7.5v6l-3 2v-8L4 4Z"></path></svg>
+        </button>
+        <?php endif; ?>
+        <?php if (($page ?? '') === 'komitmen_dashboard'): ?>
+        <button type="button" id="komitmenDashboardNavbarFilterToggle" class="dashboard-navbar-filter-toggle" aria-label="Buka filter Dashboard Komitmen" title="Buka filter Dashboard Komitmen" aria-expanded="false" aria-controls="komitmenDashboardNavbarFilterPanel">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"></path><circle cx="8" cy="6" r="2" fill="currentColor" stroke="none"></circle><circle cx="15" cy="12" r="2" fill="currentColor" stroke="none"></circle><circle cx="10" cy="18" r="2" fill="currentColor" stroke="none"></circle></svg>
+        </button>
+        <?php endif; ?>
         <?php if (($page ?? '') === 'proyeksi_rr'): ?>
         <button type="button" id="proyeksiRrNavbarFilterToggle" class="dashboard-navbar-filter-toggle" aria-label="Buka filter Proyeksi RR dan NPL" title="Buka filter Proyeksi RR dan NPL" aria-expanded="false" aria-controls="proyeksiRrNavbarFilterPanel">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4h16l-6.5 7.5v6l-3 2v-8L4 4Z"></path></svg>
@@ -2908,7 +2962,7 @@ if (is_array($rbacInitialAccess ?? null)) {
         </button>
         <?php endif; ?>
         <?php if (in_array(($page ?? ''), ['recom_pipelane', 'pipelane_ao_jt'], true)): ?>
-        <button type="button" id="recomPipelaneNavbarFilterToggle" class="dashboard-navbar-filter-toggle" aria-label="Buka filter Rekomendasi Pipelane AO Kredit" title="Buka filter Rekomendasi Pipelane AO Kredit" aria-expanded="false" aria-controls="recomPipelaneNavbarFilterPanel">
+        <button type="button" id="recomPipelaneNavbarFilterToggle" class="dashboard-navbar-filter-toggle" aria-label="Buka filter Rekomendasi Pipeline" title="Buka filter Rekomendasi Pipeline" aria-expanded="false" aria-controls="recomPipelaneNavbarFilterPanel">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 4h16l-6.5 7.5v6l-3 2v-8L4 4Z"></path></svg>
         </button>
         <?php endif; ?>
@@ -2944,7 +2998,7 @@ if (is_array($rbacInitialAccess ?? null)) {
     </header>
 
     <!-- BUKA AREA KONTEN UTAMA -->
-    <main class="flex-1 overflow-y-auto overflow-x-hidden py-4 px-0 sm:px-6 bg-slate-50">
+    <main class="flex-1 <?= in_array(($page ?? ''), ['komitmen_dashboard', 'komitmen_rekap', 'komitmen_kalkulator', 'komitmen_target', 'simulasi_proyeksi', 'rekap_proyeksi', 'simulasi_proyeksi_form', 'form_komitmen_proyeksi'], true) ? 'min-h-0 ' : '' ?>overflow-y-auto overflow-x-hidden py-4 px-0 sm:px-6 bg-slate-50">
       <style>
         .custom-scrollbar::-webkit-scrollbar { width: 4px; }
         .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }

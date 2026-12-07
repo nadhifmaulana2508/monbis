@@ -1,3 +1,10 @@
+<?php
+$migrasiPermissions = $rbacInitialAccess['permissions']['page:migrasi_bucket_sc'] ?? [];
+$canExportMigrasi = !empty($migrasiPermissions['can_export']);
+$canExportMigrasiDetail = !empty($migrasiPermissions['can_export_detail']);
+$canViewMigrasiSavings = !empty($migrasiPermissions['can_view_savings']);
+?>
+
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 
 <style>
@@ -38,8 +45,9 @@
   .sticky-left { position: sticky !important; left: 0 !important; z-index: 30 !important; background-color: #ffffff !important; box-shadow: inset -1px 0 0 #e2e8f0; }
   
   /* Hover Effects Utama */
-  #bodyMatrix tr:hover td { background-color: #f8fafc !important; cursor: pointer; }
-  #bodyMatrix tr:hover td.sticky-left { background-color: #f8fafc !important; filter: brightness(0.98); }
+  #bodyMatrix tr:hover td,
+  #bodyMatrix tr:hover th { background-color: #f8fafc !important; cursor: pointer; }
+  #bodyMatrix tr:hover th.sticky-left { background-color: #f8fafc !important; filter: brightness(0.98); }
 
   /* ========================================================
      🔥 TABEL MODAL DETAIL MIGRASI (FIX FREEZE & OVERLAP) 🔥
@@ -49,29 +57,31 @@
 
   /* Kunci Lebar & Z-Index Modal Sticky (Responsif) 
      🔥 DITAMBAHKAN ID TABEL AGAR CSS LEBIH KUAT DARI TH BIASA 🔥 */
-  #tableExportMigrasi thead th.mod-freeze-rek { position: sticky !important; left: 0 !important; z-index: 70 !important; box-shadow: inset -1px 0 0 #cbd5e1; background-color: #f1f5f9 !important; min-width: 100px; max-width: 100px;}
   #tableExportMigrasi thead th.mod-freeze-nas { position: sticky !important; left: 0 !important; z-index: 70 !important; box-shadow: inset -1px 0 0 #cbd5e1; background-color: #f1f5f9 !important; min-width: 160px; max-width: 160px;}
   #tableExportMigrasi thead th.mod-freeze-nas-lunas { position: sticky !important; left: 0 !important; z-index: 70 !important; box-shadow: inset -1px 0 0 #cbd5e1; background-color: #f1f5f9 !important; min-width: 160px; max-width: 160px;}
   
-  .mod-td-rek { position: sticky !important; left: 0 !important; z-index: 30 !important; background-color: #ffffff !important; box-shadow: inset -1px 0 0 #e2e8f0; min-width: 100px; max-width: 100px;}
   .mod-td-nas { position: sticky !important; left: 0 !important; z-index: 30 !important; background-color: #ffffff !important; box-shadow: inset -1px 0 0 #e2e8f0; min-width: 160px; max-width: 160px;}
   .mod-td-nas-lunas { position: sticky !important; left: 0 !important; z-index: 30 !important; background-color: #ffffff !important; box-shadow: inset -1px 0 0 #e2e8f0; min-width: 160px; max-width: 160px;}
   
   @media (min-width: 768px) { 
-      #tableExportMigrasi thead th.mod-freeze-rek, .mod-td-rek { min-width: 120px; max-width: 120px; }
-      
-      /* Nasabah geser karena ada rekening di kiri */
-      #tableExportMigrasi thead th.mod-freeze-nas { left: 120px !important; min-width: 250px; max-width: 250px; box-shadow: inset -1px 0 0 #cbd5e1 !important; } 
-      .mod-td-nas { left: 120px !important; min-width: 250px; max-width: 250px; box-shadow: inset -1px 0 0 #e2e8f0 !important; } 
+      #tableExportMigrasi thead th.mod-freeze-nas { left: 0 !important; min-width: 250px; max-width: 250px; box-shadow: inset -1px 0 0 #cbd5e1 !important; }
+      .mod-td-nas { left: 0 !important; min-width: 250px; max-width: 250px; box-shadow: inset -1px 0 0 #e2e8f0 !important; }
 
       /* Lunas tidak ada rekening, jadi tetap nempel di left 0 */
       #tableExportMigrasi thead th.mod-freeze-nas-lunas { min-width: 250px; max-width: 250px; }
       .mod-td-nas-lunas { min-width: 250px; max-width: 250px; }
   }
 
+  #modalDetail #headModalMigrasi th.mod-freeze-nas,
+  #modalDetail #bodyDetail td.mod-td-nas { position: sticky !important; left: 0 !important; }
+  @media (min-width: 768px) {
+      #modalDetail #headModalMigrasi th.mod-freeze-nas,
+      #modalDetail #bodyDetail td.mod-td-nas { left: 0 !important; }
+  }
+
   /* Hover Effect Modal Detail */
   #bodyDetail tr:hover td { background-color: #f8fafc !important; }
-  #bodyDetail tr:hover td.mod-td-rek, #bodyDetail tr:hover td.mod-td-nas, #bodyDetail tr:hover td.mod-td-nas-lunas { filter: brightness(0.98); }
+  #bodyDetail tr:hover td.mod-td-nas, #bodyDetail tr:hover td.mod-td-nas-lunas { filter: brightness(0.98); }
 
   /* Form Inputs */
   .inp { border:1px solid #cbd5e1; border-radius:6px; padding:0 8px; background:#fff; outline:none; transition: border 0.2s;}
@@ -436,11 +446,6 @@
           width: 125px !important;
       }
 
-      #tableExportMigrasi .mod-td-rek,
-      #tableExportMigrasi thead th.mod-freeze-rek {
-          display: none !important;
-      }
-
       #tableExportMigrasi thead th.mod-freeze-nas,
       #tableExportMigrasi .mod-td-nas {
           left: 0 !important;
@@ -798,7 +803,7 @@
   :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC .mig-pct { color:#94a3b8 !important; }
 
   /* Keep the first two context columns visible like migrasi_bucket.php. */
-  #migrasiScPage { --mig-first-col:12%; }
+  #migrasiScPage { --mig-first-col:10%; }
   #migrasiScPage #tabelMigrasiSC .sticky-left-2 {
       position:sticky !important;
       left:var(--mig-first-col) !important;
@@ -819,9 +824,9 @@
       overflow-y:auto !important;
   }
   #migrasiScPage #tabelMigrasiSC {
-      width:100% !important;
-      min-width:100% !important;
-      max-width:100% !important;
+      width:min(100%, 1440px) !important;
+      min-width:min(100%, 1180px) !important;
+      max-width:1440px !important;
       table-layout:fixed !important;
   }
   #migrasiScPage #tabelMigrasiSC th,
@@ -844,9 +849,9 @@
       text-overflow:clip !important;
   }
   #migrasiScPage #tabelMigrasiSC th:nth-child(1),
-  #migrasiScPage #tabelMigrasiSC td:nth-child(1) { width:12% !important; }
+  #migrasiScPage #tabelMigrasiSC td:nth-child(1) { width:10% !important; }
   #migrasiScPage #tabelMigrasiSC th:nth-child(2),
-  #migrasiScPage #tabelMigrasiSC td:nth-child(2) { width:12% !important; }
+  #migrasiScPage #tabelMigrasiSC td:nth-child(2) { width:10% !important; }
   #migrasiScPage #tabelMigrasiSC th:nth-child(3),
   #migrasiScPage #tabelMigrasiSC td:nth-child(3),
   #migrasiScPage #tabelMigrasiSC th:nth-child(4),
@@ -864,38 +869,43 @@
   #migrasiScPage #tabelMigrasiSC th:nth-child(10),
   #migrasiScPage #tabelMigrasiSC td:nth-child(10),
   #migrasiScPage #tabelMigrasiSC th:nth-child(11),
-  #migrasiScPage #tabelMigrasiSC td:nth-child(11) { width:6.5% !important; }
-  #migrasiScPage #tabelMigrasiSC .sticky-left { width:12% !important; left:0 !important; }
-  #migrasiScPage #tabelMigrasiSC .sticky-left-2 { width:12% !important; left:12% !important; }
+  #migrasiScPage #tabelMigrasiSC td:nth-child(11) { width:8.5% !important; }
+  #migrasiScPage #tabelMigrasiSC .sticky-left { width:10% !important; left:0 !important; }
+  #migrasiScPage #tabelMigrasiSC .sticky-left-2 { width:10% !important; left:10% !important; }
+  #migrasiScPage #tabelMigrasiSC tbody td:not(.sticky-left) {
+      padding-left:2px !important;
+      padding-right:2px !important;
+  }
+  #migrasiScPage #rowTotalMigrasiAtas th:not(.sticky-left) {
+      padding-left:2px !important;
+      padding-right:2px !important;
+  }
   #migrasiScPage #tabelMigrasiSC .mig-val { font-size:clamp(8px, .72vw, 12px) !important; }
   #migrasiScPage #tabelMigrasiSC .mig-noa { font-size:clamp(7px, .55vw, 10px) !important; }
   #migrasiScPage #tabelMigrasiSC .mig-pct { display:block; margin-left:0; }
+  #migrasiScPage #tabelMigrasiSC .mig-val,
+  #migrasiScPage #tabelMigrasiSC .mig-noa,
+  #migrasiScPage #tabelMigrasiSC .mig-pct { text-align:right !important; }
 
   @media (max-width:767px) {
       /* Matriks padat tetap terbaca di layar kecil melalui scroll internal,
          tanpa membuat seluruh halaman ikut melebar. */
       #migrasiScPage #matrixScrollArea { overflow-x:auto !important; }
       #migrasiScPage #tabelMigrasiSC {
-          width:980px !important;
-          min-width:980px !important;
+          width:754px !important;
+          min-width:754px !important;
           max-width:none !important;
       }
-      #migrasiScPage #tabelMigrasiSC .mig-val { font-size:10px !important; }
-      #migrasiScPage #tabelMigrasiSC .mig-noa { font-size:8px !important; }
+      #migrasiScPage #tabelMigrasiSC .mig-val { font-size:7.5px !important; }
+      #migrasiScPage #tabelMigrasiSC .mig-noa { font-size:6.5px !important; }
 
       /* Di mobile hanya DPD yang dikunci. M-1 harus ikut bergeser agar tidak
          menutupi bucket actual ketika tabel di-swipe ke kanan. */
-      #migrasiScPage #tabelMigrasiSC tbody .sticky-left-2 {
+      #migrasiScPage #tabelMigrasiSC .sticky-left-2 {
           left:auto !important;
-          z-index:1 !important;
-          position:sticky !important;
+          z-index:auto !important;
+          position:static !important;
           box-shadow:none !important;
-      }
-      #migrasiScPage #tabelMigrasiSC thead .sticky-left-2 {
-          left:auto !important;
-          z-index:40 !important;
-          position:sticky !important;
-          box-shadow:inset -1px -1px 0 #dbe3ee !important;
       }
   }
 
@@ -959,7 +969,7 @@
       min-width:100%;
       border:1px solid #dbe3ee;
       border-radius:12px;
-      overflow:hidden;
+      overflow:visible;
       box-shadow:0 2px 8px rgba(15,23,42,.04);
   }
   #modalDetail #headModalMigrasi th {
@@ -1239,7 +1249,7 @@
       border-radius:13px !important;
       border-collapse:separate !important;
       border-spacing:0 !important;
-      overflow:hidden !important;
+      overflow:visible !important;
       box-shadow:0 5px 16px rgba(15,23,42,.045) !important;
   }
   #modalDetail #headModalMigrasi th {
@@ -1472,6 +1482,279 @@
       }
   }
 
+  #modalDetail .modal-detail-body #tableExportMigrasi thead th {
+      position:sticky !important;
+      top:0 !important;
+      z-index:60 !important;
+  }
+  #modalDetail .modal-detail-body #tableExportMigrasi thead th.mod-freeze-nas,
+  #modalDetail .modal-detail-body #tableExportMigrasi thead th.mod-freeze-nas-lunas {
+      left:0 !important;
+      z-index:80 !important;
+  }
+  #modalDetail .modal-detail-body #tableExportMigrasi tbody td.mod-td-nas,
+  #modalDetail .modal-detail-body #tableExportMigrasi tbody td.mod-td-nas-lunas {
+      position:sticky !important;
+      left:0 !important;
+      z-index:30 !important;
+  }
+
+  /* Keep the matrix inside its own touch-scroll area on narrow screens. */
+  .mig-mobile-scroll-hint { display:none; }
+  #mobileMatrixView { display:none; }
+  #migrasiScPage #matrixScrollArea {
+      min-width:0;
+      max-width:100%;
+      overscroll-behavior:contain;
+      -webkit-overflow-scrolling:touch;
+      scrollbar-width:thin;
+      scrollbar-color:#cbd5e1 #f1f5f9;
+  }
+  #migrasiScPage #tabelMigrasiSC th,
+  #migrasiScPage #tabelMigrasiSC td {
+      overflow:hidden !important;
+      text-overflow:ellipsis !important;
+  }
+  #migrasiScPage #tabelMigrasiSC .mig-val,
+  #migrasiScPage #tabelMigrasiSC .mig-noa,
+  #migrasiScPage #tabelMigrasiSC .mig-pct,
+  #migrasiScPage #tabelMigrasiSC .mig-empty { overflow:hidden !important; text-overflow:ellipsis !important; }
+  #migrasiScPage #matrixScrollArea::-webkit-scrollbar { height:7px; width:7px; }
+  #migrasiScPage #matrixScrollArea::-webkit-scrollbar-thumb { background:#cbd5e1; border-radius:999px; }
+
+  /* One scrollport owns both sticky table axes in the detail modal. */
+  #modalDetail .modal-detail-body {
+      display:flex !important;
+      flex-direction:column;
+      min-height:0;
+      overflow:hidden !important;
+      padding:0 !important;
+  }
+  #modalDetail .modal-detail-table-scroll {
+      position:relative;
+      flex:1 1 auto;
+      min-width:0;
+      min-height:0;
+      max-width:100%;
+      overflow:auto;
+      overscroll-behavior:contain;
+      -webkit-overflow-scrolling:touch;
+      isolation:isolate;
+      scrollbar-width:thin;
+  }
+  #modalDetail #tableExportMigrasi { margin:0; border-collapse:separate; border-spacing:0; }
+  #modalDetail #headModalMigrasi th {
+      position:sticky !important;
+      top:0 !important;
+      z-index:20 !important;
+      background:#f1f5f9 !important;
+  }
+  #modalDetail #headModalMigrasi th.mod-freeze-nas,
+  #modalDetail #headModalMigrasi th.mod-freeze-nas-lunas {
+      left:0 !important;
+      z-index:40 !important;
+      background:#f1f5f9 !important;
+  }
+  #modalDetail #bodyDetail td.mod-td-nas,
+  #modalDetail #bodyDetail td.mod-td-nas-lunas {
+      position:sticky !important;
+      left:0 !important;
+      z-index:10 !important;
+      background:#fff !important;
+  }
+  #modalDetail #bodyDetail tr:nth-child(even) td.mod-td-nas,
+  #modalDetail #bodyDetail tr:nth-child(even) td.mod-td-nas-lunas { background:#f8fafc !important; }
+  #modalDetail #bodyDetail tr:hover td.mod-td-nas,
+  #modalDetail #bodyDetail tr:hover td.mod-td-nas-lunas { background:#f1f5f9 !important; }
+  :root[data-monbis-theme="dark"] #modalDetail #headModalMigrasi th,
+  :root[data-monbis-theme="dark"] #modalDetail #headModalMigrasi th.mod-freeze-nas,
+  :root[data-monbis-theme="dark"] #modalDetail #headModalMigrasi th.mod-freeze-nas-lunas { background:#1e293b !important; }
+  :root[data-monbis-theme="dark"] #modalDetail #bodyDetail td.mod-td-nas,
+  :root[data-monbis-theme="dark"] #modalDetail #bodyDetail td.mod-td-nas-lunas { background:#111827 !important; }
+  :root[data-monbis-theme="dark"] #modalDetail #bodyDetail tr:nth-child(even) td.mod-td-nas,
+  :root[data-monbis-theme="dark"] #modalDetail #bodyDetail tr:nth-child(even) td.mod-td-nas-lunas { background:#1e293b !important; }
+
+  @media (max-width:767px) {
+      #migrasiScPage {
+          width:100%;
+          max-width:100vw;
+          height:calc(100dvh - 60px) !important;
+          min-height:0;
+          padding:6px !important;
+      }
+      #migrasiScPage .mig-mobile-scroll-hint,
+      #migrasiScPage #matrixScrollArea { display:none !important; }
+      #migrasiScPage #mobileMatrixView {
+          display:flex !important;
+          flex:1 1 auto;
+          flex-direction:column;
+          min-width:0;
+          min-height:0;
+          width:100%;
+          overflow:hidden;
+          border:1px solid #dce5ef;
+          border-radius:12px;
+          background:#f5f8fc;
+          overscroll-behavior:contain;
+      }
+      #migrasiScPage #mobileMatrixTableScroll {
+          flex:1 1 auto;
+          min-width:0;
+          min-height:0;
+          width:100%;
+          overflow:auto;
+          overscroll-behavior:contain;
+          -webkit-overflow-scrolling:touch;
+          scrollbar-width:thin;
+          scrollbar-color:#cbd5e1 #f1f5f9;
+      }
+
+      #modalDetail .modal-detail-body {
+          display:block !important;
+          overflow:auto !important;
+          padding:10px !important;
+      }
+      #modalDetail .modal-detail-table-scroll { display:none !important; }
+      #modalDetail .modal-detail-controls {
+          grid-template-columns:minmax(0,1fr) minmax(0,1fr) 42px !important;
+      }
+      #modalDetail .modal-detail-controls button[onclick^="exportExcelDetailMigrasi"] {
+          width:42px !important;
+          min-width:42px !important;
+          padding-left:0 !important;
+          padding-right:0 !important;
+      }
+  }
+
+  #migrasiScPage { padding-top:8px !important; }
+  main:has(> #migrasiScPage) { padding-top:4px !important; }
+
+  @media (max-width:767px) {
+      #migrasiScPage { padding-top:6px !important; }
+      #migrasiScPage #mobileMatrixTable {
+          width:778px;
+          min-width:778px;
+          max-width:none;
+          table-layout:fixed;
+          border-collapse:separate;
+          border-spacing:0;
+          color:#334155;
+          font-size:8px;
+      }
+      #migrasiScPage #mobileMatrixTable th,
+      #migrasiScPage #mobileMatrixTable td {
+          box-sizing:border-box;
+          height:54px;
+          min-width:0;
+          padding:4px 3px;
+          overflow:hidden;
+          border-right:1px solid #e2e8f0;
+          border-bottom:1px solid #e5ebf2;
+          background:#fff;
+          vertical-align:middle;
+      }
+      #migrasiScPage #mobileMatrixTable thead th {
+          position:sticky;
+          z-index:40;
+          padding:4px 3px;
+          color:#475569;
+          background:#f1f5f9;
+          text-align:center;
+          text-transform:uppercase;
+          font-size:7px;
+          font-weight:800;
+          line-height:1.15;
+      }
+      #migrasiScPage #mobileMatrixTable thead tr:first-child th { top:0; height:32px; }
+      #migrasiScPage #mobileMatrixTable thead tr:nth-child(2) th { top:32px; height:30px; z-index:39; }
+      #migrasiScPage #mobileMatrixTable thead th[rowspan="2"] { top:0; z-index:50; }
+      #migrasiScPage #mobileMatrixTable .mobile-dpd-cell {
+          position:relative !important;
+          left:auto !important;
+          z-index:30 !important;
+          width:76px;
+          min-width:76px;
+          max-width:76px;
+          color:#334155;
+          background:#fff;
+          text-align:left;
+          white-space:nowrap;
+          font-size:8px;
+          font-weight:800;
+          isolation:isolate;
+          transform:translate3d(var(--mobile-dpd-offset, 0px), 0, 0);
+          box-shadow:inset -1px 0 #d7e0ea;
+      }
+      #migrasiScPage #mobileMatrixTable .mobile-dpd-label {
+          display:block;
+          position:relative;
+          z-index:1;
+          overflow:visible;
+          color:inherit;
+          white-space:nowrap;
+      }
+      #migrasiScPage #mobileMatrixTable thead .mobile-dpd-cell {
+          position:sticky !important;
+          top:0 !important;
+          left:auto !important;
+          z-index:60 !important;
+          background:#eaf0f6;
+      }
+      #migrasiScPage #mobileMatrixTable tbody tr:nth-child(even) td { background:#f8fafc; }
+      #migrasiScPage #mobileMatrixTable tbody tr:nth-child(even) .mobile-dpd-cell { background:#f3f6fa; }
+      #migrasiScPage #mobileMatrixTable tbody .mobile-matrix-total > * {
+          background:#eaf0f6;
+          font-weight:800;
+      }
+      #migrasiScPage #mobileMatrixTable tbody .mobile-matrix-total .mobile-dpd-cell { background:#e1e9f2; }
+      #migrasiScPage #mobileMatrixTable td { text-align:right; }
+      #migrasiScPage #mobileMatrixTable .mig-val { margin:0; text-align:right; white-space:nowrap; font-size:7.5px; font-weight:750; line-height:1.15; }
+      #migrasiScPage #mobileMatrixTable .mig-noa,
+      #migrasiScPage #mobileMatrixTable .mig-pct { margin-top:2px; color:#718096; text-align:right; white-space:nowrap; font-size:6.5px; line-height:1.1; }
+      #migrasiScPage #mobileMatrixTable .mobile-matrix-empty { color:#94a3b8; text-align:center; }
+      #migrasiScPage #mobileMatrixTable .mobile-matrix-spread { color:#94a3b8; text-align:center; font-size:7px; font-style:italic; }
+      #migrasiScPage #mobileMatrixTable .mobile-matrix-detail { padding:0; }
+      #migrasiScPage #mobileMatrixTable .mobile-matrix-detail button {
+          display:flex;
+          width:100%;
+          height:100%;
+          flex-direction:column;
+          align-items:flex-end;
+          justify-content:center;
+          padding:4px 3px;
+          border:0;
+          background:transparent;
+          color:inherit;
+          font:inherit;
+          text-align:right;
+          cursor:pointer;
+      }
+      #migrasiScPage #mobileMatrixTable .mobile-matrix-detail:hover { filter:brightness(.97); }
+      #migrasiScPage #mobileMatrixTable button:focus-visible { position:relative; z-index:35; outline:2px solid #2563eb; outline-offset:-2px; }
+      #migrasiScPage #mobileMatrixTable .mobile-matrix-better { background:#d1fae5 !important; }
+      #migrasiScPage #mobileMatrixTable .mobile-matrix-worse { background:#fee2e2 !important; }
+      #migrasiScPage #mobileMatrixTable .mobile-matrix-message { height:100px; color:#dc2626; text-align:center; font-weight:700; }
+      :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixView { border-color:#334155; background:#0f172a; }
+      :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable th,
+      :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable td { border-color:#334155; background:#111827; color:#e2e8f0; }
+      :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable thead th { background:#1e293b; color:#cbd5e1; }
+      :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable .mobile-dpd-cell { background:#111827; color:#e2e8f0; }
+      :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable thead .mobile-dpd-cell { background:#243247; }
+      :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable tbody .mobile-matrix-total > * { background:#243247; }
+      :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable tbody .mobile-matrix-total .mobile-dpd-cell { background:#2c3c52; }
+      :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable tbody tr:nth-child(even) td { background:#172236; }
+      :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable tbody tr:nth-child(even) .mobile-dpd-cell { background:#1c2a3d; }
+      :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable .mig-noa,
+      :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable .mig-pct { color:#a8b6c8; }
+      :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable .mobile-matrix-better { background:#12352f !important; }
+      :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable .mobile-matrix-worse { background:#3b2028 !important; }
+  }
+  @media (max-width:359px) {
+      #migrasiScPage #mobileMatrixTable { width:770px; min-width:770px; }
+      #migrasiScPage #mobileMatrixTable col:first-child { width:68px !important; }
+      #migrasiScPage #mobileMatrixTable .mobile-dpd-cell { width:68px; min-width:68px; max-width:68px; }
+  }
+
 </style>
 
 <div id="migrasiScPage" class="max-w-[1920px] mx-auto px-2 md:px-4 py-4 md:py-6 h-[calc(100vh-60px)] md:h-[calc(100vh-80px)] flex flex-col font-sans text-slate-800 bg-slate-50 overflow-hidden">
@@ -1494,9 +1777,8 @@
 
                 <div class="mig-title-wrap min-w-0">
                     <div class="flex items-center gap-2">
-                        <h1 class="mig-main-title font-extrabold text-slate-900 tracking-tight leading-none">
-                            Migrasi Soft Collection - <span id="titleCabangMigrasi">ALL</span>
-                        </h1>
+                        <h1 class="mig-main-title font-extrabold text-slate-900 tracking-tight leading-none">Migrasi Soft Collection</h1>
+                        <span id="titleCabangMigrasi" class="sr-only">ALL</span>
 
                         <button
                             type="button"
@@ -1585,9 +1867,11 @@
 
                     <button
                         type="button"
-                        onclick="exportExcelRekapMigrasi()"
-                        class="mig-action-btn btn-icon bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm shrink-0"
-                        title="Download Excel"
+                        onclick="exportExcelRekapMigrasi(event)"
+                        class="mig-action-btn btn-icon bg-emerald-600 hover:bg-emerald-700 disabled:hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed text-white shadow-sm shrink-0"
+                        title="<?= $canExportMigrasi ? 'Ekspor rekap Excel' : 'Izin ekspor rekap belum diberikan' ?>"
+                        aria-label="Ekspor rekap Migrasi Soft Collection"
+                        <?= $canExportMigrasi ? '' : 'disabled aria-disabled="true"' ?>
                     >
                         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="md:w-[18px] md:h-[18px]" aria-hidden="true">
                             <path d="M12 3v12"></path>
@@ -1616,9 +1900,11 @@
 
             <button
                 type="button"
-                onclick="exportExcelRekapMigrasi()"
-                class="mig-action-btn btn-icon bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm shrink-0"
-                title="Download Excel"
+                onclick="exportExcelRekapMigrasi(event)"
+                class="mig-action-btn btn-icon bg-emerald-600 hover:bg-emerald-700 disabled:hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed text-white shadow-sm shrink-0"
+                title="<?= $canExportMigrasi ? 'Ekspor rekap Excel' : 'Izin ekspor rekap belum diberikan' ?>"
+                aria-label="Ekspor rekap Migrasi Soft Collection"
+                <?= $canExportMigrasi ? '' : 'disabled aria-disabled="true"' ?>
             >
                         <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                             <path d="M12 3v12"></path>
@@ -1740,11 +2026,12 @@
         <span class="text-[10px] md:text-sm font-bold uppercase tracking-widest">Menyiapkan Matriks...</span>
     </div>
     
+    <div class="mig-mobile-scroll-hint" aria-hidden="true">Geser tabel ke samping untuk melihat bucket lainnya</div>
     <div id="matrixScrollArea" class="flex-1 w-full h-full overflow-auto custom-scrollbar relative">
       <table class="w-max min-w-full text-center border-separate border-spacing-0 text-slate-700 table-fixed" id="tabelMigrasiSC">
         <colgroup>
-          <col style="width:12%">
-          <col style="width:12%">
+          <col style="width:10%">
+          <col style="width:10%">
           <col style="width:9%">
           <col style="width:9%">
           <col style="width:9%">
@@ -1752,8 +2039,8 @@
           <col style="width:9%">
           <col style="width:9%">
           <col style="width:9%">
-          <col style="width:6.5%">
-          <col style="width:6.5%">
+          <col style="width:8.5%">
+          <col style="width:8.5%">
         </colgroup>
         <thead class="text-slate-800 font-bold tracking-wider text-[9px] md:text-xs">
           <tr class="mig-row-1">
@@ -1777,6 +2064,29 @@
         </thead>
         <tbody id="bodyMatrix" class="divide-y divide-slate-100 bg-white text-[10px] md:text-sm"></tbody>
       </table>
+    </div>
+    <div id="mobileMatrixView" aria-label="Rekap migrasi soft collection versi mobile">
+      <div id="mobileMatrixTableScroll">
+        <table id="mobileMatrixTable" aria-label="Matriks migrasi bucket">
+          <colgroup>
+            <col style="width:76px"><col style="width:82px">
+            <col span="7" style="width:68px"><col span="2" style="width:72px">
+          </colgroup>
+          <thead>
+            <tr>
+              <th class="mobile-dpd-cell" rowspan="2">DPD</th>
+              <th rowspan="2">M-1</th>
+              <th colspan="7">Actual DPD / Bucket</th>
+              <th colspan="2">Run off</th>
+            </tr>
+            <tr>
+              <th>0</th><th>1-7</th><th>8-14</th><th>15-21</th><th>22-30</th><th>31-180</th><th>180+</th>
+              <th>Angsuran</th><th>Lunas</th>
+            </tr>
+          </thead>
+          <tbody id="mobileMatrixBody"></tbody>
+        </table>
+      </div>
     </div>
   </div>
 </div>
@@ -1816,9 +2126,12 @@
                             <option value="">Semua AO</option>
                         </select>
                         
-                        <button onclick="exportExcelDetailMigrasi()" class="btn-icon bg-emerald-600 hover:bg-emerald-700 text-white px-2.5 md:px-3 h-[30px] md:h-[34px] rounded-lg shadow-sm shrink-0 flex items-center justify-center gap-1.5 ml-auto md:ml-0" aria-label="Export detail">
-                            <svg class="w-3.5 h-3.5 md:w-4 md:h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1" d="M12 3v12"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1" d="m7 10 5 5 5-5"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.1" d="M5 20h14"></path></svg>
-                            <span class="text-[10px] md:text-xs font-bold uppercase tracking-wider hidden sm:inline">Export</span>
+                        <button onclick="exportExcelDetailMigrasi(event)" class="btn-icon bg-emerald-600 hover:bg-emerald-700 disabled:hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed w-10 min-w-[40px] h-10 md:h-[34px] rounded-lg shadow-sm shrink-0 flex items-center justify-center ml-auto md:ml-0" aria-label="Ekspor detail Excel" title="<?= $canExportMigrasiDetail ? 'Ekspor detail Excel' : 'Izin ekspor detail belum diberikan' ?>" <?= $canExportMigrasiDetail ? '' : 'disabled aria-disabled="true"' ?>>
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                                <path d="M12 3v12"></path>
+                                <path d="m7 10 5 5 5-5"></path>
+                                <path d="M5 20h14"></path>
+                            </svg>
                         </button>
                     </div>
                 </div>
@@ -1833,11 +2146,13 @@
             <span class="text-[10px] md:text-sm font-bold uppercase tracking-widest">Memuat Detail...</span>
         </div>
         
-        <table class="w-max min-w-full text-left text-slate-700 border-separate border-spacing-0 md:border border-slate-200 md:rounded-xl shadow-sm bg-white table-fixed" id="tableExportMigrasi">
-            <thead id="headModalMigrasi" class="bg-slate-100 text-slate-600 font-extrabold uppercase tracking-wider select-none text-[9px] md:text-xs">
-                </thead>
-            <tbody id="bodyDetail" class="divide-y divide-slate-100 bg-white text-[9.5px] md:text-[12px]"></tbody>
-        </table>
+        <div class="modal-detail-table-scroll">
+            <table class="w-max min-w-full text-left text-slate-700 border-separate border-spacing-0 md:border border-slate-200 md:rounded-xl shadow-sm bg-white table-fixed" id="tableExportMigrasi">
+                <thead id="headModalMigrasi" class="bg-slate-100 text-slate-600 font-extrabold uppercase tracking-wider select-none text-[9px] md:text-xs">
+                    </thead>
+                <tbody id="bodyDetail" class="divide-y divide-slate-100 bg-white text-[9.5px] md:text-[12px]"></tbody>
+            </table>
+        </div>
         <div id="mobileDetailMigrasi" class="hidden"></div>
     </div>
 
@@ -1856,6 +2171,10 @@
 const API_ENDPOINT = './api/bucket_fe/'; 
 const API_KODE = './api/kode/';
 const API_DATE = './api/date/'; 
+const API_RBAC = './api/rbac/';
+const CAN_EXPORT_MIGRASI = <?= $canExportMigrasi ? 'true' : 'false' ?>;
+const CAN_EXPORT_MIGRASI_DETAIL = <?= $canExportMigrasiDetail ? 'true' : 'false' ?>;
+const CAN_VIEW_MIGRASI_SAVINGS = <?= $canViewMigrasiSavings ? 'true' : 'false' ?>;
 const nfID = new Intl.NumberFormat('id-ID');
 
 // 🔥 FORMAT DIBAGI 1000 (Tabel Utama) & MURNI (Detail) 🔥
@@ -1863,6 +2182,11 @@ const fmtK = n => nfID.format(Math.round(Number(n||0)));
 const fmt  = n => nfID.format(Math.round(Number(n||0)));
 
 const apiCall = (u,o) => window.apiFetch ? window.apiFetch(u,o) : fetch(u,o);
+async function authorizeMigrasiExport(permission) {
+    const response = await apiCall(API_RBAC, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({ type:'authorize_report_export', feature_key:'page:migrasi_bucket_sc', permission }) });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.message || 'Anda tidak memiliki izin untuk mengekspor data ini.');
+}
 const BUCKETS = ['0','1-7','8-14','15-21','22-30','FE','BE'];
 
 let modalState = {from:'', to:'', page:1, limit:50};
@@ -2142,7 +2466,8 @@ async function loadAOModalDropdown(kode_cabang) {
         if(j.data && Array.isArray(j.data)) {
             j.data.forEach(x => { 
                 const rawName = x.nama_ao || x.kode_group2;
-                h += `<option value="${x.kode_group2}">${rawName}</option>`; 
+                const idPeg = x.id_peg == null ? '' : String(x.id_peg).trim();
+                if (idPeg) h += `<option value="${escapeMigrasiHtml(idPeg)}">${escapeMigrasiHtml(rawName)}</option>`;
             });
         }
         elAO.innerHTML = h;
@@ -2153,12 +2478,14 @@ async function loadAOModalDropdown(kode_cabang) {
 async function fetchMatrix(){
     const l = document.getElementById('loadingMatrix'); 
     const tb = document.getElementById('bodyMatrix');
+    const mobileBody = document.getElementById('mobileMatrixBody');
     const trTotal = document.getElementById('rowTotalMigrasiAtas');
 
     updateTitleCabangMigrasi();
 
     l.classList.remove('hidden');
     tb.innerHTML = `<tr><td colspan="12" class="py-20 text-center text-slate-400 italic text-[10px] md:text-sm">Sedang mengambil data...</td></tr>`;
+    if (mobileBody) mobileBody.innerHTML = '';
     trTotal.innerHTML = '';
     rekapDataCache = null;
 
@@ -2178,6 +2505,7 @@ async function fetchMatrix(){
     } catch(e){ 
         console.error(e); 
         tb.innerHTML = `<tr><td colspan="12" class="py-16 text-center text-red-500 font-bold uppercase tracking-widest text-[10px] md:text-sm">Gagal memuat matriks</td></tr>`;
+        if (mobileBody) mobileBody.innerHTML = '<tr><td colspan="11" class="mobile-matrix-message">Gagal memuat matriks</td></tr>';
     } 
     finally{ l.classList.add('hidden'); }
 }
@@ -2267,7 +2595,7 @@ function renderMatrix(data){
     
     // Baris Realisasi
     h += `<tr class="bg-white hover:bg-slate-50 border-b border-slate-200 h-[48px] md:h-[52px]">
-            <td class="sticky-left px-2 md:px-3 text-left font-bold text-slate-700 bg-white border-r border-slate-200 text-[10px] md:text-sm align-middle leading-tight min-w-[90px] md:min-w-[130px] truncate shadow-[inset_-1px_0_0_#e2e8f0]">REALISASI BARU</td>
+            <th scope="row" class="sticky-left px-2 md:px-3 text-left font-bold text-slate-700 bg-white border-r border-slate-200 text-[10px] md:text-sm align-middle leading-tight min-w-[90px] md:min-w-[130px] shadow-[inset_-1px_0_0_#e2e8f0]">REALISASI</th>
             <td class="sticky-left-2 border-r border-slate-200 text-slate-400 align-middle text-center">-</td>
             <td class="border-r border-slate-200 px-2 md:px-3 align-middle text-center">
                 <div class="cursor-pointer flex flex-col justify-center h-full" onclick="openDetail('REALISASI','0')">
@@ -2288,7 +2616,7 @@ function renderMatrix(data){
     BUCKETS.forEach((f, i) => {
         const m1 = data.summary_m1[f];
         h += `<tr class="hover:bg-slate-50 border-b border-slate-200 h-[48px] md:h-[52px]">
-                <td class="sticky-left px-2 md:px-3 text-left font-bold text-slate-700 bg-white border-r border-slate-200 text-[11px] md:text-sm align-middle min-w-[90px] md:min-w-[130px] truncate shadow-[inset_-1px_0_0_#e2e8f0]">${f}</td>
+                <th scope="row" class="sticky-left px-2 md:px-3 text-left font-bold text-slate-700 bg-white border-r border-slate-200 text-[11px] md:text-sm align-middle min-w-[90px] md:min-w-[130px] shadow-[inset_-1px_0_0_#e2e8f0]">${f}</th>
                 <td class="sticky-left-2 border-r border-slate-200 text-center px-2 md:px-3 align-middle bg-white">
                     ${matrixPair(m1.os_m1, m1.noa_m1)}
                 </td>`;
@@ -2331,11 +2659,94 @@ function renderMatrix(data){
             </tr>`;
     });
     tb.innerHTML = h;
+    renderMobileMatrix(data);
+}
+
+function renderMobileMatrix(data) {
+    const body = document.getElementById('mobileMatrixBody');
+    if (!body) return;
+    const scroll = document.getElementById('mobileMatrixTableScroll');
+    if (scroll && scroll.dataset.dpdFreezeBound !== '1') {
+        const syncFrozenBucket = () => scroll.style.setProperty('--mobile-dpd-offset', `${scroll.scrollLeft}px`);
+        scroll.addEventListener('scroll', syncFrozenBucket, {passive: true});
+        scroll.dataset.dpdFreezeBound = '1';
+    }
+
+    const GT = data.grand_total;
+    const real = data.realisasi;
+    const mobileBucketRows = [
+        ['0', '0'],
+        ['1-7', '1-7'],
+        ['8-14', '8-14'],
+        ['15-21', '15-21'],
+        ['22-30', '22-30'],
+        ['FE', 'FE'],
+        ['BE', 'BE'],
+    ];
+    const pairCell = (amount, noa, pct = null) => `<div class="mig-val">${displayAmount(amount)}</div>
+        <div class="mig-noa">NOA: <strong>${displayCount(noa)}</strong></div>${pct !== null && Number.isFinite(Number(pct)) ? `<div class="mig-pct">${Number(pct).toFixed(2)}%</div>` : ''}`;
+    const emptyCell = '<span class="mobile-matrix-empty">-</span>';
+
+    let html = `<tr class="mobile-matrix-total">
+        <td role="rowheader" class="mobile-dpd-cell"><span class="mobile-dpd-label">TOTAL</span></td>
+        <td>${pairCell(GT.m1.os, GT.m1.noa)}</td>
+        ${BUCKETS.map(bucket => {
+            const total = GT.buckets[bucket] || {};
+            return `<td>${pairCell(total.os, total.noa)}</td>`;
+        }).join('')}
+        <td><div class="mig-val">${displayAmount(GT.angsuran)}</div></td>
+        <td>${pairCell(GT.lunas.os, GT.lunas.noa)}</td>
+    </tr>
+    <tr class="mobile-matrix-realisasi">
+        <td role="rowheader" class="mobile-dpd-cell"><span class="mobile-dpd-label">REALISASI</span></td>
+        <td>${emptyCell}</td>
+        <td class="mobile-matrix-detail"><button type="button" onclick="openDetail('REALISASI','0')" aria-label="Detail realisasi">${pairCell(real.os, real.noa)}</button></td>
+        <td><span class="mobile-matrix-spread">Detail tersebar</span></td>
+        ${BUCKETS.slice(2).map(() => `<td>${emptyCell}</td>`).join('')}
+        <td>${emptyCell}</td><td>${emptyCell}</td>
+    </tr>`;
+
+    mobileBucketRows.forEach(([from, label], i) => {
+        const m1 = data.summary_m1?.[from] || { os_m1: 0, noa_m1: 0 };
+        let angsuran = 0;
+        const movements = BUCKETS.map((to, j) => {
+            const amount = data.matrix?.[from]?.[to] || {};
+            angsuran += Number(amount.angsuran || 0);
+            let tone = 'mobile-matrix-detail';
+            if (Number(amount.os || 0) > 0 && Number(m1.os_m1 || 0) > 0) {
+                if (j > i) tone += ' mobile-matrix-worse';
+                else if (j < i) tone += ' mobile-matrix-better';
+            }
+            const pct = migrationPct(amount.os, m1.os_m1);
+            return Number(amount.os || 0) > 0
+                ? `<td class="${tone}"><button type="button" onclick="openDetail('${from}','${to}')" aria-label="Detail DPD ${from} ke ${to}">${pairCell(amount.os, amount.noa, pct)}</button></td>`
+                : `<td>${emptyCell}</td>`;
+        }).join('');
+
+        const lunas = data.matrix?.[from]?.O || {};
+        html += `<tr>
+            <td role="rowheader" class="mobile-dpd-cell" data-bucket="${from}"><span class="mobile-dpd-label">${label}</span></td>
+            <td>${pairCell(m1.os_m1, m1.noa_m1)}</td>
+            ${movements}
+            <td><div class="mig-val">${displayAmount(angsuran)}</div></td>
+            <td class="mobile-matrix-detail"><button type="button" onclick="openDetail('${from}','O')" aria-label="Detail pelunasan DPD ${from}">${pairCell(lunas.pelunasan, lunas.noa)}</button></td>
+        </tr>`;
+    });
+
+    body.innerHTML = html;
+    if (scroll) scroll.style.setProperty('--mobile-dpd-offset', `${scroll.scrollLeft}px`);
 }
 
 /* EXPORT EXCEL REKAP UTAMA (Nilai Asli) */
-window.exportExcelRekapMigrasi = function() {
-    if(!rekapDataCache || !rekapDataCache.matrix) return alert("Tidak ada data rekap untuk didownload.");
+window.exportExcelRekapMigrasi = async function(event) {
+    if (!CAN_EXPORT_MIGRASI) return;
+    const button = event?.currentTarget || event?.target?.closest('button');
+    const originalLabel = button?.innerHTML;
+    if (button) button.disabled = true;
+    try {
+        await authorizeMigrasiExport('can_export');
+        if (!rekapDataCache?.matrix) await fetchMatrix();
+        if (!rekapDataCache?.matrix) throw new Error('Data rekap belum tersedia. Muat ulang filter lalu coba lagi.');
 
     let csv = "DPD M-1\tNOA M-1\tOS M-1\tNOA 0\tOS 0\tNOA 1-7\tOS 1-7\tNOA 8-14\tOS 8-14\tNOA 15-21\tOS 15-21\tNOA 22-30\tOS 22-30\tNOA FE\tOS FE\tNOA BE\tOS BE\tAngsuran\tNOA Lunas\tOS Lunas\tTotal Run Off\n";
     
@@ -2365,11 +2776,24 @@ window.exportExcelRekapMigrasi = function() {
     BUCKETS.forEach(b => { csv += `${GT.buckets[b].noa}\t${Math.round(GT.buckets[b].os)}\t`; });
     csv += `${Math.round(GT.angsuran)}\t${GT.lunas.noa}\t${Math.round(GT.lunas.os)}\t${Math.round(GT.runoff_total.os)}\n`;
 
-    const blob = new Blob([csv], { type: 'application/vnd.ms-excel' });
+    const blob = new Blob(['\ufeff', csv], { type: 'application/vnd.ms-excel;charset=utf-8' });
+    const url = window.URL.createObjectURL(blob);
     const a = document.createElement('a');
-    a.href = window.URL.createObjectURL(blob);
-    a.download = `Rekap_Migrasi_SC_${document.getElementById("harian_date").value}.xls`; 
+    a.href = url;
+    a.download = `Rekap_Migrasi_SC_${document.getElementById("harian_date").value}.xls`;
+    a.style.display = 'none';
+    document.body.appendChild(a);
     a.click();
+    window.setTimeout(() => {
+        a.remove();
+        window.URL.revokeObjectURL(url);
+    }, 1000);
+    } catch (error) {
+        console.error(error);
+        alert(error.message || 'Gagal export data.');
+    } finally {
+        if (button) { button.disabled = false; button.innerHTML = originalLabel; }
+    }
 }
 
 // 🔥 FUNGSI TAMPIL NOMOR HP TANPA TOMBOL WA 🔥
@@ -2422,6 +2846,9 @@ function renderMobileDetailMigrasi(rows) {
                     <div class="mig-mobile-detail-item"><span>Plafond Lama</span><strong>${formatModalAmount(x.plafon_lama)}</strong></div>
                     <div class="mig-mobile-detail-item"><span>Plafond Baru</span><strong>${formatModalAmount(x.plafond_baru)}</strong></div>
                     <div class="mig-mobile-detail-item"><span>Tgl Realisasi</span><strong>${formatDateMigrasi(x.tgl_baru)}</strong></div>
+                    <div class="mig-mobile-detail-item"><span>Status Tabungan</span><strong>${escapeMigrasiHtml(x.status_tabungan || '-')}</strong></div>
+                    ${CAN_VIEW_MIGRASI_SAVINGS ? `<div class="mig-mobile-detail-item"><span>Saldo Tabungan</span><strong>${formatModalAmount(x.tabungan)}</strong></div>` : ''}
+                    <div class="mig-mobile-detail-item"><span>Kewajiban Angsuran</span><strong>${formatModalAmount(x.kewajiban_angsuran)}<small class="block text-[8px] md:text-[10px] font-medium text-slate-500">Pokok ${formatModalAmount(x.kewajiban_angsuran_pokok)} · Bunga ${formatModalAmount(x.kewajiban_angsuran_bunga)}</small></strong></div>
                 </div>
             </article>`).join('');
         return;
@@ -2439,14 +2866,15 @@ function renderMobileDetailMigrasi(rows) {
             <div class="mig-mobile-detail-address">${escapeMigrasiHtml(x.alamat || '-')}</div>
             <div class="mig-mobile-detail-grid">
                 <div class="mig-mobile-detail-item"><span>${escapeMigrasiHtml(getMigrasiNominalLabel())} Current</span><strong>${formatModalAmount(x.baki_debet)}</strong></div>
-                <div class="mig-mobile-detail-item"><span>AO</span><strong>${escapeMigrasiHtml(x.nama_ao || '-')}</strong></div>
+                <div class="mig-mobile-detail-item"><span>AO Kredit</span><strong>${escapeMigrasiHtml(x.nama_ao || '-')}</strong></div>
                 <div class="mig-mobile-detail-item"><span>Kolektibilitas</span><strong>${escapeMigrasiHtml(x.kolektibilitas || '-')}</strong></div>
-                <div class="mig-mobile-detail-item"><span>T. Pokok</span><strong>${formatModalAmount(x.tunggakan_pokok)}</strong></div>
-                <div class="mig-mobile-detail-item"><span>T. Bunga</span><strong>${formatModalAmount(x.tunggakan_bunga)}</strong></div>
+                <div class="mig-mobile-detail-item"><span>Hari Menunggak</span><strong>${formatModalAmount(x.hari_menunggak)}</strong></div>
+                <div class="mig-mobile-detail-item"><span>Tunggakan Pokok / Bunga</span><strong><small class="block">Pokok ${formatModalAmount(x.tunggakan_pokok)}</small><small class="block">Bunga ${formatModalAmount(x.tunggakan_bunga)}</small></strong></div>
                 <div class="mig-mobile-detail-item"><span>Totung</span><strong>${formatModalAmount(x.totung)}</strong></div>
-                <div class="mig-mobile-detail-item"><span>Saldo Tabungan</span><strong>${formatModalAmount(x.tabungan)}</strong></div>
-                <div class="mig-mobile-detail-item"><span>Total Bayar</span><strong>${formatModalAmount(x.total_bayar)}</strong></div>
-                <div class="mig-mobile-detail-item"><span>Tgl Bayar</span><strong>${formatDateMigrasi(x.tgl_bayar_terakhir)}</strong></div>
+                ${CAN_VIEW_MIGRASI_SAVINGS ? `<div class="mig-mobile-detail-item"><span>Saldo Tabungan</span><strong>${formatModalAmount(x.tabungan)}</strong></div>` : ''}
+                <div class="mig-mobile-detail-item"><span>Kewajiban Angsuran</span><strong>${formatModalAmount(x.kewajiban_angsuran)}<small class="block text-[8px] md:text-[10px] font-medium text-slate-500">Pokok ${formatModalAmount(x.kewajiban_angsuran_pokok)} · Bunga ${formatModalAmount(x.kewajiban_angsuran_bunga)}</small></strong></div>
+                <div class="mig-mobile-detail-item"><span>Status Tabungan</span><strong>${escapeMigrasiHtml(x.status_tabungan || '-')}</strong></div>
+                <div class="mig-mobile-detail-item"><span>Pembayaran Terakhir</span><strong>${formatModalAmount(x.total_bayar)}<small class="block text-[8px] md:text-[10px] font-medium text-slate-500">${formatDateMigrasi(x.tgl_bayar_terakhir)}</small></strong></div>
             </div>
             <div class="mig-mobile-detail-foot"><span>No HP: ${escapeMigrasiHtml(x.no_hp || '-')}</span><span>Kankas: ${escapeMigrasiHtml(x.kankas || '-')}</span></div>
         </article>`).join('');
@@ -2486,30 +2914,32 @@ function renderModalHeaderMigrasi() {
     if (modalState.to !== 'O') {
         mHead.innerHTML = `
             <tr>
-                <th class="mod-freeze-rek hidden md:table-cell px-2 md:px-3 py-1.5 md:py-2 border-b border-r border-slate-300 w-[100px] md:w-[120px] rounded-tl-xl text-blue-900 text-left md:text-center">Rekening</th>
-                <th class="mod-freeze-nas px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[160px] md:w-[250px] text-blue-900 text-left md:text-center">Nama Nasabah</th>
-                <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[180px] md:w-[250px] text-center">Alamat</th>
-                <th class="px-2 md:px-3 py-1.5 md:py-2 border-b border-r border-slate-300 w-[110px] md:w-[130px] text-center">No HP</th>
-                <th class="px-2 md:px-3 py-1.5 md:py-2 border-b border-r border-slate-300 w-[100px] md:w-[120px] text-center">Kankas</th>
-                <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[110px] md:w-[140px] text-center text-blue-700">AO</th>
+                <th class="mod-freeze-nas px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[200px] md:w-[250px] rounded-tl-xl text-blue-900 text-left">Nama Nasabah / Rekening</th>
+                <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[180px] md:w-[250px] text-left">Alamat</th>
+                <th class="px-2 md:px-3 py-1.5 md:py-2 border-b border-r border-slate-300 w-[110px] md:w-[130px] text-left">No HP</th>
+                <th class="px-2 md:px-3 py-1.5 md:py-2 border-b border-r border-slate-300 w-[100px] md:w-[120px] text-left">Kankas</th>
+                <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[130px] md:w-[170px] text-left text-blue-700">AO Kredit</th>
                 <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[110px] md:w-[140px] text-right">${getMigrasiNominalLabel()} Current</th>
                 <th class="px-2 md:px-3 py-1.5 md:py-2 border-b border-r border-slate-300 w-[100px] md:w-[110px] text-center">Status</th>
                 <th class="px-2 md:px-3 py-1.5 md:py-2 border-b border-r border-slate-300 w-[50px] md:w-[60px] text-center">Kol</th>
-                <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[100px] md:w-[120px] text-right">T. Pokok</th>
-                <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[100px] md:w-[120px] text-right">T. Bunga</th>
+                <th class="px-2 md:px-3 py-1.5 md:py-2 border-b border-r border-slate-300 w-[75px] md:w-[90px] text-right">Hari Menunggak</th>
+                <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[145px] md:w-[165px] text-right">Tunggakan Pokok / Bunga</th>
                 <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[100px] md:w-[120px] text-right">Totung</th>
-                <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[110px] md:w-[130px] text-right">Saldo Tabungan</th>
-                <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[105px] md:w-[130px] text-right">Total Bayar</th>
-                <th class="px-2 md:px-3 py-1.5 md:py-2 border-b border-slate-300 w-[90px] md:w-[110px] text-center">Tgl Bayar</th>
+                ${CAN_VIEW_MIGRASI_SAVINGS ? '<th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[110px] md:w-[130px] text-right">Saldo Tabungan</th>' : ''}
+                <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[110px] md:w-[130px] text-right">Kewajiban Angsuran</th>
+                <th class="px-2 md:px-3 py-1.5 md:py-2 border-b border-r border-slate-300 w-[110px] md:w-[130px] text-center">Status Tabungan</th>
+                <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-slate-300 w-[130px] md:w-[150px] text-right">Pembayaran Terakhir</th>
             </tr>
         `;
     } else {
         mHead.innerHTML = `
             <tr>
-                <th class="mod-freeze-nas-lunas px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 text-left md:text-center text-blue-900 rounded-tl-xl">Nama Nasabah</th>
-                <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[180px] md:w-[280px] text-center">Alamat</th>
-                <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[100px] md:w-[150px] text-center text-blue-700">AO</th>
-                <th class="px-2 md:px-3 py-1.5 md:py-2 border-b border-r border-slate-300 w-[100px] md:w-[130px] text-center">Rek Lama</th>
+                <th class="mod-freeze-nas-lunas px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 text-left text-blue-900 rounded-tl-xl">Nama Nasabah / Rekening</th>
+                <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[180px] md:w-[280px] text-left">Alamat</th>
+                <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[130px] md:w-[170px] text-left text-blue-700">AO Kredit</th>
+                ${CAN_VIEW_MIGRASI_SAVINGS ? '<th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[110px] md:w-[130px] text-right">Saldo Tabungan</th>' : ''}
+                <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[110px] md:w-[130px] text-right">Kewajiban Angsuran</th>
+                <th class="px-2 md:px-3 py-1.5 md:py-2 border-b border-r border-slate-300 w-[110px] md:w-[130px] text-center">Status Tabungan</th>
                 <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[110px] md:w-[130px] text-right">Plafond Lama</th>
                 <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[100px] md:w-[130px] text-center">Status</th>
                 <th class="px-2 md:px-3 py-1.5 md:py-2 bg-green-50 text-green-700 border-b border-r border-green-200 w-[100px] md:w-[130px] text-center">Rek Baru</th>
@@ -2527,7 +2957,7 @@ window.filterTableDetail = function() {
     const trs = tbody.getElementsByTagName("tr");
 
     for (let i = 0; i < trs.length; i++) {
-        const tdName = modalState.to !== 'O' ? trs[i].getElementsByTagName("td")[1] : trs[i].getElementsByTagName("td")[0];
+        const tdName = trs[i].getElementsByTagName("td")[0];
         if (tdName) {
             const txtValue = tdName.textContent || tdName.innerText;
             if (txtValue.toLowerCase().indexOf(filter) > -1) {
@@ -2559,7 +2989,7 @@ async function loadDetail(){
             kode_kantor:document.getElementById('opt_kantor').value||null,
             nominal_field:getMigrasiNominalField(),
             kode_kankas:kankasModal,
-            kode_ao:aoModal,
+            id_peg:aoModal,
             from_bucket:modalState.from,
             to_bucket:modalState.to,
             page:modalState.page,
@@ -2572,7 +3002,10 @@ async function loadDetail(){
         const m=j.data.pagination || { total_records:0, total_pages:1 };
         
         if(d.length===0){
-            tb.innerHTML='<tr><td colspan="15" class="py-20 text-center text-slate-400 italic text-[10px] md:text-sm">Tidak ada data detail.</td></tr>'; 
+            const emptyColspan = modalState.to === 'O'
+                ? (CAN_VIEW_MIGRASI_SAVINGS ? 11 : 10)
+                : (CAN_VIEW_MIGRASI_SAVINGS ? 15 : 14);
+            tb.innerHTML=`<tr><td colspan="${emptyColspan}" class="py-20 text-center text-slate-400 italic text-[10px] md:text-sm">Tidak ada data detail.</td></tr>`;
             renderMobileDetailMigrasi([]);
             info.innerText='0 Data'; 
             return;
@@ -2580,7 +3013,12 @@ async function loadDetail(){
         
         let h = '';
         d.forEach(x=>{
-            const aoName = (x.nama_ao || '-').split(' ').slice(0, 2).join(' ');
+            const aoName = String(x.nama_ao || '-');
+            const savingsStatusClass = x.status_tabungan === 'Saldo cukup'
+                ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                : x.status_tabungan === 'Saldo kurang'
+                    ? 'bg-rose-50 text-rose-700 border-rose-200'
+                    : 'bg-slate-100 text-slate-600 border-slate-200';
             
             // 🔥 ALAMAT MAX 25 KARAKTER SAJA 🔥
             const alamatLengkap = x.alamat || '-';
@@ -2594,34 +3032,37 @@ async function loadDetail(){
 
                 // 🔥 NILAI ASLI MURNI (TANPA DIBAGI 1000) 🔥
                 h+=`<tr class="border-b border-slate-100 hover:bg-slate-50 h-[40px] md:h-[48px]">
-                      <td class="mod-td-rek hidden md:table-cell px-2 md:px-3 py-1.5 md:py-2 font-mono text-[9.5px] md:text-[11px] text-slate-500">${x.no_rekening}</td>
-                      <td class="mod-td-nas px-2 md:px-4 py-1.5 md:py-2 font-bold text-[9.5px] md:text-[11px] text-slate-700 truncate" title="${x.nama_nasabah}">${x.nama_nasabah}</td>
-                      <td class="px-2 md:px-4 py-1.5 md:py-2 text-slate-500 text-[9.5px] md:text-[11px] border-r border-slate-100 whitespace-nowrap text-center" title="${alamatLengkap}">${alamatPendek}</td>
-                      <td class="px-2 md:px-3 py-1.5 md:py-2 text-center border-r border-slate-100">${btnWa}</td>
-                      <td class="px-2 md:px-3 py-1.5 md:py-2 text-center font-mono text-[9px] md:text-[11px] text-slate-500 border-r border-slate-100">${x.kankas||'-'}</td>
-                      <td class="px-2 md:px-4 py-1.5 md:py-2 text-center font-bold text-[9.5px] md:text-[11px] text-blue-700 border-r border-slate-100 truncate">${aoName}</td>
+                      <td class="mod-td-nas px-2 md:px-4 py-1.5 md:py-2 text-[9.5px] md:text-[11px] text-slate-700" title="${escapeMigrasiHtml(x.nama_nasabah)} · ${escapeMigrasiHtml(x.no_rekening)}"><span class="block truncate font-bold">${escapeMigrasiHtml(x.nama_nasabah)}</span><small class="block truncate font-mono font-normal text-slate-500">Rek: ${escapeMigrasiHtml(x.no_rekening)}</small></td>
+                      <td class="px-2 md:px-4 py-1.5 md:py-2 text-left text-slate-500 text-[9.5px] md:text-[11px] border-r border-slate-100 whitespace-nowrap" title="${alamatLengkap}">${alamatPendek}</td>
+                      <td class="px-2 md:px-3 py-1.5 md:py-2 text-left border-r border-slate-100">${btnWa}</td>
+                      <td class="px-2 md:px-3 py-1.5 md:py-2 text-left font-mono text-[9px] md:text-[11px] text-slate-500 border-r border-slate-100">${x.kankas||'-'}</td>
+                      <td class="px-2 md:px-4 py-1.5 md:py-2 text-left font-bold text-[9.5px] md:text-[11px] text-blue-700 border-r border-slate-100 truncate" title="${escapeMigrasiHtml(aoName)}">${escapeMigrasiHtml(aoName)}</td>
                        <td class="px-2 md:px-4 py-1.5 md:py-2 text-right font-mono font-bold text-[9.5px] md:text-sm text-slate-800 border-r border-slate-100">${formatModalAmount(x.baki_debet)}</td>
                        <td class="px-2 md:px-3 py-1.5 md:py-2 text-center border-r border-slate-100"><span class="${bgStat} px-1.5 md:px-2.5 py-0.5 md:py-1 rounded-md md:rounded-lg text-[9px] md:text-[10px] font-bold border uppercase tracking-wider">${x.status_migrasi}</span></td>
                        <td class="px-2 md:px-3 py-1.5 md:py-2 text-center font-bold text-[9.5px] md:text-sm text-slate-600 border-r border-slate-100">${x.kolektibilitas||'-'}</td>
-                       <td class="px-2 md:px-4 py-1.5 md:py-2 text-right font-mono font-bold text-[9.5px] md:text-sm text-slate-700 border-r border-slate-100">${formatModalAmount(x.tunggakan_pokok)}</td>
-                       <td class="px-2 md:px-4 py-1.5 md:py-2 text-right font-mono font-bold text-[9.5px] md:text-sm text-slate-700 border-r border-slate-100">${formatModalAmount(x.tunggakan_bunga)}</td>
+                       <td class="px-2 md:px-3 py-1.5 md:py-2 text-right font-mono text-[9.5px] md:text-sm text-slate-600 border-r border-slate-100">${formatModalAmount(x.hari_menunggak)}</td>
+                       <td class="px-2 md:px-4 py-1.5 md:py-2 text-right border-r border-slate-100"><small class="block text-[8px] md:text-[10px] font-medium text-slate-500">Pokok</small><strong class="block font-mono font-bold text-[9.5px] md:text-sm text-slate-700">${formatModalAmount(x.tunggakan_pokok)}</strong><small class="block text-[8px] md:text-[10px] font-medium text-slate-500">Bunga</small><strong class="block font-mono font-bold text-[9.5px] md:text-sm text-slate-700">${formatModalAmount(x.tunggakan_bunga)}</strong></td>
                        <td class="px-2 md:px-4 py-1.5 md:py-2 text-right font-mono font-bold text-[9.5px] md:text-sm text-slate-800 border-r border-slate-100">${formatModalAmount(x.totung)}</td>
-                       <td class="px-2 md:px-4 py-1.5 md:py-2 text-right font-mono font-bold text-[9.5px] md:text-sm text-slate-700 border-r border-slate-100">${formatModalAmount(x.tabungan)}</td>
-                       <td class="px-2 md:px-4 py-1.5 md:py-2 text-right font-mono font-bold text-[9.5px] md:text-sm text-slate-800 border-r border-slate-100">${formatModalAmount(x.total_bayar)}</td>
-                       <td class="px-2 md:px-3 py-1.5 md:py-2 text-center font-mono text-[9.5px] md:text-[11px] text-slate-500">${formatDateMigrasi(x.tgl_bayar_terakhir)}</td>
+                        ${CAN_VIEW_MIGRASI_SAVINGS ? `<td class="px-2 md:px-4 py-1.5 md:py-2 text-right font-mono font-bold text-[9.5px] md:text-sm text-slate-700 border-r border-slate-100">${formatModalAmount(x.tabungan)}</td>` : ''}
+                        <td class="px-2 md:px-4 py-1.5 md:py-2 text-right font-mono font-bold text-[9.5px] md:text-sm text-slate-700 border-r border-slate-100"><strong>${formatModalAmount(x.kewajiban_angsuran)}</strong><small class="block text-[8px] md:text-[10px] font-medium text-slate-500">Pokok ${formatModalAmount(x.kewajiban_angsuran_pokok)} · Bunga ${formatModalAmount(x.kewajiban_angsuran_bunga)}</small></td>
+                        <td class="px-2 md:px-3 py-1.5 md:py-2 text-center border-r border-slate-100"><span class="inline-flex px-1.5 md:px-2.5 py-0.5 md:py-1 rounded-md md:rounded-lg text-[9px] md:text-[10px] font-bold border whitespace-nowrap ${savingsStatusClass}">${escapeMigrasiHtml(x.status_tabungan || '-')}</span></td>
+                       <td class="px-2 md:px-4 py-1.5 md:py-2 text-right"><strong class="block font-mono font-bold text-[9.5px] md:text-sm text-slate-800">${formatModalAmount(x.total_bayar)}</strong><small class="block text-[8px] md:text-[10px] font-medium text-slate-500">${formatDateMigrasi(x.tgl_bayar_terakhir)}</small></td>
                     </tr>`;
             } else {
                 let badge = `<span class="inline-flex items-center px-1.5 md:px-2.5 py-0.5 md:py-1 rounded text-[9px] md:text-xs font-bold bg-blue-100 text-blue-700 border border-blue-200">PROSPEK</span>`;
                 if(x.status_lunas === 'REFINANCING / Top Up') badge = `<span class="inline-flex items-center px-1.5 md:px-2.5 py-0.5 md:py-1 rounded text-[9px] md:text-xs font-bold bg-green-100 text-green-700 border border-green-200">REFINANCING</span>`;
 
                 h += `<tr class="border-b border-slate-100 hover:bg-slate-50 h-[40px] md:h-[48px]">
-                      <td class="mod-td-nas-lunas px-2 md:px-4 py-1.5 md:py-2 font-bold text-slate-700 truncate text-[9.5px] md:text-sm">
-                          ${x.nama_nasabah}
-                          <div class="text-[8px] md:text-xs text-slate-400 font-mono mt-0.5 font-normal">ID: ${x.nasabah_id}</div>
+                      <td class="mod-td-nas-lunas px-2 md:px-4 py-1.5 md:py-2 font-bold text-slate-700 text-[9.5px] md:text-sm">
+                          <span class="block truncate">${escapeMigrasiHtml(x.nama_nasabah)}</span>
+                          <div class="text-[8px] md:text-xs text-slate-500 font-mono mt-0.5 font-normal">Rek: ${escapeMigrasiHtml(x.no_rekening || '-')}</div>
+                          <div class="text-[8px] md:text-xs text-slate-400 font-mono font-normal">ID: ${escapeMigrasiHtml(x.nasabah_id)}</div>
                       </td>
-                      <td class="px-2 md:px-4 py-1.5 md:py-2 border-r border-slate-100 text-slate-500 text-[9.5px] md:text-sm truncate text-center" title="${alamatLengkap}">${alamatPendek}</td>
-                      <td class="px-2 md:px-4 py-1.5 md:py-2 border-r border-slate-100 text-center font-bold text-[9.5px] md:text-sm text-blue-700 truncate">${aoName}</td>
-                      <td class="px-2 md:px-3 py-1.5 md:py-2 border-r border-slate-100 font-mono text-[9.5px] md:text-sm text-center text-slate-600">${x.no_rekening}</td>
+                      <td class="px-2 md:px-4 py-1.5 md:py-2 border-r border-slate-100 text-left text-slate-500 text-[9.5px] md:text-sm truncate" title="${alamatLengkap}">${alamatPendek}</td>
+                      <td class="px-2 md:px-4 py-1.5 md:py-2 border-r border-slate-100 text-left font-bold text-[9.5px] md:text-sm text-blue-700 truncate" title="${escapeMigrasiHtml(aoName)}">${escapeMigrasiHtml(aoName)}</td>
+                      ${CAN_VIEW_MIGRASI_SAVINGS ? `<td class="px-2 md:px-4 py-1.5 md:py-2 border-r border-slate-100 text-right font-mono text-[9.5px] md:text-sm">${formatModalAmount(x.tabungan)}</td>` : ''}
+                      <td class="px-2 md:px-4 py-1.5 md:py-2 border-r border-slate-100 text-right font-mono text-[9.5px] md:text-sm"><strong>${formatModalAmount(x.kewajiban_angsuran)}</strong><small class="block text-[8px] md:text-[10px] font-medium text-slate-500">Pokok ${formatModalAmount(x.kewajiban_angsuran_pokok)} · Bunga ${formatModalAmount(x.kewajiban_angsuran_bunga)}</small></td>
+                      <td class="px-2 md:px-3 py-1.5 md:py-2 border-r border-slate-100 text-center"><span class="inline-flex px-1.5 md:px-2.5 py-0.5 md:py-1 rounded-md md:rounded-lg text-[9px] md:text-[10px] font-bold border whitespace-nowrap ${savingsStatusClass}">${escapeMigrasiHtml(x.status_tabungan || '-')}</span></td>
                       <td class="px-2 md:px-4 py-1.5 md:py-2 border-r border-slate-100 text-right font-medium text-slate-600 bg-slate-50/50 text-[9.5px] md:text-sm">${fmt(x.plafon_lama)}</td>
                       <td class="px-2 md:px-4 py-1.5 md:py-2 border-r border-slate-100 text-center">${badge}</td>
                       <td class="px-2 md:px-3 py-1.5 md:py-2 border-r border-green-100 font-mono text-[9.5px] md:text-sm text-center bg-green-50/30 text-green-800 font-bold">${x.rek_baru}</td>
@@ -2640,28 +3081,32 @@ async function loadDetail(){
         p.disabled=modalState.page<=1; n.disabled=modalState.page>=m.total_pages;
     } catch(e){
         console.error(e);
-        tb.innerHTML = `<tr><td colspan="15" class="py-16 text-center text-red-500 font-bold uppercase tracking-widest text-[10px] md:text-sm">Gagal memuat detail</td></tr>`;
+        const errorColspan = modalState.to === 'O'
+            ? (CAN_VIEW_MIGRASI_SAVINGS ? 11 : 10)
+            : (CAN_VIEW_MIGRASI_SAVINGS ? 15 : 14);
+        tb.innerHTML = `<tr><td colspan="${errorColspan}" class="py-16 text-center text-red-500 font-bold uppercase tracking-widest text-[10px] md:text-sm">Gagal memuat detail</td></tr>`;
     } 
     finally{l.classList.add('hidden');}
 }
 
 /* EXPORT EXCEL DETAIL MIGRASI (HILANGKAN OS M-1) */
-async function exportExcelDetailMigrasi() {
-    const btn = event.target.closest('button'); const txt = btn.innerHTML;
-    btn.innerHTML = `<span class="animate-spin inline-block h-4 w-4 border-2 border-white border-t-transparent rounded-full md:mr-2"></span>...`;
-    btn.disabled = true;
+async function exportExcelDetailMigrasi(event) {
+    if (!CAN_EXPORT_MIGRASI_DETAIL) return;
+    const btn = event?.currentTarget || event?.target?.closest('button'); const txt = btn?.innerHTML;
+    if (btn) { btn.innerHTML = `<span class="animate-spin inline-block h-4 w-4 border-2 border-white border-t-transparent rounded-full md:mr-2"></span>...`; btn.disabled = true; }
 
     try {
         const kankasModal = document.getElementById('opt_kankas_modal').value;
         const aoModal = document.getElementById('opt_ao_modal').value;
         const pl={
             type: modalState.to === 'O' ? 'detail_lunas_migrasi' : 'detail_migrasi_bucket',
+            export_action: 'detail',
             closing_date:document.getElementById('closing_date').value,
             harian_date:document.getElementById('harian_date').value,
             kode_kantor:document.getElementById('opt_kantor').value||null,
             nominal_field:getMigrasiNominalField(),
             kode_kankas:kankasModal,
-            kode_ao: aoModal,
+            id_peg: aoModal,
             from_bucket:modalState.from,
             to_bucket:modalState.to,
             page: 1,
@@ -2675,14 +3120,17 @@ async function exportExcelDetailMigrasi() {
 
         let csv = "";
         if (modalState.to !== 'O') {
-            csv = `No Rekening\tNama Nasabah\tAlamat\tNo HP\tKankas\tAO\t${getMigrasiNominalLabel()} Current\tStatus Migrasi\tKol\tT. Pokok\tT. Bunga\tTotung\tSaldo Tabungan\tTotal Bayar\tTgl Bayar\n`;
+            csv = `No Rekening\tNama Nasabah\tAlamat\tNo HP\tKankas\tAO Kredit\t${getMigrasiNominalLabel()} Current\tStatus Migrasi\tKol\tHari Menunggak\tT. Pokok\tT. Bunga\tTotung\t${CAN_VIEW_MIGRASI_SAVINGS ? 'Saldo Tabungan\t' : ''}Kewajiban Angsuran\tKewajiban Pokok\tKewajiban Bunga\tStatus Tabungan\tTotal Bayar\tTgl Bayar\n`;
             rows.forEach(x => {
-                csv += `'${x.no_rekening}\t${x.nama_nasabah}\t${x.alamat||''}\t'${x.no_hp||''}\t${x.kankas||''}\t${x.nama_ao||''}\t${Math.round(x.baki_debet)}\t${x.status_migrasi}\t${x.kolektibilitas||''}\t${Math.round(x.tunggakan_pokok)}\t${Math.round(x.tunggakan_bunga)}\t${Math.round(x.totung)}\t${Math.round(x.tabungan)}\t${Math.round(x.total_bayar||0)}\t${x.tgl_bayar_terakhir||''}\n`;
+                const noRekeningText = `="${String(x.no_rekening ?? '').replace(/"/g, '""')}"`;
+                csv += `${noRekeningText}\t${x.nama_nasabah}\t${x.alamat||''}\t'${x.no_hp||''}\t${x.kankas||''}\t${x.nama_ao||''}\t${Math.round(x.baki_debet)}\t${x.status_migrasi}\t${x.kolektibilitas||''}\t${Math.round(x.hari_menunggak||0)}\t${Math.round(x.tunggakan_pokok)}\t${Math.round(x.tunggakan_bunga)}\t${Math.round(x.totung)}\t${CAN_VIEW_MIGRASI_SAVINGS ? `${Math.round(x.tabungan)}\t` : ''}${Math.round(x.kewajiban_angsuran||0)}\t${Math.round(x.kewajiban_angsuran_pokok||0)}\t${Math.round(x.kewajiban_angsuran_bunga||0)}\t${x.status_tabungan||'-'}\t${Math.round(x.total_bayar||0)}\t${x.tgl_bayar_terakhir||''}\n`;
             });
         } else {
-            csv = `Nama Nasabah\tID Nasabah\tAlamat\tNama AO\tRek Lama\tPlafond Lama\tStatus\tRek Baru\tPlafond Baru\tTgl Realisasi Baru\n`;
+            csv = `Nama Nasabah\tID Nasabah\tAlamat\tAO Kredit\t${CAN_VIEW_MIGRASI_SAVINGS ? 'Saldo Tabungan\t' : ''}Kewajiban Angsuran\tKewajiban Pokok\tKewajiban Bunga\tStatus Tabungan\tRek Lama\tPlafond Lama\tStatus\tRek Baru\tPlafond Baru\tTgl Realisasi Baru\n`;
             rows.forEach(x => {
-                csv += `${x.nama_nasabah}\t'${x.nasabah_id}\t${x.alamat||''}\t${x.nama_ao||''}\t'${x.no_rekening}\t${Math.round(x.plafon_lama)}\t${x.status_lunas}\t'${x.rek_baru}\t${Math.round(x.plafond_baru)}\t${x.tgl_baru}\n`;
+                const rekLamaText = `="${String(x.no_rekening ?? '').replace(/"/g, '""')}"`;
+                const rekBaruText = `="${String(x.rek_baru ?? '').replace(/"/g, '""')}"`;
+                csv += `${x.nama_nasabah}\t'${x.nasabah_id}\t${x.alamat||''}\t${x.nama_ao||''}\t${CAN_VIEW_MIGRASI_SAVINGS ? `${Math.round(x.tabungan)}\t` : ''}${Math.round(x.kewajiban_angsuran||0)}\t${Math.round(x.kewajiban_angsuran_pokok||0)}\t${Math.round(x.kewajiban_angsuran_bunga||0)}\t${x.status_tabungan||'-'}\t${rekLamaText}\t${Math.round(x.plafon_lama)}\t${x.status_lunas}\t${rekBaruText}\t${Math.round(x.plafond_baru)}\t${x.tgl_baru}\n`;
             });
         }
 
@@ -2693,8 +3141,8 @@ async function exportExcelDetailMigrasi() {
         a.download = `Detail_Migrasi_${modalState.from}_to_${modalState.to}.xls`;
         document.body.appendChild(a); a.click(); document.body.removeChild(a);
 
-    } catch(e) { console.error(e); alert("Gagal export data."); } 
-    finally { btn.innerHTML = txt; btn.disabled = false; }
+    } catch(e) { console.error(e); alert(e.message || "Gagal export data."); }
+    finally { if (btn) { btn.innerHTML = txt; btn.disabled = false; } }
 }
 
 function changePageDetail(step) {

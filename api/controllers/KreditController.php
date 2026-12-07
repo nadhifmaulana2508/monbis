@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../helpers/response.php';
 require_once __DIR__ . '/../helpers/MobHelper.php';
 require_once __DIR__ . '/../helpers/filterHelpers.php';
+require_once __DIR__ . '/../helpers/LoanInstallmentHelper.php';
 
 class KreditController {
     private $pdo;
@@ -2413,7 +2414,7 @@ class KreditController {
         }
     }
 
-    public function getDetailMobDebitur($input = null) {
+    public function getDetailMobDebitur($input = null, bool $canViewSavings = false) {
         $b = is_array($input) ? $input : (json_decode(file_get_contents('php://input'), true) ?: []);
 
         // --- REQUEST BODY ---
@@ -2527,12 +2528,26 @@ class KreditController {
                     
                     -- Tampilkan nama master, fallback ke kode jika tidak ditemukan di master
                     COALESCE(kk.deskripsi_group1, n.kode_group1) as nama_kankas,
-                    COALESCE(ak.nama_ao, n.kode_group2) as nama_ao,
+                    COALESCE((SELECT ao.nama_ao
+                        FROM ao_kredit ao
+                        WHERE NULLIF(TRIM(CAST(ao.kode_kantor AS CHAR)), '') IS NOT NULL
+                          AND NULLIF(TRIM(CAST(n.kode_cabang AS CHAR)), '') IS NOT NULL
+                          AND TRIM(LEADING '0' FROM TRIM(CAST(ao.kode_kantor AS CHAR))) =
+                              TRIM(LEADING '0' FROM TRIM(CAST(n.kode_cabang AS CHAR)))
+                          AND NULLIF(TRIM(CAST(n.kode_group2 AS CHAR)), '') IS NOT NULL
+                          AND (TRIM(CAST(ao.kode_group2 AS CHAR)) = TRIM(CAST(n.kode_group2 AS CHAR))
+                               OR TRIM(CAST(ao.id_peg AS CHAR)) = TRIM(CAST(n.kode_group2 AS CHAR)))
+                        ORDER BY CASE WHEN TRIM(CAST(ao.kode_group2 AS CHAR)) = TRIM(CAST(n.kode_group2 AS CHAR)) THEN 0 ELSE 1 END,
+                                 ao.id_peg ASC
+                        LIMIT 1), 'AO belum terpetakan') as nama_ao,
                     
-                    COALESCE(tb.saldo_akhir, 0) as tabungan,
+                    tb.saldo_akhir as tabungan,
                     n.tgl_realisasi, 
                     n.tgl_jatuh_tempo,
                     n.jml_pinjaman as plafond, 
+                    n.jml_angsuran,
+                    n.suku_bunga_per_tahun,
+                    n.type_kredit,
                     n.{$colValue} as os, 
                     n.hari_menunggak,
                     COALESCE(n.hari_menunggak_pokok, 0) as hari_menunggak_pokok,
@@ -2551,8 +2566,6 @@ class KreditController {
                 
                 -- JOIN ke tabel master
                 LEFT JOIN kankas kk ON n.kode_group1 = kk.kode_group1 AND n.kode_cabang = kk.kode_kantor
-                LEFT JOIN ao_kredit ak ON n.kode_group2 = ak.kode_group2 AND n.kode_cabang = ak.kode_kantor
-                
                 LEFT JOIN (
                     SELECT 
                         no_rekening,
@@ -2610,7 +2623,6 @@ class KreditController {
                 $row['tunggakan_pokok'] = (float)$row['tunggakan_pokok'];
                 $row['tunggakan_bunga'] = (float)$row['tunggakan_bunga'];
                 $row['totung']    = (float)$row['totung'];
-                $row['tabungan']  = (float)$row['tabungan'];
                 $row['total_pokok'] = (float)$row['total_pokok'];
                 $row['total_bunga'] = (float)$row['total_bunga'];
                 
@@ -2618,11 +2630,26 @@ class KreditController {
                 $row['hari_menunggak_pokok'] = (int)$row['hari_menunggak_pokok'];
                 $row['hari_menunggak_bunga'] = (int)$row['hari_menunggak_bunga'];
                 
-                if ($row['tabungan'] >= (1.5 * $row['totung'])) {
-                    $row['status_tabungan'] = 'Aman';
-                } else {
-                    $row['status_tabungan'] = 'Belum Aman';
-                }
+                $bill = LoanInstallmentHelper::calculateMonthlyBill([
+                    'jml_pinjaman' => $row['plafond'],
+                    'jml_angsuran' => $row['jml_angsuran'],
+                    'suku_bunga_per_tahun' => $row['suku_bunga_per_tahun'],
+                    'type_kredit' => $row['type_kredit'],
+                    'tgl_realisasi' => $row['tgl_realisasi'],
+                ], (string)$harian_date);
+                $row['kewajiban_angsuran_pokok'] = $bill['pokok'];
+                $row['kewajiban_angsuran_bunga'] = $bill['bunga'];
+                $row['kewajiban_angsuran'] = $bill['total'];
+                $row['status_tabungan'] = LoanInstallmentHelper::calculateSavingsStatus(
+                    $row['tabungan'] ?? null,
+                    (float)$row['tunggakan_pokok'],
+                    (float)$row['tunggakan_bunga'],
+                    $bill['total'],
+                    $row['tgl_jatuh_tempo'] ?? null,
+                    $harian_date
+                );
+                if ($row['tabungan'] !== null) $row['tabungan'] = (float)$row['tabungan'];
+                if (!$canViewSavings) unset($row['tabungan']);
 
                 $dpd = $row['hari_menunggak'];
                 if ($dpd <= 0) $row['bucket_label'] = '0';

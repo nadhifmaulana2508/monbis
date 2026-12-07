@@ -68,13 +68,13 @@ mb_ui_assets('.');
       <div class="rbac-user-list" id="rbacUserList"></div>
     </div>
 
-    <div class="rbac-note" id="rbacRoleNote">Akses jabatan adalah lapisan kedua. Izin melihat status dan nominal tabungan Search Debitur/CS Call hanya diatur pada tab Per Divisi.</div>
-    <div class="rbac-note" id="rbacDivisionNote" hidden>Akses menu divisi dapat ditimpa jabatan atau pegawai. Izin status dan nominal tabungan Search Debitur/CS Call khusus mengikuti pengaturan divisi.</div>
-    <div class="rbac-note" id="rbacUserNote" hidden>Matrix menampilkan akses efektif pegawai. Simpan untuk membuat override pegawai; reset mengembalikan ke jabatan dan divisi. Izin tabungan Search Debitur/CS Call mengikuti pengaturan Per Divisi.</div>
+    <div class="rbac-note" id="rbacRoleNote">Akses jabatan adalah lapisan kedua. Ekspor rekap dan detail Migrasi sementara terbuka bagi pengguna yang memiliki akses menu. Nominal tabungan tersembunyi tanpa izin checklist.</div>
+    <div class="rbac-note" id="rbacDivisionNote" hidden>Akses menu divisi dapat ditimpa jabatan atau pegawai. Ekspor rekap dan detail Migrasi sementara terbuka bagi pengguna yang memiliki akses menu. Nominal tabungan mengikuti izin checklist; Search Debitur dan CS Call tetap mengikuti izin divisi.</div>
+    <div class="rbac-note" id="rbacUserNote" hidden>Matrix menampilkan akses efektif pegawai. Simpan untuk membuat override pegawai; reset mengembalikan ke jabatan dan divisi. Nominal tabungan Migrasi tersembunyi tanpa grant eksplisit.</div>
 
     <div class="rbac-table-wrap">
       <table class="rbac-table">
-        <thead><tr><th>Fitur / halaman</th><th>Kelompok</th><th class="rbac-access-col">Akses</th><th class="rbac-access-col">Ekspor rekap</th><th class="rbac-access-col">Ekspor detail</th><th class="rbac-access-col">Status &amp; nominal tabungan (per divisi)</th></tr></thead>
+        <thead><tr><th>Fitur / halaman</th><th>Kelompok</th><th class="rbac-access-col">Akses</th><th class="rbac-access-col">Ekspor rekap</th><th class="rbac-access-col">Ekspor detail</th><th class="rbac-access-col">Nominal tabungan</th></tr></thead>
         <tbody id="rbacFeatureBody"><tr><td colspan="6" class="rbac-empty">Menyiapkan daftar fitur...</td></tr></tbody>
       </table>
     </div>
@@ -313,17 +313,19 @@ mb_ui_assets('.');
       markup += `<tr class="rbac-module-row"${moduleHidden}><td colspan="2"><label class="rbac-module-toggle"><input type="checkbox" data-module-toggle data-module-key="${escapeHtml(moduleName)}" ${visibleMenus.length > 0 && grantedCount === visibleMenus.length ? 'checked' : ''} aria-label="Akses semua menu ${escapeHtml(moduleName)}"><span class="rbac-module-toggle__text"><strong>Menu ${escapeHtml(moduleName)}</strong><small>${visibleMenus.length} halaman</small></span></label></td><td class="rbac-access-col"><span class="rbac-module-status" data-module-status="${escapeHtml(moduleName)}">${grantedCount}/${visibleMenus.length}</span></td><td class="rbac-access-col"></td><td class="rbac-access-col"></td><td class="rbac-access-col"></td></tr>`;
       markup += menus.map(menu => {
         const visible = isVisibleMatrixFeature(menu);
-        const supportsSummaryExport = ['page:report_npl', 'page:report_recovery_npl', 'page:report_mutasi_kredit'].includes(menu.feature_key);
-        const supportsDetailExport = ['page:report_recovery_npl', 'page:report_mutasi_kredit'].includes(menu.feature_key);
-        const supportsSavingsView = state.mode === 'division' && ['page:search_debitur', 'page:cs_call'].includes(menu.feature_key);
+        const supportsSummaryExport = ['page:report_npl', 'page:report_recovery_npl', 'page:report_mutasi_kredit', 'page:migrasi_bucket_sc', 'page:rekap_rr', 'page:migrasi_kolek', 'page:recom_pipelane', 'page:jatuh_tempo'].includes(menu.feature_key);
+        const supportsDetailExport = ['page:report_recovery_npl', 'page:report_mutasi_kredit', 'page:migrasi_bucket_sc', 'page:rekap_rr', 'page:migrasi_kolek', 'page:recom_pipelane', 'page:jatuh_tempo'].includes(menu.feature_key);
+        const reportExportsOpen = ['page:migrasi_bucket_sc', 'page:rekap_rr', 'page:migrasi_kolek'].includes(menu.feature_key);
+        const supportsSavingsView = ['page:migrasi_bucket_sc', 'page:rekap_rr', 'page:migrasi_kolek', 'page:recom_pipelane'].includes(menu.feature_key)
+          || (state.mode === 'division' && ['page:search_debitur', 'page:cs_call'].includes(menu.feature_key));
         let exportControl = supportsSummaryExport
-          ? `<label class="rbac-check"><input type="checkbox" data-export-feature-key="${escapeHtml(menu.feature_key)}" ${state.exportKeys.has(menu.feature_key) ? 'checked' : ''} aria-label="Izin ekspor rekap ${escapeHtml(menu.feature_label)}"></label>`
+          ? `<label class="rbac-check"><input type="checkbox" data-export-feature-key="${escapeHtml(menu.feature_key)}" ${reportExportsOpen || state.exportKeys.has(menu.feature_key) ? 'checked' : ''} ${reportExportsOpen ? 'disabled title="Sementara terbuka untuk semua pengguna yang memiliki akses menu"' : ''} aria-label="Izin ekspor rekap ${escapeHtml(menu.feature_label)}"></label>`
           : '<span class="rbac-export-empty" aria-hidden="true">—</span>';
         const detailExportControl = supportsDetailExport
-          ? `<label class="rbac-check"><input type="checkbox" data-detail-export-feature-key="${escapeHtml(menu.feature_key)}" ${state.detailExportKeys.has(menu.feature_key) ? 'checked' : ''} aria-label="Izin ekspor detail ${escapeHtml(menu.feature_label)}"></label>`
+          ? `<label class="rbac-check"><input type="checkbox" data-detail-export-feature-key="${escapeHtml(menu.feature_key)}" ${reportExportsOpen || state.detailExportKeys.has(menu.feature_key) ? 'checked' : ''} ${reportExportsOpen ? 'disabled title="Sementara terbuka untuk semua pengguna yang memiliki akses menu"' : ''} aria-label="Izin ekspor detail ${escapeHtml(menu.feature_label)}"></label>`
           : '<span class="rbac-export-empty" aria-hidden="true">—</span>';
         const savingsControl = supportsSavingsView
-          ? `<label class="rbac-check"><input type="checkbox" data-savings-feature-key="${escapeHtml(menu.feature_key)}" ${state.savingsKeys.has(menu.feature_key) ? 'checked' : ''} aria-label="Lihat status dan nominal tabungan ${escapeHtml(menu.feature_label)}"></label>`
+          ? `<label class="rbac-check"><input type="checkbox" data-savings-feature-key="${escapeHtml(menu.feature_key)}" ${state.savingsKeys.has(menu.feature_key) ? 'checked' : ''} aria-label="Lihat nominal tabungan ${escapeHtml(menu.feature_label)}"></label>`
           : '<span class="rbac-export-empty" aria-hidden="true">—</span>';
         return `<tr${visible ? '' : ' hidden'}><td class="rbac-feature-name">${escapeHtml(menu.feature_label)}</td><td>${escapeHtml(moduleName)}</td><td class="rbac-access-col"><label class="rbac-check"><input type="checkbox" data-feature-key="${escapeHtml(menu.feature_key)}" data-module-key="${escapeHtml(moduleName)}" data-matrix-visible="${visible ? '1' : '0'}" ${granted.has(menu.feature_key) ? 'checked' : ''} aria-label="Akses ${escapeHtml(menu.feature_label)}"></label></td><td class="rbac-access-col">${exportControl}</td><td class="rbac-access-col">${detailExportControl}</td><td class="rbac-access-col">${savingsControl}</td></tr>`;
       }).join('');
@@ -418,7 +420,7 @@ mb_ui_assets('.');
     try {
       if (state.mode === 'role') {
         const role = selectedRole();
-        await post({type:'save_role', scope_type:'jabatan', job_position:role.job_position, group_jabatan:role.group_jabatan, kode_kantor:el('rbacOfficeSelect').value, feature_keys:keys, export_feature_keys:exportKeys, detail_export_feature_keys:detailExportKeys});
+        await post({type:'save_role', scope_type:'jabatan', job_position:role.job_position, group_jabatan:role.group_jabatan, kode_kantor:el('rbacOfficeSelect').value, feature_keys:keys, export_feature_keys:exportKeys, detail_export_feature_keys:detailExportKeys, savings_feature_keys:savingsKeys});
       } else if (state.mode === 'division') {
         const unit = el('rbacDivisionSelect').value;
         if (!unit) throw new Error('Pilih divisi terlebih dahulu.');
@@ -428,7 +430,7 @@ mb_ui_assets('.');
         if (!ids.length) throw new Error('Pilih minimal satu ID pegawai.');
         const includesAdmin = ids.includes(ADMIN_EMPLOYEE_ID);
         const sharedKeys = includesAdmin ? keys.filter(key => key !== ADMIN_MATRIX_FEATURE) : keys;
-        const payload = {type:'save_users', employee_ids:ids, feature_keys:sharedKeys, export_feature_keys:exportKeys, detail_export_feature_keys:detailExportKeys};
+        const payload = {type:'save_users', employee_ids:ids, feature_keys:sharedKeys, export_feature_keys:exportKeys, detail_export_feature_keys:detailExportKeys, savings_feature_keys:savingsKeys};
         if (includesAdmin) payload.employee_feature_keys = {[ADMIN_EMPLOYEE_ID]:keys};
         await post(payload);
       }

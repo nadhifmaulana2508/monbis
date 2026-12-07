@@ -68,7 +68,10 @@
 
     // RBAC menu terpusat. User tanpa matrix hanya mendapat akses dashboard.
     window.MonbisRbac = window.MonbisRbac || (() => {
-        const featureKeyFromHref = href => {
+        const featureKeyFromHref = link => {
+            const explicitFeatureKey = String(link?.getAttribute('data-rbac-feature') || '').trim();
+            if (explicitFeatureKey) return explicitFeatureKey;
+            const href = link?.getAttribute('href') || '';
             const raw = String(href || '').split(/[?#]/)[0].replace(/^\.\//, '').replace(/^\/+/, '');
             const slug = raw.split('/').pop().replace(/\.php$/i, '').trim();
             return slug ? `page:${slug}` : '';
@@ -104,7 +107,7 @@
                 return true;
             }
             links.forEach(link => {
-                const key = featureKeyFromHref(link.getAttribute('href'));
+                const key = featureKeyFromHref(link);
                 if (!key) return;
                 if (can(user, key)) link.style.removeProperty('display');
                 else link.style.setProperty('display', 'none', 'important');

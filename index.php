@@ -368,7 +368,10 @@ if ($isLoggedIn && $page === 'login') {
             $samePort = !isset($parts['host'])
                 || $targetPort === $currentPort
                 || ($targetPort === null && $currentPort === null);
-            $pathPrefixes = ['/v2-react/', '/kpi/', $basePrefix . '/v2-react/', $basePrefix . '/kpi/'];
+            $pathPrefixes = [
+                '/v2-react/', '/v-2/', '/kpi/',
+                $basePrefix . '/v2-react/', $basePrefix . '/v-2/', $basePrefix . '/kpi/',
+            ];
             $appPath = false;
             foreach ($pathPrefixes as $prefix) {
                 if ($prefix !== '/' && (strpos($targetPath, $prefix) === 0 || $targetPath === rtrim($prefix, '/'))) $appPath = true;
@@ -402,11 +405,16 @@ if ($isLoggedIn && !in_array($page, ['login', 'tv', 'tv_cabang'], true)) {
         $rbacInitialUser = rbacFindUserByEmployeeId($pdo, $webAuthUser['employee_id']);
         if ($rbacInitialUser) {
             $rbacInitialAccess = rbacEffectivePermissions($pdo, $rbacInitialUser);
+            $rbacFeatureKey = in_array($page, ['simulasi_proyeksi_form', 'form_komitmen_proyeksi'], true)
+                ? 'page:simulasi_proyeksi'
+                : (in_array($page, ['recom_pipelane', 'pipelane_ao_jt'], true)
+                    ? 'page:recom_pipelane'
+                    : 'page:' . trim($page));
             $rbacPageAccess = $page === 'setting_rbac'
                 ? rbacCanManageMatrix($pdo, $rbacInitialUser)
-                : ((!isset($rbacInitialAccess['permissions']['page:' . trim($page)])
+                : ((!isset($rbacInitialAccess['permissions'][$rbacFeatureKey])
                     && rbacIsAdmin($rbacInitialUser))
-                    || !empty($rbacInitialAccess['permissions']['page:' . trim($page)]['can_view']));
+                    || !empty($rbacInitialAccess['permissions'][$rbacFeatureKey]['can_view']));
         } else {
             $rbacPageAccess = false;
         }

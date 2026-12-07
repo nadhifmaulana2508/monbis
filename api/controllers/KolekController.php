@@ -22,7 +22,14 @@ class KolekController {
           sendResponse(400, "closing_date & harian_date wajib (YYYY-MM-DD)");
           return;
         }
-        if (!$this->snapshotExists('nominatif', $closing) || !$this->snapshotExists('nominatif', $harian)) {
+        try {
+          $hasClosingSnapshot = $this->snapshotExists('nominatif', $closing);
+          $hasHarianSnapshot = $this->snapshotExists('nominatif', $harian);
+        } catch (PDOException $e) {
+          sendResponse(500, 'PDO Error: ' . $e->getMessage(), null);
+          return;
+        }
+        if (!$hasClosingSnapshot || !$hasHarianSnapshot) {
           sendResponse(200, "Snapshot tidak tersedia", ["params"=>["closing_date"=>$closing,"harian_date"=>$harian,"kode_kantor"=>$kantor], "data"=>null]);
           return;
         }
@@ -537,15 +544,15 @@ class KolekController {
           return;
         }
 
-        // Dua snapshot diambil dengan query sederhana yang dapat memakai index
-        // (created, kode_cabang, no_rekening). Pairing dan agregasi dilakukan
-        // sekali di PHP agar query UNION/CTE tidak memaksa materialisasi ulang.
-        $loadSnapshot = function (string $date) use ($kantor, $bounds, $nominalField): array {
-          $sql = "SELECT no_rekening, nama_nasabah, kode_cabang, kolektibilitas,
+        // Baca closing ke satu map, lalu proses actual per baris agar tidak
+        // menahan dua snapshot penuh di memori sekaligus.
+        $fetchSnapshot = function (string $date, bool $withDetails = false) use ($kantor, $bounds, $nominalField): PDOStatement {
+          $detailColumns = $withDetails
+            ? ', nama_nasabah, kode_cabang, tgl_jatuh_tempo, tgl_realisasi, jml_pinjaman, jml_angsuran, suku_bunga_per_tahun, type_kredit'
+            : '';
+          $sql = "SELECT no_rekening, kolektibilitas,
                          COALESCE(hari_menunggak, 0) AS hari_menunggak,
-                         tgl_jatuh_tempo, tgl_realisasi, jml_pinjaman, jml_angsuran,
-                         suku_bunga_per_tahun, type_kredit,
-                         COALESCE({$nominalField}, 0) AS nominal
+                         COALESCE({$nominalField}, 0) AS nominal{$detailColumns}
                   FROM nominatif
                   WHERE created = ? AND kolektibilitas IN ('L','DP','KL','D','M')";
           $params = [$date];
@@ -557,66 +564,62 @@ class KolekController {
             $params[] = $bounds[0];
             $params[] = $bounds[1];
           }
-          $st = $this->pdo->prepare($sql);
+          $options = defined('PDO::MYSQL_ATTR_USE_BUFFERED_QUERY')
+            ? [constant('PDO::MYSQL_ATTR_USE_BUFFERED_QUERY') => false]
+            : [];
+          $st = $this->pdo->prepare($sql, $options);
           $st->execute($params);
-          $rows = [];
-          while ($row = $st->fetch(PDO::FETCH_ASSOC)) {
-            $account = trim((string)($row['no_rekening'] ?? ''));
-            if ($account === '') continue;
-            $rows[$account] = [
-              'no_rekening'=>$account,
+          return $st;
+        };
+        $normalizeSnapshotRow = static function (array $row, bool $withDetails = false): array {
+          $normalized = [
+            'no_rekening'=>trim((string)($row['no_rekening'] ?? '')),
+            'kol'=>(string)($row['kolektibilitas'] ?? ''),
+            'dpd'=>(int)($row['hari_menunggak'] ?? 0),
+            'nominal'=>(float)($row['nominal'] ?? 0)
+          ];
+          if ($withDetails) {
+            $normalized += [
               'nama_nasabah'=>(string)($row['nama_nasabah'] ?? ''),
               'kode_cabang'=>(string)($row['kode_cabang'] ?? ''),
-              'kol'=>(string)($row['kolektibilitas'] ?? ''),
-              'dpd'=>(int)($row['hari_menunggak'] ?? 0),
               'tgl_jatuh_tempo'=>$row['tgl_jatuh_tempo'] ?? null,
               'tgl_realisasi'=>$row['tgl_realisasi'] ?? null,
               'jml_pinjaman'=>$row['jml_pinjaman'] ?? 0,
               'jml_angsuran'=>$row['jml_angsuran'] ?? 0,
               'suku_bunga_per_tahun'=>$row['suku_bunga_per_tahun'] ?? 0,
-              'type_kredit'=>$row['type_kredit'] ?? '',
-              'nominal'=>(float)($row['nominal'] ?? 0)
+              'type_kredit'=>$row['type_kredit'] ?? ''
             ];
           }
-          return $rows;
+          return $normalized;
         };
 
+        $closingRows = [];
+        $rrPrev = 0.0;
+        $rrPrevNoa = 0;
         try {
-          $closingRows = $loadSnapshot($closing);
-          $harianRows = $loadSnapshot($harian);
+          $closingCursor = $fetchSnapshot($closing, $detailType !== '');
+          while ($row = $closingCursor->fetch(PDO::FETCH_ASSOC)) {
+            $normalized = $normalizeSnapshotRow($row, $detailType !== '');
+            $account = $normalized['no_rekening'];
+            if ($account === '') continue;
+            $closingRows[$account] = $normalized;
+          }
+          $closingCursor->closeCursor();
+          foreach ($closingRows as $normalized) {
+            if ($normalized['kol'] === 'L' && $normalized['dpd'] === 0 && $normalized['nominal'] > 0) {
+              $rrPrevNoa++;
+              $rrPrev += $normalized['nominal'];
+            }
+          }
         } catch (PDOException $e) {
           sendResponse(500, 'PDO Error: ' . $e->getMessage(), null);
           return;
         }
 
-        // Pembanding run off periode sebelumnya memakai closing akhir bulan
-        // sebelumnya dan posisi harian pada tanggal yang sama di bulan lalu.
-        $previousClosing = date('Y-m-t', strtotime($closing . ' -1 month'));
-        $previousHarian = date('Y-m-d', strtotime($harian . ' -1 month'));
-        $calculateRunOff = static function (array $fromRows, array $toRows): array {
-          $angsuran = 0.0;
-          $pelunasan = 0.0;
-          foreach ($fromRows as $account => $from) {
-            $to = $toRows[$account] ?? null;
-            if ($to === null) {
-              $pelunasan += (float)($from['nominal'] ?? 0);
-            } elseif ((float)($from['nominal'] ?? 0) > (float)($to['nominal'] ?? 0)) {
-              $angsuran += (float)$from['nominal'] - (float)$to['nominal'];
-            }
-          }
-          return ['angsuran'=>$angsuran, 'pelunasan'=>$pelunasan, 'total'=>$angsuran + $pelunasan];
-        };
-        $previousRunOff = ['angsuran'=>0.0, 'pelunasan'=>0.0, 'total'=>0.0];
-        if ($this->snapshotExists('nominatif', $previousClosing) && $this->snapshotExists('nominatif', $previousHarian)) {
-          try {
-            $previousRunOff = $calculateRunOff($loadSnapshot($previousClosing), $loadSnapshot($previousHarian));
-          } catch (PDOException $e) {
-            $previousRunOff = ['angsuran'=>0.0, 'pelunasan'=>0.0, 'total'=>0.0];
-          }
-        }
-
         $SRC = ['L','DP','KL','D','M'];
         $DST = ['L','DP','KL','D','M','LUNAS'];
+        $pair = [];
+        $newByBucket = array_fill_keys($SRC, ['noa'=>0, 'os'=>0.0]);
         $detailRows = [];
         $appendDetail = function ($closingRow, $actualRow, string $source, string $target) use (&$detailRows, $harian): void {
           $closingNominal = (float)($closingRow['nominal'] ?? 0);
@@ -643,13 +646,11 @@ class KolekController {
             'tgl_jatuh_tempo'=>$actualRow['tgl_jatuh_tempo'] ?? $closingRow['tgl_jatuh_tempo'] ?? null
           ];
         };
-        $pair = [];
-        $newByBucket = array_fill_keys($SRC, ['noa'=>0, 'os'=>0.0]);
-        foreach ($closingRows as $account=>$closingRow) {
+        $recordPair = function (array $closingRow, ?array $actualRow) use (&$pair, $SRC, $DST, $detailType, $detailSource, $detailTarget, $appendDetail): void {
           $src = $closingRow['kol'];
-          if (!in_array($src, $SRC, true)) continue;
-          $actualRow = $harianRows[$account] ?? null;
+          if (!in_array($src, $SRC, true)) return;
           $dst = $actualRow['kol'] ?? 'LUNAS';
+          if (!in_array($dst, $DST, true)) return;
           if (!isset($pair[$src][$dst])) {
             $pair[$src][$dst] = [
               'noa'=>0, 'os_c'=>0.0, 'os_h'=>0.0,
@@ -688,16 +689,77 @@ class KolekController {
             if ($matches) $appendDetail($closingRow, $actualRow, $src, $dst);
           }
           unset($p);
-        }
-        foreach ($harianRows as $account=>$actualRow) {
-          if (isset($closingRows[$account])) continue;
+        };
+        $recordRealization = function (array $actualRow) use (&$newByBucket, $detailType, $detailSource, $detailTarget, $appendDetail): void {
           $dst = $actualRow['kol'];
-          if (!isset($newByBucket[$dst])) continue;
+          if (!isset($newByBucket[$dst])) return;
           $newByBucket[$dst]['noa']++;
           $newByBucket[$dst]['os'] += $actualRow['nominal'];
           if ($detailType === 'realisasi' || ($detailType === 'migration' && $detailSource === 'REALISASI' && $detailTarget === $dst)) {
             $appendDetail(['no_rekening'=>'', 'nominal'=>0.0], $actualRow, 'REALISASI', $dst);
           }
+        };
+
+        $rrActual = 0.0;
+        $rrActualNoa = 0;
+        try {
+          $actualCursor = $fetchSnapshot($harian, $detailType !== '');
+          while ($row = $actualCursor->fetch(PDO::FETCH_ASSOC)) {
+            $actualRow = $normalizeSnapshotRow($row, $detailType !== '');
+            $account = $actualRow['no_rekening'];
+            if ($account === '') continue;
+            if ($actualRow['kol'] === 'L' && $actualRow['dpd'] === 0 && $actualRow['nominal'] > 0) {
+              $rrActualNoa++;
+              $rrActual += $actualRow['nominal'];
+            }
+            if (array_key_exists($account, $closingRows)) {
+              $closingRow = $closingRows[$account];
+              unset($closingRows[$account]);
+              $recordPair($closingRow, $actualRow);
+            } else {
+              $recordRealization($actualRow);
+            }
+          }
+          $actualCursor->closeCursor();
+        } catch (PDOException $e) {
+          sendResponse(500, 'PDO Error: ' . $e->getMessage(), null);
+          return;
+        }
+        foreach ($closingRows as $closingRow) {
+          $recordPair($closingRow, null);
+        }
+        unset($closingRows);
+
+        // Run off pembanding dihitung dengan pola streaming yang sama agar
+        // dua snapshot periode sebelumnya tidak ikut memenuhi memori.
+        $previousClosing = date('Y-m-t', strtotime($closing . ' -1 month'));
+        $previousHarian = date('Y-m-d', strtotime($harian . ' -1 month'));
+        $previousRunOff = ['angsuran'=>0.0, 'pelunasan'=>0.0, 'total'=>0.0];
+        try {
+          if ($this->snapshotExists('nominatif', $previousClosing) && $this->snapshotExists('nominatif', $previousHarian)) {
+            $previousClosingRows = [];
+            $previousClosingCursor = $fetchSnapshot($previousClosing);
+            while ($row = $previousClosingCursor->fetch(PDO::FETCH_ASSOC)) {
+              $normalized = $normalizeSnapshotRow($row);
+              if ($normalized['no_rekening'] !== '') $previousClosingRows[$normalized['no_rekening']] = $normalized;
+            }
+            $previousClosingCursor->closeCursor();
+
+            $previousActualCursor = $fetchSnapshot($previousHarian);
+            while ($row = $previousActualCursor->fetch(PDO::FETCH_ASSOC)) {
+              $account = trim((string)($row['no_rekening'] ?? ''));
+              if ($account === '' || !array_key_exists($account, $previousClosingRows)) continue;
+              $from = $previousClosingRows[$account]['nominal'];
+              $to = (float)($row['nominal'] ?? 0);
+              if ($from > $to) $previousRunOff['angsuran'] += $from - $to;
+              unset($previousClosingRows[$account]);
+            }
+            $previousActualCursor->closeCursor();
+            foreach ($previousClosingRows as $row) $previousRunOff['pelunasan'] += $row['nominal'];
+            $previousRunOff['total'] = $previousRunOff['angsuran'] + $previousRunOff['pelunasan'];
+          }
+        } catch (PDOException $e) {
+          $previousRunOff = ['angsuran'=>0.0, 'pelunasan'=>0.0, 'total'=>0.0];
         }
 
         $totals = [
@@ -714,10 +776,10 @@ class KolekController {
           'run_off_prev_total'=>0.0,
           'flow_par'=>0.0,
           'backflow_total'=>0.0,
-          'rr_prev'=>0.0,
-          'rr_actual'=>0.0,
-          'rr_prev_noa'=>0,
-          'rr_actual_noa'=>0
+          'rr_prev'=>$rrPrev,
+          'rr_actual'=>$rrActual,
+          'rr_prev_noa'=>$rrPrevNoa,
+          'rr_actual_noa'=>$rrActualNoa
         ];
 
         $rows = [];
@@ -800,20 +862,6 @@ class KolekController {
           $totals['actual'][$dst]['os'] += $v['os'];
         }
         $totals['realisasi_baru'] = $totals['realisasi'];
-
-        // RR sesuai definisi cockpit: DPD 0 dan kolektibilitas Lancar (L).
-        foreach ($closingRows as $row) {
-          if ($row['kol'] === 'L' && (int)$row['dpd'] === 0 && $row['nominal'] > 0) {
-            $totals['rr_prev_noa']++;
-            $totals['rr_prev'] += $row['nominal'];
-          }
-        }
-        foreach ($harianRows as $row) {
-          if ($row['kol'] === 'L' && (int)$row['dpd'] === 0 && $row['nominal'] > 0) {
-            $totals['rr_actual_noa']++;
-            $totals['rr_actual'] += $row['nominal'];
-          }
-        }
 
         $m1Npl = 0.0;
         $actualNpl = 0.0;

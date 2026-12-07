@@ -3,18 +3,22 @@ import tailwindcss from '@tailwindcss/vite'
 import { defineConfig } from 'vite'
 import path from 'node:path'
 
+const localApiPath = (process.env.MONBIS_LOCAL_API_PATH || '/report-dpk/api').replace(/\/+$/, '')
+
 const apiProxy = {
   '/api': {
     target: 'http://localhost',
     changeOrigin: true,
-    rewrite: (requestPath: string) => requestPath.replace(/^\/api/, '/report-dpk/api'),
+    cookiePathRewrite: '/',
+    rewrite: (requestPath: string) => requestPath.replace(/^\/api/, localApiPath),
   },
 }
 
 const localApiProxy = {
-  '/report-dpk/api': {
+  [localApiPath]: {
     target: 'http://localhost',
     changeOrigin: true,
+    cookiePathRewrite: '/',
   },
 }
 

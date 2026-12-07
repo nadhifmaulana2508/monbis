@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react"
 import { Info, LoaderCircle, Search, X } from "lucide-react"
 import { AppShell } from "@/components/app/app-shell"
+import { ReportFilterButton } from "@/components/app/report-filter"
 import { ReportExportMenu } from "@/components/report-export-menu"
 import { ReportInfoDialog } from "@/components/report-info-dialog"
 import { Button } from "@/components/ui/button"
@@ -69,7 +70,7 @@ export function LabaRugiPage() {
   const navbarFilters = <LabaRugiFilterPanel date={filters.date} area={filters.area} level={filters.level} areas={areas} disabled={access === false || userCode !== "000"} onChange={updateFilters} />
   const search = query.trim().toLocaleLowerCase("id-ID")
 
-  return <AppShell title="Laba Rugi" description="Posisi pendapatan dan biaya berdasarkan acc_history aktual." activeHref={appRoutes.labaRugi} navbarContent={navbarFilters} showPageTitle={false}>
+  return <AppShell title="Laba Rugi" description="Posisi pendapatan dan biaya berdasarkan acc_history aktual." activeHref={appRoutes.labaRugi} reportFilterContent={navbarFilters} showPageTitle={false}>
     <div className="density-page mx-auto flex h-full min-h-0 w-full max-w-[1700px] flex-col px-3 py-3 sm:px-6 sm:py-5 lg:px-8">
       <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-background">
         <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3 py-2.5 sm:px-5">
@@ -77,7 +78,7 @@ export function LabaRugiPage() {
           <div className="flex min-w-0 items-center gap-2">
             {searchOpen && <label className="flex h-9 min-w-0 items-center gap-2 rounded-md border px-2"><Search className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" /><input autoFocus value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Cari kode / akun…" className="min-w-0 bg-transparent text-sm outline-none placeholder:text-muted-foreground" aria-label="Cari kode atau akun" /></label>}
             <Button type="button" variant="outline" size="icon" className="size-9 shrink-0" aria-label={searchOpen ? "Tutup pencarian" : "Buka pencarian"} title={searchOpen ? "Tutup pencarian" : "Buka pencarian"} aria-expanded={searchOpen} onClick={() => { setSearchOpen((open) => !open); if (searchOpen) setQuery("") }}>{searchOpen ? <X aria-hidden="true" /> : <Search aria-hidden="true" />}</Button>
-            <ReportExportMenu target={targetRef} filename={`Laba_Rugi_Aktual_${data?.tanggal || "data"}`} disabled={loading || !data} onExportExcel={() => data && exportLabaRugi(data)} />
+            <ReportFilterButton /><ReportExportMenu target={targetRef} filename={`Laba_Rugi_Aktual_${data?.tanggal || "data"}`} disabled={loading || !data} onExportExcel={() => data && exportLabaRugi(data)} />
           </div>
         </header>
         <div className="relative flex min-h-0 flex-1 flex-col overflow-hidden">

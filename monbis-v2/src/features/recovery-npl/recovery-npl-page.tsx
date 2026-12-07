@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react"
 import { Info, LoaderCircle } from "lucide-react"
 
 import { AppShell } from "@/components/app/app-shell"
+import { ReportFilterButton } from "@/components/app/report-filter"
 import { ReportExportMenu } from "@/components/report-export-menu"
 import { ReportInfoDialog } from "@/components/report-info-dialog"
 import type { SearchableOption } from "@/components/searchable-select"
@@ -118,12 +119,12 @@ export function RecoveryNplPage() {
   const attention = [...rows].filter((row) => Number(row.net_flow_recovery ?? 0) > 0).sort((a, b) => Number(b.net_flow_recovery ?? 0) - Number(a.net_flow_recovery ?? 0)).slice(0, 3)
   const detailChangeStatus = (status: string) => { setDetailRows([]); setDetailLoading(true); setDetailError(null); setDetailStatus(status) }
 
-  return <AppShell title="Recovery NPL" description="Rekap pemulihan dan flow kredit NPL." activeHref={appRoutes.recoveryNpl} navbarContent={filterPanel} showPageTitle={false}>
+  return <AppShell title="Recovery NPL" description="Rekap pemulihan dan flow kredit NPL." activeHref={appRoutes.recoveryNpl} reportFilterContent={filterPanel} showPageTitle={false}>
     <div className="density-page mx-auto flex h-full min-h-0 w-full max-w-[1600px] flex-col px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
       <section className="flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border bg-background">
         <header className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-4 py-2.5 sm:px-5">
           <div className="flex min-w-0 items-center gap-1.5"><h1 className="truncate text-sm font-semibold tracking-tight sm:text-base">Recovery NPL</h1><Button type="button" variant="ghost" size="icon-sm" className="shrink-0 rounded-full text-primary" aria-label="Informasi Recovery NPL" onClick={() => setInfoOpen(true)}><Info className="size-4" aria-hidden="true" /></Button></div>
-          <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground sm:gap-3"><span className="hidden max-w-[42rem] truncate lg:inline">{contextLabel}</span><span className="hidden md:inline">{loading ? "Memuat data…" : `${recoveryNumber.format(rows.length)} area`}</span><ReportExportMenu target={tableRef} filename={`Rekap_Recovery_NPL_${filters.actualDate}`} disabled={loading || rows.length === 0} onExportExcel={() => exportRecovery(sortedRows, total, filters, sort)} /></div>
+          <div className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground sm:gap-3"><span className="hidden max-w-[42rem] truncate lg:inline">{contextLabel}</span><span className="hidden md:inline">{loading ? "Memuat data…" : `${recoveryNumber.format(rows.length)} area`}</span><ReportFilterButton /><ReportExportMenu target={tableRef} filename={`Rekap_Recovery_NPL_${filters.actualDate}`} disabled={loading || rows.length === 0} onExportExcel={() => exportRecovery(sortedRows, total, filters, sort)} /></div>
           <p className="w-full truncate text-[0.68rem] text-muted-foreground lg:hidden">{filters.nominalField === "baki_debet" ? "Baki Debet" : "Saldo Bank"} | {areaLabel}</p>
         </header>
         <div className="relative min-h-0 flex-1 overflow-hidden">

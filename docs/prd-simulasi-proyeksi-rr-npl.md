@@ -126,4 +126,4 @@ Target angka belum ditetapkan. Ukuran yang dapat dipantau setelah peluncuran: ca
 
 - MONBIS: `pages/proyeksi_rr.php`, `api/routes/proyeksi_rr.php`, `api/controllers/ProyeksiRrController.php`.
 - Modul aktual: `RepaymentRateController`, `NplController`, `FlowParController`, serta fitur `repayment-rate`, `recovery-npl`, `npl`, dan `flow-par` di `monbis-v2/`.
-- Acuan alur dan rumus: PRD baseline di repository aplikasi PROKSI (`docs/product/PRD.md`).
+- Acuan alur dan rumus: prd-proksi-baseline.md, dokumen referensi yang dipindahkan dari repository PROKSI.

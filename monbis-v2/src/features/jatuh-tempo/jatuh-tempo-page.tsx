@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react"
 import { ArrowLeftRight, Info, LoaderCircle } from "lucide-react"
 
 import { AppShell } from "@/components/app/app-shell"
+import { ReportFilterButton } from "@/components/app/report-filter"
 import { ReportExportMenu } from "@/components/report-export-menu"
 import { Button } from "@/components/ui/button"
 import { appRoutes } from "@/lib/routes"
@@ -290,7 +291,7 @@ export function JatuhTempoPage() {
       title="Jatuh Tempo Kredit"
       description="Rekap kredit jatuh tempo berdasarkan periode dan basis nominal terpilih."
       activeHref={appRoutes.jatuhTempo}
-      navbarContent={filterPanel}
+      reportFilterContent={filterPanel}
       showPageTitle={false}
     >
       <div className="density-page mx-auto flex h-full min-h-0 w-full max-w-[1600px] flex-col px-4 py-5 sm:px-6 sm:py-6 lg:px-8">
@@ -312,7 +313,7 @@ export function JatuhTempoPage() {
                   <ArrowLeftRight data-icon="inline-start" aria-hidden="true" /><span className="hidden sm:inline">{breakdown === "AO" ? "AO kredit" : "Kankas"}</span>
                 </Button>
               )}
-              <ReportExportMenu target={tableExportRef} filename={`Rekap_JatuhTempo_${filters.year}`} disabled={loading || rows.length === 0} onExportExcel={() => downloadJtRekapExcel(rows, filters, breakdown)} />
+              <ReportFilterButton /><ReportExportMenu target={tableExportRef} filename={`Rekap_JatuhTempo_${filters.year}`} disabled={loading || rows.length === 0} onExportExcel={() => downloadJtRekapExcel(rows, filters, breakdown)} />
             </div>
             <JatuhTempoInfoModal open={infoOpen} onClose={() => setInfoOpen(false)} />
           </header>

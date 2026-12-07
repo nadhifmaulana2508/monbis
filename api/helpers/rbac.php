@@ -27,14 +27,18 @@ function rbacFeatureCatalog(): array
         ['realisasi_ao', 'Realisasi Kredit AO', 'Pemasaran'],
         ['realisasi_rbb', 'Produksi vs RBB', 'Pemasaran'],
         ['migrasi_bucket_sc', 'Migrasi Soft Collection', 'Pemasaran'],
-        ['recom_pipelane', 'Rekomendasi Pipeline AO Kredit', 'Pemasaran'],
+        ['recom_pipelane', 'Rekomendasi Pipeline', 'Pemasaran'],
         ['jatuh_tempo', 'Jatuh Tempo Kredit', 'Pemasaran'],
         ['search_debitur', 'Search Debitur Kredit', 'Monitoring'],
         ['mob', 'MOB 6 Bulan', 'Monitoring'],
         ['otp_baru', 'Ontime Payment (OTP)', 'Monitoring'],
         ['rekap_rr', 'Repayment Rate (RR)', 'Monitoring'],
+        ['komitmen_dashboard', 'Dashboard Komitmen', 'Proyeksi'],
+        ['simulasi_proyeksi', 'Simulasi Proyeksi', 'Proyeksi'],
+        ['rekap_proyeksi', 'Rekap Proyeksi', 'Proyeksi'],
         ['proyeksi_rr', 'Proyeksi RR & NPL', 'Kalkulator'],
         ['komitmen_rekap', 'Rekap Komitmen', 'Kalkulator'],
+        ['komitmen_target', 'Target RR & NPL', 'Proyeksi'],
         ['komitmen_kalkulator', 'Komitmen Kredit', 'Kalkulator'],
         ['potensi_npl', 'Potensi NPL', 'Monitoring'],
         ['flow_par', 'Flow PAR', 'Monitoring'],
@@ -183,6 +187,7 @@ function rbacEnsureSchema(PDO $pdo): void
         }
 
         rbacRetireUnusedOtherMenu($pdo);
+        rbacMigrateCommitmentCycleMenu($pdo);
         $catalogKeys = array_column(rbacFeatureCatalog(), 'feature_key');
         $existingFeatureKeys = $pdo->query("SELECT feature_key FROM rbac_menu")->fetchAll(PDO::FETCH_COLUMN);
         $missingFeatureKeys = array_diff($catalogKeys, $existingFeatureKeys);
@@ -336,8 +341,42 @@ function rbacEnsureSchema(PDO $pdo): void
     foreach (rbacFeatureCatalog() as $feature) {
         $insert->execute($feature);
     }
+    $dashboardMenuId = $pdo->query("SELECT id FROM rbac_menu WHERE feature_key = 'page:komitmen_dashboard' AND is_active = 1 LIMIT 1")->fetchColumn();
+    if ($dashboardMenuId !== false) {
+        $grantDashboardAdmin = $pdo->prepare("INSERT IGNORE INTO rbac_user_permission
+            (employee_id, menu_id, can_view, can_create, can_update, can_delete, can_export, is_active, updated_by)
+            VALUES ('102-119', :menu_id, 1, 0, 0, 0, 0, 1, '102-119')");
+        $grantDashboardAdmin->execute(['menu_id' => (int)$dashboardMenuId]);
+    }
+    $targetMenuId = $pdo->query("SELECT id FROM rbac_menu WHERE feature_key = 'page:komitmen_target' AND is_active = 1 LIMIT 1")->fetchColumn();
+    if ($targetMenuId !== false) {
+        $grantTargetAdmin = $pdo->prepare("INSERT IGNORE INTO rbac_user_permission
+            (employee_id, menu_id, can_view, can_create, can_update, can_delete, can_export, is_active, updated_by)
+            VALUES ('102-119', :menu_id, 1, 1, 1, 1, 0, 1, '102-119')");
+        $grantTargetAdmin->execute(['menu_id' => (int)$targetMenuId]);
+    }
+    $simulationMenuId = $pdo->query("SELECT id FROM rbac_menu WHERE feature_key = 'page:simulasi_proyeksi' AND is_active = 1 LIMIT 1")->fetchColumn();
+    if ($simulationMenuId !== false) {
+        $grantSimulationAdmin = $pdo->prepare("INSERT IGNORE INTO rbac_user_permission
+            (employee_id, menu_id, can_view, can_create, can_update, can_delete, can_export, is_active, updated_by)
+            VALUES ('102-119', :menu_id, 1, 1, 0, 0, 0, 1, '102-119')");
+        $grantSimulationAdmin->execute(['menu_id' => (int)$simulationMenuId]);
+    }
+    $projectionRecapMenuId = $pdo->query("SELECT id FROM rbac_menu WHERE feature_key = 'page:rekap_proyeksi' AND is_active = 1 LIMIT 1")->fetchColumn();
+    if ($simulationMenuId !== false && $projectionRecapMenuId !== false) {
+        $copyProjectionRecapRoles = $pdo->prepare("INSERT IGNORE INTO rbac_jabatan_permission
+            (unit_kerja, job_position, group_jabatan, kode_kantor, menu_id, can_view, can_create, can_update, can_delete, can_export, is_active, updated_by)
+            SELECT unit_kerja, job_position, group_jabatan, kode_kantor, :target_menu, can_view, 0, 0, 0, can_export, is_active, updated_by
+            FROM rbac_jabatan_permission WHERE menu_id = :source_menu AND is_active = 1");
+        $copyProjectionRecapRoles->execute(['target_menu' => (int)$projectionRecapMenuId, 'source_menu' => (int)$simulationMenuId]);
+        $copyProjectionRecapUsers = $pdo->prepare("INSERT IGNORE INTO rbac_user_permission
+            (employee_id, menu_id, can_view, can_create, can_update, can_delete, can_export, is_active, updated_by)
+            SELECT employee_id, :target_menu, can_view, 0, 0, 0, can_export, is_active, updated_by
+            FROM rbac_user_permission WHERE menu_id = :source_menu AND is_active = 1");
+        $copyProjectionRecapUsers->execute(['target_menu' => (int)$projectionRecapMenuId, 'source_menu' => (int)$simulationMenuId]);
+    }
     $commitmentMenus = $pdo->prepare("SELECT feature_key, id FROM rbac_menu
-        WHERE feature_key IN ('page:komitmen_rekap', 'page:komitmen_kalkulator') AND is_active = 1");
+        WHERE feature_key IN ('page:komitmen_rekap', 'page:komitmen_kalkulator', 'page:simulasi_proyeksi') AND is_active = 1");
     $commitmentMenus->execute();
     $menuIds = $commitmentMenus->fetchAll(PDO::FETCH_KEY_PAIR);
     $sourceId = $pdo->query("SELECT id FROM rbac_menu WHERE feature_key = 'page:proyeksi_rr' AND is_active = 1 LIMIT 1")->fetchColumn();
@@ -358,8 +397,62 @@ function rbacEnsureSchema(PDO $pdo): void
         }
     }
     rbacRetireUnusedOtherMenu($pdo);
+    rbacMigrateCommitmentCycleMenu($pdo);
 
     $ready[$connectionKey] = true;
+}
+
+function rbacMigrateCommitmentCycleMenu(PDO $pdo): void
+{
+    $legacyId = $pdo->query("SELECT id FROM rbac_menu WHERE feature_key = 'page:komitmen_siklus' AND is_active = 1 LIMIT 1")->fetchColumn();
+    if ($legacyId === false) return;
+    $targetId = $pdo->query("SELECT id FROM rbac_menu WHERE feature_key = 'page:komitmen_target' AND is_active = 1 LIMIT 1")->fetchColumn();
+    if ($targetId === false) return;
+
+    $legacyRoles = $pdo->prepare("SELECT unit_kerja, job_position, group_jabatan, kode_kantor, can_view, can_update, is_active, updated_by
+        FROM rbac_jabatan_permission
+        WHERE menu_id = :legacy_menu AND is_active = 1 AND (can_view = 1 OR can_update = 1)");
+    $legacyRoles->execute(['legacy_menu' => (int)$legacyId]);
+    $upsertRoleAccess = $pdo->prepare("INSERT INTO rbac_jabatan_permission
+        (unit_kerja, job_position, group_jabatan, kode_kantor, menu_id, can_view, can_create, can_update, can_delete, can_export, is_active, updated_by)
+        VALUES (:unit_kerja, :job_position, :group_jabatan, :kode_kantor, :target_menu, :can_view, 0, :can_update, 0, 0, :is_active, :updated_by)
+        ON DUPLICATE KEY UPDATE
+            can_view = GREATEST(can_view, VALUES(can_view)),
+            can_update = GREATEST(can_update, VALUES(can_update)),
+            is_active = 1,
+            updated_by = COALESCE(VALUES(updated_by), updated_by)");
+    foreach ($legacyRoles->fetchAll(PDO::FETCH_ASSOC) as $role) {
+        $upsertRoleAccess->execute([
+            'unit_kerja' => $role['unit_kerja'], 'job_position' => $role['job_position'],
+            'group_jabatan' => $role['group_jabatan'], 'kode_kantor' => $role['kode_kantor'],
+            'target_menu' => (int)$targetId, 'can_view' => (int)$role['can_view'],
+            'can_update' => (int)$role['can_update'], 'is_active' => (int)$role['is_active'],
+            'updated_by' => $role['updated_by'],
+        ]);
+    }
+
+    $legacyUsers = $pdo->prepare("SELECT employee_id, can_view, can_update, is_active, updated_by
+        FROM rbac_user_permission
+        WHERE menu_id = :legacy_menu AND is_active = 1 AND (can_view = 1 OR can_update = 1)");
+    $legacyUsers->execute(['legacy_menu' => (int)$legacyId]);
+    $upsertUserAccess = $pdo->prepare("INSERT INTO rbac_user_permission
+        (employee_id, menu_id, can_view, can_create, can_update, can_delete, can_export, is_active, updated_by)
+        VALUES (:employee_id, :target_menu, :can_view, 0, :can_update, 0, 0, :is_active, :updated_by)
+        ON DUPLICATE KEY UPDATE
+            can_view = GREATEST(can_view, VALUES(can_view)),
+            can_update = GREATEST(can_update, VALUES(can_update)),
+            is_active = 1,
+            updated_by = COALESCE(VALUES(updated_by), updated_by)");
+    foreach ($legacyUsers->fetchAll(PDO::FETCH_ASSOC) as $userPermission) {
+        $upsertUserAccess->execute([
+            'employee_id' => $userPermission['employee_id'], 'target_menu' => (int)$targetId,
+            'can_view' => (int)$userPermission['can_view'], 'can_update' => (int)$userPermission['can_update'],
+            'is_active' => (int)$userPermission['is_active'], 'updated_by' => $userPermission['updated_by'],
+        ]);
+    }
+
+    $deactivate = $pdo->prepare('UPDATE rbac_menu SET is_active = 0 WHERE id = :id');
+    $deactivate->execute(['id' => (int)$legacyId]);
 }
 
 function rbacNormalizeOffice($value): string
@@ -511,6 +604,25 @@ function rbacEmptyPermission(): array
     ];
 }
 
+function rbacSavingsFeatureKeys(): array
+{
+    return ['page:migrasi_bucket_sc', 'page:rekap_rr', 'page:migrasi_kolek', 'page:search_debitur', 'page:cs_call', 'page:recom_pipelane'];
+}
+
+function rbacApplyReportExportRollout(array &$permissionMap): void
+{
+    // Rekap dan detail dibuka sementara bagi pengguna yang sudah punya akses menu.
+    foreach (['page:migrasi_bucket_sc', 'page:rekap_rr', 'page:migrasi_kolek'] as $featureKey) {
+        if (!isset($permissionMap[$featureKey])) {
+            continue;
+        }
+
+        $hasMenuAccess = !empty($permissionMap[$featureKey]['can_view']);
+        $permissionMap[$featureKey]['can_export'] = $hasMenuAccess ? 1 : 0;
+        $permissionMap[$featureKey]['can_export_detail'] = $hasMenuAccess ? 1 : 0;
+    }
+}
+
 function rbacEffectivePermissions(PDO $pdo, array $user): array
 {
     rbacEnsureSchema($pdo);
@@ -522,7 +634,7 @@ function rbacEffectivePermissions(PDO $pdo, array $user): array
         $permissionMap[$menu['feature_key']] = rbacEmptyPermission();
     }
 
-    $applyRows = static function (array $rows, bool $viewOnly = false, bool $includeSavings = true) use (&$permissionMap): void {
+    $applyRows = static function (array $rows, bool $viewOnly = false, ?array $savingsFeatureKeys = null) use (&$permissionMap): void {
         foreach ($rows as $row) {
             $key = (string)($row['feature_key'] ?? '');
             if (!isset($permissionMap[$key])) {
@@ -532,7 +644,8 @@ function rbacEffectivePermissions(PDO $pdo, array $user): array
                 if ($viewOnly && $column !== 'can_view') {
                     continue;
                 }
-                if (!$includeSavings && $column === 'can_view_savings') {
+                if ($column === 'can_view_savings' && $savingsFeatureKeys !== null
+                    && !in_array($key, $savingsFeatureKeys, true)) {
                     continue;
                 }
                 if (array_key_exists($column, $row) && $row[$column] !== null) {
@@ -543,18 +656,53 @@ function rbacEffectivePermissions(PDO $pdo, array $user): array
     };
 
     if (rbacIsAdmin($user)) {
-        foreach ($permissionMap as &$permission) {
+        foreach ($permissionMap as $featureKey => &$permission) {
             $permission['can_view'] = 1;
             $permission['can_create'] = 1;
             $permission['can_update'] = 1;
             $permission['can_delete'] = 1;
             $permission['can_export'] = 1;
             $permission['can_export_detail'] = 1;
-            $permission['can_view_savings'] = 1;
+            $permission['can_view_savings'] = 0;
         }
         unset($permission);
 
-        $userStmt = $pdo->prepare("SELECT m.feature_key, up.can_view, up.can_export, up.can_export_detail
+        $adminJob = trim((string)($user['job_position'] ?? ''));
+        $adminGroup = trim((string)($user['group_jabatan'] ?? ''));
+        $adminUnit = trim((string)($user['unit_kerja'] ?? ''));
+        $adminOffice = rbacUserOffice($user);
+        if ($adminUnit !== '') {
+            $divisionSavings = $pdo->prepare("SELECT m.feature_key, jp.can_view_savings
+                FROM rbac_jabatan_permission jp
+                INNER JOIN rbac_menu m ON m.id = jp.menu_id AND m.is_active = 1
+                WHERE jp.is_active = 1 AND m.feature_key IN ('page:migrasi_bucket_sc', 'page:rekap_rr', 'page:migrasi_kolek', 'page:search_debitur', 'page:cs_call', 'page:recom_pipelane')
+                  AND jp.unit_kerja = :unit AND jp.job_position = '' AND jp.group_jabatan = ''
+                  AND (jp.kode_kantor = '*' OR jp.kode_kantor = :office)
+                ORDER BY (jp.kode_kantor = :office_exact) ASC");
+            $divisionSavings->execute(['unit' => $adminUnit, 'office' => $adminOffice, 'office_exact' => $adminOffice]);
+            $applyRows($divisionSavings->fetchAll(PDO::FETCH_ASSOC), false, rbacSavingsFeatureKeys());
+        }
+        if ($adminJob !== '') {
+            $jobSavings = $pdo->prepare("SELECT m.feature_key, jp.can_view_savings
+                FROM rbac_jabatan_permission jp
+                INNER JOIN rbac_menu m ON m.id = jp.menu_id AND m.is_active = 1
+                WHERE jp.is_active = 1 AND m.feature_key IN ('page:migrasi_bucket_sc', 'page:rekap_rr', 'page:migrasi_kolek', 'page:search_debitur', 'page:cs_call', 'page:recom_pipelane')
+                  AND jp.unit_kerja = '' AND jp.job_position = :job
+                  AND (jp.group_jabatan = :job_group OR jp.group_jabatan = '')
+                  AND (jp.kode_kantor = '*' OR jp.kode_kantor = :office)
+                ORDER BY (jp.kode_kantor = :office_exact) ASC,
+                         (jp.group_jabatan = :job_group_exact) ASC");
+            $jobSavings->execute([
+                'job' => $adminJob,
+                'job_group' => $adminGroup,
+                'office' => $adminOffice,
+                'office_exact' => $adminOffice,
+                'job_group_exact' => $adminGroup,
+            ]);
+            $applyRows($jobSavings->fetchAll(PDO::FETCH_ASSOC), false, rbacSavingsFeatureKeys());
+        }
+
+        $userStmt = $pdo->prepare("SELECT m.feature_key, up.can_view, up.can_export, up.can_export_detail, up.can_view_savings
             FROM rbac_user_permission up
             INNER JOIN rbac_menu m ON m.id = up.menu_id AND m.is_active = 1
             WHERE up.is_active = 1 AND up.employee_id = :employee_id");
@@ -570,6 +718,9 @@ function rbacEffectivePermissions(PDO $pdo, array $user): array
             if ($row['can_export_detail'] !== null) {
                 $permissionMap[$key]['can_export_detail'] = (int)$row['can_export_detail'];
             }
+            if (in_array($key, rbacSavingsFeatureKeys(), true) && $row['can_view_savings'] !== null) {
+                $permissionMap[$key]['can_view_savings'] = (int)$row['can_view_savings'];
+            }
         }
         if (isset($permissionMap['page:search_debitur'])) {
             $permissionMap['page:search_debitur']['can_export'] = 0;
@@ -577,6 +728,7 @@ function rbacEffectivePermissions(PDO $pdo, array $user): array
         if (isset($permissionMap['page:setting_rbac'])) {
             $permissionMap['page:setting_rbac']['can_view'] = 1;
         }
+        rbacApplyReportExportRollout($permissionMap);
 
         return [
             'admin' => count($userRows) === 0,
@@ -607,7 +759,7 @@ function rbacEffectivePermissions(PDO $pdo, array $user): array
             'division_office_exact' => $office,
         ]);
         $divisionRows = $divisionStmt->fetchAll(PDO::FETCH_ASSOC);
-        $applyRows($divisionRows);
+        $applyRows($divisionRows, false, rbacSavingsFeatureKeys());
     }
     $jobRows = [];
     if ($job !== '') {
@@ -628,7 +780,7 @@ function rbacEffectivePermissions(PDO $pdo, array $user): array
             'job_group_exact' => $group,
         ]);
         $jobRows = $jobStmt->fetchAll(PDO::FETCH_ASSOC);
-        $applyRows($jobRows, false, false);
+        $applyRows($jobRows, false, rbacSavingsFeatureKeys());
     }
 
     $userStmt = $pdo->prepare("SELECT m.feature_key, up.can_view, up.can_create,
@@ -639,7 +791,7 @@ function rbacEffectivePermissions(PDO $pdo, array $user): array
     $userStmt->execute(['employee_id' => rbacNormalizeEmployeeId($user['employee_id'] ?? '')]);
     $userRows = $userStmt->fetchAll(PDO::FETCH_ASSOC);
     $userConfigured = count($userRows) > 0;
-    $applyRows($userRows, false, false);
+    $applyRows($userRows, false, rbacSavingsFeatureKeys());
     if (isset($permissionMap['page:search_debitur'])) {
         $permissionMap['page:search_debitur']['can_export'] = 0;
     }
@@ -647,6 +799,7 @@ function rbacEffectivePermissions(PDO $pdo, array $user): array
     if (!$hasScopedConfiguration && isset($permissionMap['page:dashboard'])) {
         $permissionMap['page:dashboard']['can_view'] = 1;
     }
+    rbacApplyReportExportRollout($permissionMap);
 
     return [
         'admin' => false,
@@ -977,6 +1130,9 @@ function rbacSaveRole(PDO $pdo, array $input, array $actor): void
     $exportAllowed = array_fill_keys($exportKeys, true);
     $detailExportAllowed = array_fill_keys($detailExportKeys, true);
     $savingsAllowed = array_fill_keys($savingsKeys, true);
+    $savingsWritableKeys = $isDivision
+        ? rbacSavingsFeatureKeys()
+        : ['page:migrasi_bucket_sc', 'page:rekap_rr', 'page:migrasi_kolek', 'page:recom_pipelane'];
     $actorId = rbacNormalizeEmployeeId($actor['employee_id'] ?? '');
 
     $pdo->beginTransaction();
@@ -1004,7 +1160,7 @@ function rbacSaveRole(PDO $pdo, array $input, array $actor): void
                 if ((int)$row['can_export_detail'] === 1) $existingDetailExports[$row['feature_key']] = true;
             }
         }
-        if (!$hasSavingsInput) {
+        if (!$hasSavingsInput || !$isDivision) {
             $existing = $pdo->prepare("SELECT m.feature_key, jp.can_view_savings FROM rbac_jabatan_permission jp
                 INNER JOIN rbac_menu m ON m.id = jp.menu_id
                 WHERE jp.unit_kerja = :unit AND jp.job_position = :job
@@ -1024,6 +1180,10 @@ function rbacSaveRole(PDO $pdo, array $input, array $actor): void
             (unit_kerja, job_position, group_jabatan, kode_kantor, menu_id, can_view, can_export, can_export_detail, can_view_savings, updated_by)
             VALUES (:unit, :job, :group, :office, :menu_id, :can_view, :can_export, :can_export_detail, :can_view_savings, :updated_by)");
         foreach ($menus as $menu) {
+            $savingsValue = $existingSavings[$menu['feature_key']] ?? null;
+            if ($hasSavingsInput && in_array($menu['feature_key'], $savingsWritableKeys, true)) {
+                $savingsValue = isset($savingsAllowed[$menu['feature_key']]) ? 1 : 0;
+            }
             $insert->execute([
                 'unit' => $unit,
                 'job' => $job,
@@ -1037,9 +1197,7 @@ function rbacSaveRole(PDO $pdo, array $input, array $actor): void
                 'can_export_detail' => $hasDetailExportInput
                     ? (isset($detailExportAllowed[$menu['feature_key']]) ? 1 : 0)
                     : (isset($existingDetailExports[$menu['feature_key']]) ? 1 : 0),
-                'can_view_savings' => $hasSavingsInput
-                    ? (isset($savingsAllowed[$menu['feature_key']]) ? 1 : 0)
-                    : ($existingSavings[$menu['feature_key']] ?? null),
+                'can_view_savings' => $savingsValue,
                 'updated_by' => $actorId,
             ]);
         }
@@ -1076,6 +1234,7 @@ function rbacSaveUsers(PDO $pdo, array $input, array $actor): void
     $exportAllowed = array_fill_keys($exportKeys, true);
     $detailExportAllowed = array_fill_keys($detailExportKeys, true);
     $savingsAllowed = array_fill_keys($savingsKeys, true);
+    $savingsWritableKeys = ['page:migrasi_bucket_sc', 'page:rekap_rr', 'page:migrasi_kolek', 'page:recom_pipelane'];
     $actorId = rbacNormalizeEmployeeId($actor['employee_id'] ?? '');
 
     $pdo->beginTransaction();
@@ -1109,18 +1268,16 @@ function rbacSaveUsers(PDO $pdo, array $input, array $actor): void
                 }
             }
         }
-        if (!$hasSavingsInput) {
-            $placeholders = implode(',', array_fill(0, count($ids), '?'));
-            $existing = $pdo->prepare("SELECT up.employee_id, m.feature_key, up.can_view_savings
-                FROM rbac_user_permission up
-                INNER JOIN rbac_menu m ON m.id = up.menu_id
-                WHERE up.employee_id IN ({$placeholders})");
-            $existing->execute($ids);
-            foreach ($existing->fetchAll(PDO::FETCH_ASSOC) as $row) {
-                $existingSavings[$row['employee_id']][$row['feature_key']] = $row['can_view_savings'] === null
-                    ? null
-                    : (int)$row['can_view_savings'];
-            }
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $existing = $pdo->prepare("SELECT up.employee_id, m.feature_key, up.can_view_savings
+            FROM rbac_user_permission up
+            INNER JOIN rbac_menu m ON m.id = up.menu_id
+            WHERE up.employee_id IN ({$placeholders})");
+        $existing->execute($ids);
+        foreach ($existing->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $existingSavings[$row['employee_id']][$row['feature_key']] = $row['can_view_savings'] === null
+                ? null
+                : (int)$row['can_view_savings'];
         }
         $delete = $pdo->prepare("DELETE FROM rbac_user_permission WHERE employee_id = :employee_id");
         $insert = $pdo->prepare("INSERT INTO rbac_user_permission
@@ -1136,6 +1293,10 @@ function rbacSaveUsers(PDO $pdo, array $input, array $actor): void
             $employeeAllowed = array_fill_keys($employeeKeys, true);
             $delete->execute(['employee_id' => $employeeId]);
             foreach ($menus as $menu) {
+                $savingsValue = $existingSavings[$employeeId][$menu['feature_key']] ?? null;
+                if ($hasSavingsInput && in_array($menu['feature_key'], $savingsWritableKeys, true)) {
+                    $savingsValue = isset($savingsAllowed[$menu['feature_key']]) ? 1 : 0;
+                }
                 $insert->execute([
                     'employee_id' => $employeeId,
                     'menu_id' => (int)$menu['id'],
@@ -1146,9 +1307,7 @@ function rbacSaveUsers(PDO $pdo, array $input, array $actor): void
                     'can_export_detail' => $hasDetailExportInput
                         ? (isset($detailExportAllowed[$menu['feature_key']]) ? 1 : 0)
                         : (isset($existingDetailExports[$employeeId][$menu['feature_key']]) ? 1 : 0),
-                    'can_view_savings' => $hasSavingsInput
-                        ? (isset($savingsAllowed[$menu['feature_key']]) ? 1 : 0)
-                        : ($existingSavings[$employeeId][$menu['feature_key']] ?? null),
+                    'can_view_savings' => $savingsValue,
                     'updated_by' => $actorId,
                 ]);
             }

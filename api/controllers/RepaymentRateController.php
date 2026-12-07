@@ -1,12 +1,20 @@
 <?php
 
+require_once __DIR__ . '/../helpers/LoanInstallmentHelper.php';
+
 class RepaymentRateController {
 
     private $pdo;
+    private bool $canViewSavings = false;
     private $reportCacheTtl = 300;
 
-    public function __construct($pdo) {
+    public function __construct($pdo, bool $canViewSavings = false) {
         $this->pdo = $pdo;
+        $this->canViewSavings = $canViewSavings;
+    }
+
+    public function setCanViewSavings(bool $allowed): void {
+        $this->canViewSavings = $allowed;
     }
 
     private function reportCachePath(string $key): string {
@@ -1993,19 +2001,35 @@ class RepaymentRateController {
                     COALESCE(t2.hp, t1.hp) AS no_hp,
                     COALESCE(kn.deskripsi_group1, COALESCE(t2.kode_group1, t1.kode_group1)) AS kankas,
                     COALESCE(t2.kode_group1, t1.kode_group1) AS kode_kankas,
-                    COALESCE(ao.nama_ao, COALESCE(t2.kode_group2, t1.kode_group2)) AS nama_ao,
+                    COALESCE((SELECT ak.nama_ao
+                        FROM ao_kredit ak
+                        WHERE NULLIF(TRIM(CAST(ak.kode_kantor AS CHAR)), '') IS NOT NULL
+                          AND NULLIF(TRIM(CAST(COALESCE(t2.kode_cabang, t1.kode_cabang) AS CHAR)), '') IS NOT NULL
+                          AND TRIM(LEADING '0' FROM TRIM(CAST(ak.kode_kantor AS CHAR))) =
+                              TRIM(LEADING '0' FROM TRIM(CAST(COALESCE(t2.kode_cabang, t1.kode_cabang) AS CHAR)))
+                          AND NULLIF(TRIM(CAST(COALESCE(t2.kode_group2, t1.kode_group2) AS CHAR)), '') IS NOT NULL
+                          AND (TRIM(CAST(ak.kode_group2 AS CHAR)) = TRIM(CAST(COALESCE(t2.kode_group2, t1.kode_group2) AS CHAR))
+                               OR TRIM(CAST(ak.id_peg AS CHAR)) = TRIM(CAST(COALESCE(t2.kode_group2, t1.kode_group2) AS CHAR)))
+                        ORDER BY CASE WHEN TRIM(CAST(ak.kode_group2 AS CHAR)) = TRIM(CAST(COALESCE(t2.kode_group2, t1.kode_group2) AS CHAR)) THEN 0 ELSE 1 END,
+                                 ak.id_peg ASC
+                        LIMIT 1), 'AO belum terpetakan') AS nama_ao,
                     COALESCE(t2.kode_group2, t1.kode_group2) AS kode_ao,
                     COALESCE(t2.tgl_realisasi, t1.tgl_realisasi) AS tgl_realisasi,
                     COALESCE(t2.tgl_jatuh_tempo, t1.tgl_jatuh_tempo) AS tgl_jatuh_tempo,
                     COALESCE(t2.jml_pinjaman, t1.jml_pinjaman, 0) AS jml_pinjaman,
+                    COALESCE(t2.jml_angsuran, t1.jml_angsuran, 0) AS jml_angsuran,
+                    COALESCE(t2.suku_bunga_per_tahun, t1.suku_bunga_per_tahun, 0) AS suku_bunga_per_tahun,
+                    COALESCE(t2.type_kredit, t1.type_kredit, '') AS type_kredit,
                     {$t1Saldo} AS os_m1,
                     {$t2Saldo} AS os_curr,
                     0 AS trx_bulan_ini,
                     NULL AS tgl_bayar_ini,
                     GREATEST(0, COALESCE(t2.tunggakan_pokok, 0) + COALESCE(t2.tunggakan_bunga, 0)) AS totung,
+                    COALESCE(t2.tunggakan_pokok, 0) AS tunggakan_pokok,
+                    COALESCE(t2.tunggakan_bunga, 0) AS tunggakan_bunga,
                     COALESCE(t2.hari_menunggak, 0) AS dpd_curr,
                     UPPER(TRIM(COALESCE(t2.kolektibilitas, ''))) AS kolek_curr,
-                    COALESCE(tb.saldo_akhir, 0) AS tabungan,
+                    tb.saldo_akhir AS tabungan,
                     CASE WHEN {$lancarCur} THEN 'LANCAR' ELSE 'MENUNGGAK' END AS status_ket,
                     CASE WHEN {$lancarM1} THEN 'LANCAR' ELSE 'TIDAK LANCAR' END AS status_m1,
                     CASE WHEN {$lancarCur} THEN 'LANCAR' ELSE 'TIDAK LANCAR' END AS status_actual,
@@ -2014,7 +2038,7 @@ class RepaymentRateController {
                     '' AS status_pembayaran,
                     0 AS hari_telat,
                     COALESCE(t2.hari_menunggak, 0) AS hari_menunggak_jt,
-                    CASE WHEN (COALESCE(tb.saldo_akhir, 0) * 0.015) > (COALESCE(t2.tunggakan_pokok, 0) + COALESCE(t2.tunggakan_bunga, 0)) THEN 'Aman' ELSE 'Belum Aman' END AS status_tabungan";
+                    '' AS status_tabungan";
         if ($mode === 'MIGRASI') {
             // Detail migrasi hanya memuat rekening yang lancar pada closing M-1,
             // lalu menjadi menunggak pada actual. Jangan gunakan union basis RR
@@ -2057,7 +2081,6 @@ class RepaymentRateController {
                     FROM ({$sqlPick}) pick
                     INNER JOIN nominatif t1 ON t1.no_rekening = pick.no_rekening AND t1.created BETWEEN :s1_join AND :e1_join
                     INNER JOIN nominatif t2 ON t2.no_rekening = pick.no_rekening AND t2.created BETWEEN :s2_join AND :e2_join
-                    LEFT JOIN ao_kredit ao ON COALESCE(t2.kode_group2, t1.kode_group2) = ao.kode_group2
                     LEFT JOIN kankas kn ON COALESCE(t2.kode_group1, t1.kode_group1) = kn.kode_group1
                     LEFT JOIN tabungan tb ON COALESCE(t2.norek_tabungan, t1.norek_tabungan) = tb.no_rekening
                     ORDER BY pick._rr_sort_saldo DESC, pick._rr_sort_nama ASC";
@@ -2109,7 +2132,6 @@ class RepaymentRateController {
                     ) pick
                     INNER JOIN nominatif t2 ON t2.no_rekening = pick.no_rekening AND t2.created BETWEEN :s2_join AND :e2_join
                     LEFT JOIN nominatif t1 ON t1.no_rekening = pick.no_rekening AND t1.created BETWEEN :s1 AND :e1
-                    LEFT JOIN ao_kredit ao ON t2.kode_group2 = ao.kode_group2
                     LEFT JOIN kankas kn ON t2.kode_group1 = kn.kode_group1
                     LEFT JOIN tabungan tb ON t2.norek_tabungan = tb.no_rekening
                     ORDER BY pick._rr_sort_saldo DESC, pick._rr_sort_nama ASC";
@@ -2229,7 +2251,6 @@ class RepaymentRateController {
                     FROM ({$sqlPick}) pick
                     LEFT JOIN nominatif t1 ON t1.no_rekening = pick.no_rekening AND t1.created BETWEEN :s1_join AND :e1_join
                     LEFT JOIN nominatif t2 ON t2.no_rekening = pick.no_rekening AND t2.created BETWEEN :s2_join AND :e2_join
-                    LEFT JOIN ao_kredit ao ON COALESCE(t2.kode_group2, t1.kode_group2) = ao.kode_group2
                     LEFT JOIN kankas kn ON COALESCE(t2.kode_group1, t1.kode_group1) = kn.kode_group1
                     LEFT JOIN tabungan tb ON COALESCE(t2.norek_tabungan, t1.norek_tabungan) = tb.no_rekening
                     ORDER BY pick._rr_sort_delta DESC, pick._rr_sort_nama ASC";
@@ -2279,6 +2300,25 @@ class RepaymentRateController {
         foreach ($rows as &$row) {
             $paid = (float)($row['trx_bulan_ini'] ?? 0);
             $dpd = (int)($row['dpd_curr'] ?? 0);
+            $bill = LoanInstallmentHelper::calculateMonthlyBill([
+                'jml_pinjaman' => $row['jml_pinjaman'] ?? 0,
+                'jml_angsuran' => $row['jml_angsuran'] ?? 0,
+                'suku_bunga_per_tahun' => $row['suku_bunga_per_tahun'] ?? 0,
+                'type_kredit' => $row['type_kredit'] ?? '',
+                'tgl_realisasi' => $row['tgl_realisasi'] ?? '',
+            ], (string)$harian);
+            $row['kewajiban_angsuran_pokok'] = $bill['pokok'];
+            $row['kewajiban_angsuran_bunga'] = $bill['bunga'];
+            $row['kewajiban_angsuran'] = $bill['total'];
+            $row['status_tabungan'] = LoanInstallmentHelper::calculateSavingsStatus(
+                $row['tabungan'] ?? null,
+                (float)($row['tunggakan_pokok'] ?? 0),
+                (float)($row['tunggakan_bunga'] ?? 0),
+                $bill['total'],
+                $row['tgl_jatuh_tempo'] ?? null,
+                $harian
+            );
+            if (!$this->canViewSavings) unset($row['tabungan']);
             $statusInfo = $this->buildPaymentStatus($harian, $row['tgl_jatuh_tempo'] ?? null, $row['tgl_bayar_ini'] ?? null, $paid, $dpd, (float)($row['totung'] ?? 0), (string)($row['kolek_curr'] ?? ''));
             $row['status_pembayaran_code'] = $statusInfo['status_code'];
             $row['status_pembayaran'] = $statusInfo['label'];

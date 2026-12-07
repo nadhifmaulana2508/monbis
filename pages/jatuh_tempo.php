@@ -1,3 +1,10 @@
+<?php
+$jtPermissions = is_array($rbacInitialAccess ?? null)
+    ? ($rbacInitialAccess['permissions']['page:jatuh_tempo'] ?? [])
+    : [];
+$jtCanExportRekap = !empty($jtPermissions['can_export']);
+$jtCanExportDetail = !empty($jtPermissions['can_export_detail']);
+?>
 <style>
   /* Custom Scrollbar */
   .custom-scrollbar { scrollbar-width: thin; scrollbar-color: #cbd5e1 #f8fafc; }
@@ -321,13 +328,6 @@
   #tabelJT tbody td.sticky-left-2 { background:#fff; }
   #tabelJT .jt-grouped-name,
   #tabelJT .jt-office-name { font-size:11px; font-weight:800; }
-  #rowTotalJTAtas th { position:sticky; top:60px; z-index:42; height:38px; background:#eff6ff !important; color:#1e40af !important; border-bottom:1px solid #bfdbfe !important; }
-  #rowTotalJTAtas th.sticky-left-1,
-  #rowTotalJTAtas th.sticky-left-2 { z-index:59; background:#eff6ff !important; }
-  #rowTotalJTAtas.jt-total-clickable { cursor:pointer; }
-  #rowTotalJTAtas.jt-total-clickable:hover th { filter:brightness(.98); }
-  #rowTotalJTAtas th.jt-total-detail-clickable { cursor:pointer; }
-  #rowTotalJTAtas th.jt-total-detail-clickable:hover { text-decoration:underline; text-underline-offset:2px; filter:brightness(.96); }
   #tabelJT thead tr:first-child th.sticky-left-1,
   #tabelJT thead tr:first-child th.sticky-left-2 { z-index:70; background:#f1f5f9 !important; }
   #tabelJT thead tr:last-child th.sticky-left-1,
@@ -405,7 +405,6 @@
       #tabelJT .jt-office-name { font-size:9px; }
       #tabelJT thead tr:first-child th { height:25px; }
       #tabelJT thead tr:nth-child(2) th { top:25px; height:25px; }
-      #rowTotalJTAtas th { top:50px; }
       #modalDetailJT { padding:0; align-items:flex-end; }
       #modalDetailJT > .relative { width:100%; height:96dvh; max-height:96dvh; border-radius:16px 16px 0 0; }
       #jtModalHeader { padding:8px; }
@@ -495,14 +494,14 @@
   #tabelJT tbody tr:hover td.sticky-left-1,
   #tabelJT tbody tr:hover td.sticky-left-2 { background:#f5f8fb !important; }
 
-  #rowTotalJTAtas th {
+  #tabelJT thead#headJT tr#rowTotalJTAtas td {
       background:#eef3f8 !important;
       color:#334155 !important;
       border-color:#d5dee9 !important;
       box-shadow:inset 0 -1px 0 #cbd5e1 !important;
   }
-  #rowTotalJTAtas th.sticky-left-1,
-  #rowTotalJTAtas th.sticky-left-2 { background:#e8eef5 !important; color:#334155 !important; }
+  #rowTotalJTAtas td.sticky-left-1,
+  #rowTotalJTAtas td.sticky-left-2 { background:#e8eef5 !important; color:#334155 !important; }
 
   /* Detail modal mengikuti warna dan kontras tabel utama. */
   #tableDetailJT thead th,
@@ -605,6 +604,143 @@
       #tableDetailJT th { font-size:7.5px !important; }
       #tableDetailJT td { font-size:8.5px; }
   }
+
+  /* Rekap Jatuh Tempo: dua lapis header, baris total, dan identitas tetap terlihat saat scroll. */
+  #tabelJT { --jt-subhead-top:30px; --jt-total-top:60px; --jt-code-width:56px; width:max-content !important; min-width:100% !important; border-spacing:0 !important; }
+  #tabelJT th,
+  #tabelJT td { box-sizing:border-box; }
+  #tabelJT thead#headJT th { border-right:1px solid #dbe3ec !important; border-bottom:0 !important; box-shadow:none !important; }
+  #tabelJT thead#headJT tr:first-child th:not([rowspan]) { border-bottom:1px solid #dbe3ec !important; }
+  #tabelJT thead#headJT tr:first-child th[rowspan],
+  #tabelJT thead#headJT tr:nth-child(2) th { border-bottom:1px solid #cbd5e1 !important; }
+  #jtColumnWidths .jt-col-code { width:56px; }
+  #jtColumnWidths .jt-col-office { width:145px; }
+  #jtColumnWidths .jt-col-noa { width:44px; }
+  #jtColumnWidths .jt-col-nominal { width:150px; }
+  #jtColumnWidths .jt-col-saldo { width:130px; }
+  #jtColumnWidths .jt-col-pct { width:56px; }
+  #headJT th { position:sticky; }
+  #tabelJT thead#headJT tr:first-child th { top:0 !important; z-index:40; height:32px; }
+  #tabelJT thead#headJT tr:nth-child(2) th { top:var(--jt-subhead-top) !important; z-index:39; height:30px; }
+  #headJT tr:first-child th.sticky-left-1,
+  #headJT tr:first-child th.sticky-left-2 { z-index:70; }
+  #headJT tr:nth-child(2) th.sticky-left-1,
+  #headJT tr:nth-child(2) th.sticky-left-2 { z-index:69; }
+  #tabelJT .sticky-left-1 { left:0; }
+  #tabelJT .sticky-left-2 { left:var(--jt-code-width); }
+  #tabelJT .jt-code-col { width:56px !important; min-width:56px !important; max-width:56px !important; }
+  #tabelJT .jt-office-name,
+  #tabelJT .jt-grouped-name { width:145px !important; min-width:145px !important; max-width:145px !important; }
+  #tabelJT .jt-noa-col { width:44px !important; min-width:44px !important; max-width:44px !important; padding-left:2px !important; padding-right:2px !important; }
+  #tabelJT .jt-nominal-col { width:150px !important; min-width:150px !important; max-width:150px !important; padding-left:4px !important; padding-right:4px !important; font-size:10px !important; }
+  #tabelJT .jt-saldo-col { width:130px !important; min-width:130px !important; max-width:130px !important; }
+  #tabelJT .jt-pct-col { width:56px !important; min-width:56px !important; max-width:56px !important; padding-left:2px !important; padding-right:2px !important; }
+  #rowTotalJTAtas td {
+      position:sticky;
+      top:var(--jt-total-top) !important;
+      z-index:42;
+      height:36px;
+      background:#eef3f8 !important;
+      color:#334155 !important;
+      border-right:1px solid #d5dee9;
+      border-top:0 !important;
+      border-bottom:1px solid #cbd5e1;
+      box-shadow:none !important;
+      font-weight:800;
+  }
+  #tabelJT thead#headJT tr#rowTotalJTAtas td.sticky-left-1,
+  #tabelJT thead#headJT tr#rowTotalJTAtas td.sticky-left-2 { z-index:80; background:#e8eef5 !important; }
+  #rowTotalJTAtas.jt-total-clickable { cursor:pointer; }
+  #tabelJT thead#headJT tr#rowTotalJTAtas.jt-total-clickable:hover td { filter:brightness(.98); background:#eef3f8 !important; }
+  #rowTotalJTAtas td.jt-total-detail-clickable { cursor:pointer; }
+  #rowTotalJTAtas td.jt-total-detail-clickable:hover { text-decoration:underline; text-underline-offset:2px; }
+  @media (min-width:768px) {
+      #tabelJT { width:100% !important; min-width:100% !important; max-width:100% !important; }
+      #jtColumnWidths .jt-col-code { width:4%; }
+      #jtColumnWidths .jt-col-office { width:14%; }
+      #jtColumnWidths .jt-col-noa { width:4%; }
+      #jtColumnWidths .jt-col-nominal { width:12.9%; }
+      #jtColumnWidths .jt-col-saldo { width:10.4%; }
+      #jtColumnWidths .jt-col-pct { width:4%; }
+      #tabelJT .jt-code-col { width:4% !important; min-width:0 !important; max-width:none !important; }
+      #tabelJT .jt-office-name,
+      #tabelJT .jt-grouped-name { width:14% !important; min-width:0 !important; max-width:none !important; }
+      #tabelJT .jt-noa-col { width:4% !important; min-width:0 !important; max-width:none !important; }
+      #tabelJT .jt-nominal-col { width:12.9% !important; min-width:0 !important; max-width:none !important; }
+      #tabelJT .jt-saldo-col { width:10.4% !important; min-width:0 !important; max-width:none !important; }
+      #tabelJT .jt-pct-col { width:4% !important; min-width:0 !important; max-width:none !important; }
+  }
+  @media (min-width:1024px) {
+      #tabelJT.jt-breakdown-grouped col.jt-col-code { width:6%; }
+      #tabelJT.jt-breakdown-grouped col.jt-col-office { width:12%; }
+      #tabelJT.jt-breakdown-grouped .jt-code-col { width:6% !important; }
+      #tabelJT.jt-breakdown-grouped .jt-grouped-name { width:12% !important; }
+  }
+  @media (min-width:768px) and (max-width:1023px) {
+      #tabelJT {
+          --jt-code-width:clamp(48px,5.5vw,56px);
+          --jt-office-width:clamp(120px,14vw,140px);
+          --jt-noa-width:clamp(34px,4vw,40px);
+          --jt-nominal-width:clamp(112px,14.5vw,148px);
+          --jt-saldo-width:clamp(96px,12vw,124px);
+          --jt-pct-width:clamp(48px,5.5vw,56px);
+          width:max-content !important;
+          min-width:100% !important;
+          max-width:none !important;
+      }
+      #jtColumnWidths .jt-col-code { width:var(--jt-code-width); }
+      #jtColumnWidths .jt-col-office { width:var(--jt-office-width); }
+      #jtColumnWidths .jt-col-noa { width:var(--jt-noa-width); }
+      #jtColumnWidths .jt-col-nominal { width:var(--jt-nominal-width); }
+      #jtColumnWidths .jt-col-saldo { width:var(--jt-saldo-width); }
+      #jtColumnWidths .jt-col-pct { width:var(--jt-pct-width); }
+      #tabelJT .jt-code-col { width:var(--jt-code-width) !important; min-width:var(--jt-code-width) !important; max-width:var(--jt-code-width) !important; }
+      #tabelJT .jt-office-name, #tabelJT .jt-grouped-name { width:var(--jt-office-width) !important; min-width:var(--jt-office-width) !important; max-width:var(--jt-office-width) !important; }
+      #tabelJT .jt-noa-col { width:var(--jt-noa-width) !important; min-width:var(--jt-noa-width) !important; max-width:var(--jt-noa-width) !important; }
+      #tabelJT .jt-nominal-col { width:var(--jt-nominal-width) !important; min-width:var(--jt-nominal-width) !important; max-width:var(--jt-nominal-width) !important; }
+      #tabelJT .jt-saldo-col { width:var(--jt-saldo-width) !important; min-width:var(--jt-saldo-width) !important; max-width:var(--jt-saldo-width) !important; }
+      #tabelJT .jt-pct-col { width:var(--jt-pct-width) !important; min-width:var(--jt-pct-width) !important; max-width:var(--jt-pct-width) !important; }
+      #tabelJT.jt-breakdown-grouped {
+          --jt-code-width:clamp(64px,7vw,74px);
+          --jt-office-width:clamp(102px,11vw,112px);
+      }
+  }
+  @media (max-width:767px) {
+      #tabelJT {
+          --jt-code-width:0px;
+          --jt-office-width:clamp(92px,27vw,105px);
+          --jt-noa-width:clamp(30px,9vw,36px);
+          --jt-nominal-width:clamp(96px,29vw,112px);
+          --jt-saldo-width:clamp(80px,23vw,96px);
+          --jt-pct-width:clamp(42px,12vw,48px);
+          width:max-content !important;
+          min-width:100% !important;
+      }
+      #jtColumnWidths .jt-col-code { display:none; width:0; }
+      #jtColumnWidths .jt-col-office { width:var(--jt-office-width); }
+      #jtColumnWidths .jt-col-noa { width:var(--jt-noa-width); }
+      #jtColumnWidths .jt-col-nominal { width:var(--jt-nominal-width); }
+      #jtColumnWidths .jt-col-saldo { width:var(--jt-saldo-width); }
+      #jtColumnWidths .jt-col-pct { width:var(--jt-pct-width); }
+      #tabelJT thead#headJT tr:first-child th { height:26px; }
+      #tabelJT thead#headJT tr:nth-child(2) th { height:26px; }
+      #tabelJT .sticky-left-1 { display:none !important; }
+      #tabelJT .sticky-left-2 { left:0; }
+      #tabelJT .jt-office-name,
+      #tabelJT .jt-grouped-name { width:var(--jt-office-width) !important; min-width:var(--jt-office-width) !important; max-width:var(--jt-office-width) !important; }
+      #tabelJT .jt-noa-col { width:var(--jt-noa-width) !important; min-width:var(--jt-noa-width) !important; max-width:var(--jt-noa-width) !important; padding-left:2px !important; padding-right:2px !important; }
+      #tabelJT .jt-nominal-col { width:var(--jt-nominal-width) !important; min-width:var(--jt-nominal-width) !important; max-width:var(--jt-nominal-width) !important; padding-left:3px !important; padding-right:3px !important; font-size:8px !important; }
+      #tabelJT .jt-saldo-col { width:var(--jt-saldo-width) !important; min-width:var(--jt-saldo-width) !important; max-width:var(--jt-saldo-width) !important; }
+      #tabelJT .jt-pct-col { width:var(--jt-pct-width) !important; min-width:var(--jt-pct-width) !important; max-width:var(--jt-pct-width) !important; padding-left:2px !important; padding-right:2px !important; }
+      #tabelJT.jt-breakdown-grouped {
+          --jt-code-width:clamp(72px,20vw,84px);
+          --jt-office-width:clamp(88px,25vw,96px);
+      }
+      #tabelJT.jt-breakdown-grouped col.jt-col-code { display:table-column; width:var(--jt-code-width); }
+      #tabelJT.jt-breakdown-grouped .sticky-left-1 { display:table-cell !important; }
+      #tabelJT.jt-breakdown-grouped .sticky-left-2 { left:var(--jt-code-width); }
+      #tabelJT.jt-breakdown-grouped .jt-code-col { width:var(--jt-code-width) !important; min-width:var(--jt-code-width) !important; max-width:var(--jt-code-width) !important; }
+  }
 </style>
 
 <script>
@@ -644,9 +780,11 @@
                   <label class="jt-kolek-menu__option"><input type="checkbox" id="jtKolekDP" value="DP" onchange="handleJTKolekChange()"> <span>DP</span></label>
               </div>
           </div>
+          <?php if ($jtCanExportRekap): ?>
           <button type="button" onclick="exportExcelRekapJT()" class="btn-icon jt-download-btn h-[34px] md:h-[38px] w-[34px] md:w-[38px] bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shadow-sm" title="Download Excel" aria-label="Download Excel">
               <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" class="md:w-[18px] md:h-[18px]"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" y1="15" x2="12" y2="3"></line></svg>
           </button>
+          <?php endif; ?>
       </div>
 
       <aside id="jtInfoPopover" class="jt-info-popover hidden" role="dialog" aria-labelledby="jtInfoTitle" aria-hidden="true">
@@ -673,6 +811,14 @@
 
     <div id="jtScroller" class="jt-table-wrapper h-full overflow-auto custom-scrollbar relative">
       <table class="w-max min-w-full text-center border-separate border-spacing-0 text-slate-700 table-fixed" id="tabelJT">
+        <colgroup id="jtColumnWidths">
+          <col class="jt-col-code"><col class="jt-col-office">
+          <col class="jt-col-noa"><col class="jt-col-nominal">
+          <col class="jt-col-noa"><col class="jt-col-nominal">
+          <col class="jt-col-pct"><col class="jt-col-noa">
+          <col class="jt-col-nominal"><col class="jt-col-saldo">
+          <col class="jt-col-noa"><col class="jt-col-nominal">
+        </colgroup>
         <thead class="tracking-wider bg-slate-50 text-slate-800 font-bold text-[10px] md:text-sm" id="headJT">
           </thead>
         <tbody id="bodyJT" class="divide-y divide-slate-100 bg-white text-xs md:text-sm"></tbody>
@@ -704,9 +850,11 @@
                 <option value="">Semua AO</option>
             </select>
 
+            <?php if ($jtCanExportDetail): ?>
             <button onclick="downloadExcelDetailJT(event)" class="btn-icon bg-emerald-600 hover:bg-emerald-700 text-white w-[34px] md:w-10 h-[34px] md:h-10 rounded-lg shadow-sm shrink-0" title="Download Excel" aria-label="Download Excel">
                 <svg class="w-4 h-4 md:w-5 md:h-5" fill="none" stroke="currentColor" stroke-width="2.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
             </button>
+            <?php endif; ?>
             <button onclick="closeModalJT()" class="w-[34px] md:w-10 h-[34px] md:h-10 flex items-center justify-center rounded-xl bg-slate-200 hover:bg-red-500 hover:text-white text-slate-600 transition font-bold text-xl md:text-2xl leading-none shrink-0">&times;</button>
         </div>
     </div>
@@ -756,6 +904,8 @@
   const API_JT_URL = './api/jt/';
   const API_KODE   = './api/kode/';
   const API_DATE   = './api/date/';
+  const CAN_EXPORT_JT_REKAP = <?= $jtCanExportRekap ? 'true' : 'false' ?>;
+  const CAN_EXPORT_JT_DETAIL = <?= $jtCanExportDetail ? 'true' : 'false' ?>;
   const nfID = new Intl.NumberFormat('id-ID');
   const fmt  = n => nfID.format(Math.round(Number(n||0)));
   const escapeJT = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[char]));
@@ -778,7 +928,7 @@
   let currentDetailTotalPages = 1;
   const detailLimit = 20;
   let userKodeGlobal = '000';
-  let rekapDataCache = null;
+  let lastRekapPayload = null;
   let currentJTBreakdown = 'CABANG';
   let currentJTArea = 'ALL';
   let currentJTNominal = 'saldo_bank';
@@ -1009,20 +1159,21 @@
   // --- SETUP HEADER UTAMA (RESPONSIVE & FONT KECIL NAMA KANTOR) ---
   function setupHeaderJT(userKode, breakdown = 'CABANG') {
       const th = document.getElementById('headJT');
+      const table = document.getElementById('tabelJT');
       const grouped = breakdown === 'KANKAS' || breakdown === 'AO';
+      table?.classList.toggle('jt-breakdown-grouped', grouped);
       const nominalLabel = jtNominalLabel();
       const identityClass = 'border-r border-slate-300 align-middle text-left bg-slate-50';
       const metricClass = 'border-r border-slate-300 align-middle text-center bg-slate-50';
       const nominalClass = 'border-r border-slate-300 align-middle text-right bg-slate-50';
-      const identityWidth = grouped ? 'min-w-[190px] md:min-w-[230px]' : userKode === '000' ? 'min-w-[160px] md:min-w-[200px]' : 'min-w-[190px] md:min-w-[250px]';
       const kankasLabel = 'Nama Kankas';
-      const codeLabel = 'Kode';
+      const codeLabel = breakdown === 'AO' ? 'ID Peg' : 'Kode';
 
       let identity = '';
 
       identity = `
           <th rowspan="2" class="sticky-left-1 jt-code-col jt-head-neutral ${identityClass} uppercase text-center text-slate-700 rounded-tl-lg">${codeLabel}</th>
-          <th rowspan="2" class="sticky-left-2 ${grouped ? 'jt-grouped-name' : 'jt-office-name'} jt-head-neutral ${identityWidth} ${identityClass} uppercase pl-3 md:pl-4 text-slate-700">${grouped ? (breakdown === 'AO' ? 'Nama AO' : kankasLabel) : 'Nama Kantor'}</th>
+          <th rowspan="2" class="sticky-left-2 ${grouped ? 'jt-grouped-name' : 'jt-office-name'} jt-head-neutral ${identityClass} uppercase pl-3 md:pl-4 text-slate-700">${grouped ? (breakdown === 'AO' ? 'Nama AO' : kankasLabel) : 'Nama Kantor'}</th>
       `;
 
       const thContent = `
@@ -1030,25 +1181,50 @@
               ${identity}
               <th colspan="2" class="jt-head-blue ${metricClass} bg-blue-50 text-blue-900">Potensi Kredit</th>
               <th colspan="2" class="jt-head-green ${metricClass} bg-emerald-50 text-emerald-900">Refinacing</th>
-              <th rowspan="2" class="jt-head-neutral ${metricClass} bg-slate-50 text-slate-700">%</th>
+              <th rowspan="2" class="jt-pct-col jt-head-neutral ${metricClass} bg-slate-50 text-slate-700">%</th>
               <th colspan="2" class="jt-head-sky ${metricClass} bg-sky-50 text-sky-900">Lunas (Prospek)</th>
               <th colspan="3" class="jt-head-orange ${metricClass} bg-orange-50 text-orange-900">Belum Lunas</th>
           </tr>
           <tr class="jt-sub-row">
-              <th class="jt-head-blue ${metricClass} bg-blue-50 text-blue-900 w-[58px] md:w-[76px]">NOA</th>
-              <th class="jt-head-blue ${nominalClass} bg-blue-50 text-blue-900 w-[120px] md:w-[160px]">Plafon</th>
-              <th class="jt-head-green ${metricClass} bg-emerald-50 text-emerald-900 w-[58px] md:w-[76px]">NOA</th>
-              <th class="jt-head-green ${nominalClass} bg-emerald-50 text-emerald-900 w-[120px] md:w-[160px]">Plafon</th>
+              <th class="jt-noa-col jt-head-blue ${metricClass} bg-blue-50 text-blue-900">NOA</th>
+              <th class="jt-nominal-col jt-head-blue ${nominalClass} bg-blue-50 text-blue-900">Plafon</th>
+              <th class="jt-noa-col jt-head-green ${metricClass} bg-emerald-50 text-emerald-900">NOA</th>
+              <th class="jt-nominal-col jt-head-green ${nominalClass} bg-emerald-50 text-emerald-900">Plafon</th>
               
-              <th class="jt-head-sky ${metricClass} bg-sky-50 text-sky-900 w-[58px] md:w-[76px]">NOA</th>
-              <th class="jt-head-sky ${nominalClass} bg-sky-50 text-sky-900 w-[120px] md:w-[160px]">Plafon</th>
-              <th class="jt-head-orange ${nominalClass} bg-orange-50 text-orange-900 w-[150px] md:w-[210px]">Sisa (${nominalLabel})</th>
-              <th class="jt-head-orange ${metricClass} bg-orange-50 text-orange-900 w-[58px] md:w-[76px]">NOA</th>
-              <th class="jt-head-orange ${nominalClass} bg-orange-50 text-orange-900 w-[120px] md:w-[160px]">Plafon</th>
+              <th class="jt-noa-col jt-head-sky ${metricClass} bg-sky-50 text-sky-900">NOA</th>
+              <th class="jt-nominal-col jt-head-sky ${nominalClass} bg-sky-50 text-sky-900">Plafon</th>
+              <th class="jt-nominal-col jt-saldo-col jt-head-orange ${nominalClass} bg-orange-50 text-orange-900">Sisa (${nominalLabel})</th>
+              <th class="jt-noa-col jt-head-orange ${metricClass} bg-orange-50 text-orange-900">NOA</th>
+              <th class="jt-nominal-col jt-head-orange ${nominalClass} bg-orange-50 text-orange-900">Plafon</th>
           </tr>
-          <tr id="rowTotalJTAtas"></tr>
+          <tr id="rowTotalJTAtas" class="jt-total-row"></tr>
       `;
       th.innerHTML = thContent;
+      syncJTStickyOffsets();
+  }
+
+  function syncJTStickyOffsets() {
+      const table = document.getElementById('tabelJT');
+      const rows = Array.from(document.querySelectorAll('#headJT tr'));
+      if (!table || rows.length < 2) return;
+      const firstHeaderCell = rows[0].querySelector('th:not([rowspan])') || rows[0].querySelector('th');
+      const secondHeaderCell = rows[1].querySelector('th');
+      if (!firstHeaderCell || !secondHeaderCell) return;
+      const firstHeight = firstHeaderCell.getBoundingClientRect().height;
+      const secondHeight = secondHeaderCell.getBoundingClientRect().height;
+      const codeWidth = rows[0].querySelector('.jt-code-col')?.getBoundingClientRect().width || 0;
+      table.style.setProperty('--jt-subhead-top', `${firstHeight}px`);
+      table.style.setProperty('--jt-total-top', `${Math.max(0, firstHeight + secondHeight)}px`);
+      table.style.setProperty('--jt-code-width', `${codeWidth}px`);
+  }
+
+  window.addEventListener('resize', syncJTStickyOffsets, { passive: true });
+  if ('ResizeObserver' in window) {
+      const jtStickyObserver = new ResizeObserver(syncJTStickyOffsets);
+      ['jtScroller', 'tabelJT'].forEach(id => {
+          const target = document.getElementById(id);
+          if (target) jtStickyObserver.observe(target);
+      });
   }
 
   async function loadKankasModal(kode_cabang) {
@@ -1076,8 +1252,8 @@
       const identityCols = 2;
       const colSpan = identityCols + 10;
       tb.innerHTML = `<tr><td colspan="${colSpan}" class="py-16 md:py-20 text-center text-slate-400 italic text-xs md:text-base">Sedang mengambil data...</td></tr>`;
-      trTot.innerHTML = '';
-      rekapDataCache = null;
+      if (trTot) trTot.innerHTML = '';
+      lastRekapPayload = null;
 
       try {
           const area = jtAreaValue();
@@ -1098,6 +1274,7 @@
           if (/^KOR-/i.test(area)) payload.korwil = area.replace(/^KOR-/i, '');
           else if (area !== 'ALL' && area !== '') payload.kode_kantor = normalizeJTOfficeValue(area);
           if (userKodeGlobal !== '000' && !payload.kode_kantor && !payload.korwil) payload.kode_kantor = userKodeGlobal;
+          lastRekapPayload = { ...payload };
           const res = await apiCall(API_JT_URL, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload), signal: abortJT.signal });
           const json = await res.json();
           if(json.status !== 200) throw new Error(json.message);
@@ -1118,7 +1295,6 @@
           setupHeaderJT(userKodeGlobal, currentJTBreakdown);
           let rows = json.data.rekap_per_cabang || [];
           rows.sort(compareJTOfficeCode);
-          rekapDataCache = rows;
           renderTableJT(rows, userKodeGlobal);
 
       } catch(err) { if(err.name !== 'AbortError') tb.innerHTML=`<tr><td colspan="${colSpan}" class="py-12 md:py-16 text-center text-red-500 tracking-widest uppercase font-bold text-[10px] md:text-sm">${err.message}</td></tr>`; }
@@ -1170,16 +1346,16 @@
           }
 
           rowHtml += `
-                <td class="px-2 md:px-4 py-1.5 md:py-2 text-center text-slate-700 border-r border-slate-100">${fmtOrDash(r.noa_potensi)}</td>
-                <td class="px-2 md:px-4 py-1.5 md:py-2 text-right text-slate-700 border-r border-slate-100">${fmtOrDash(r.plafon_potensi)}</td>
-                <td ${detailClick('REFINANCING')} class="jt-clickable px-2 md:px-4 py-1.5 md:py-2 text-center text-emerald-700 border-r border-emerald-100 bg-emerald-50/30">${fmtOrDash(r.noa_refinancing)}</td>
-                <td ${detailClick('REFINANCING')} class="jt-clickable px-2 md:px-4 py-1.5 md:py-2 text-right text-emerald-700 border-r border-emerald-100 bg-emerald-50/30">${fmtOrDash(r.plafon_refinancing)}</td>
-                <td class="px-2 md:px-3 py-1.5 md:py-2 text-center text-orange-600 border-r border-slate-100">${Number(r.persentase || 0).toFixed(2).replace('.', ',')}%</td>
-                <td ${detailClick('LUNAS')} class="jt-clickable px-2 md:px-4 py-1.5 md:py-2 text-center text-sky-700 border-r border-sky-100 bg-sky-50/30">${fmtOrDash(r.noa_lunas)}</td>
-                <td ${detailClick('LUNAS')} class="jt-clickable px-2 md:px-4 py-1.5 md:py-2 text-right text-sky-700 border-r border-sky-100 bg-sky-50/30">${fmtOrDash(r.plafon_lunas)}</td>
-                <td ${detailClick('BELUM_LUNAS')} class="jt-clickable px-2 md:px-4 py-1.5 md:py-2 text-right text-orange-700 border-r border-orange-100 bg-orange-50/30">${fmtOrDash(r.sisa_belum_lunas)}</td>
-                <td ${detailClick('BELUM_LUNAS')} class="jt-clickable px-2 md:px-4 py-1.5 md:py-2 text-center text-orange-700 border-r border-orange-100 bg-orange-50/30">${fmtOrDash(r.noa_belum_lunas)}</td>
-                <td ${detailClick('BELUM_LUNAS')} class="jt-clickable px-2 md:px-4 py-1.5 md:py-2 text-right text-orange-700 border-r border-orange-100 bg-orange-50/30">${fmtOrDash(r.plafon_belum_lunas)}</td>
+                <td class="jt-noa-col px-2 md:px-4 py-1.5 md:py-2 text-center text-slate-700 border-r border-slate-100">${fmtOrDash(r.noa_potensi)}</td>
+                <td class="jt-nominal-col px-2 md:px-4 py-1.5 md:py-2 text-right text-slate-700 border-r border-slate-100">${fmtOrDash(r.plafon_potensi)}</td>
+                <td ${detailClick('REFINANCING')} class="jt-clickable jt-noa-col px-2 md:px-4 py-1.5 md:py-2 text-center text-emerald-700 border-r border-emerald-100 bg-emerald-50/30">${fmtOrDash(r.noa_refinancing)}</td>
+                <td ${detailClick('REFINANCING')} class="jt-clickable jt-nominal-col px-2 md:px-4 py-1.5 md:py-2 text-right text-emerald-700 border-r border-emerald-100 bg-emerald-50/30">${fmtOrDash(r.plafon_refinancing)}</td>
+                <td class="jt-pct-col px-2 md:px-3 py-1.5 md:py-2 text-center text-orange-600 border-r border-slate-100">${Number(r.persentase || 0).toFixed(2).replace('.', ',')}%</td>
+                <td ${detailClick('LUNAS')} class="jt-clickable jt-noa-col px-2 md:px-4 py-1.5 md:py-2 text-center text-sky-700 border-r border-sky-100 bg-sky-50/30">${fmtOrDash(r.noa_lunas)}</td>
+                <td ${detailClick('LUNAS')} class="jt-clickable jt-nominal-col px-2 md:px-4 py-1.5 md:py-2 text-right text-sky-700 border-r border-sky-100 bg-sky-50/30">${fmtOrDash(r.plafon_lunas)}</td>
+                <td ${detailClick('BELUM_LUNAS')} class="jt-clickable jt-nominal-col jt-saldo-col px-2 md:px-4 py-1.5 md:py-2 text-right text-orange-700 border-r border-orange-100 bg-orange-50/30">${fmtOrDash(r.sisa_belum_lunas)}</td>
+                <td ${detailClick('BELUM_LUNAS')} class="jt-clickable jt-noa-col px-2 md:px-4 py-1.5 md:py-2 text-center text-orange-700 border-r border-orange-100 bg-orange-50/30">${fmtOrDash(r.noa_belum_lunas)}</td>
+                <td ${detailClick('BELUM_LUNAS')} class="jt-clickable jt-nominal-col px-2 md:px-4 py-1.5 md:py-2 text-right text-orange-700 border-r border-orange-100 bg-orange-50/30">${fmtOrDash(r.plafon_belum_lunas)}</td>
             </tr>`;
 
           html += rowHtml;
@@ -1189,34 +1365,34 @@
       if(grouped && rows.length > 0) {
           const gp = (T.plafon_potensi > 0) ? (T.plafon_refinancing / T.plafon_potensi * 100) : 0;
           trTot.innerHTML = `
-              <th class="sticky-left-1 jt-code-col px-2 md:px-3 border-r border-blue-300 text-center text-slate-500 align-middle"></th>
-              <th class="sticky-left-2 jt-grouped-name px-3 md:px-5 border-r border-blue-300 text-left uppercase tracking-widest font-extrabold text-[10px] md:text-sm text-blue-900">TOTAL</th>
-              <th class="px-2 md:px-4 border-r border-blue-300 text-center text-blue-900 align-middle">${fmtOrDash(T.noa_potensi)}</th>
-              <th class="px-2 md:px-4 border-r border-blue-300 text-right text-blue-900 align-middle">${fmtOrDash(T.plafon_potensi)}</th>
-              <th class="px-2 md:px-4 border-r border-blue-300 text-center text-emerald-800 align-middle">${fmtOrDash(T.noa_refinancing)}</th>
-              <th class="px-2 md:px-4 border-r border-blue-300 text-right text-emerald-800 align-middle">${fmtOrDash(T.plafon_refinancing)}</th>
-              <th class="px-2 md:px-3 border-r border-blue-300 text-center text-orange-700 align-middle">${gp.toFixed(2).replace('.', ',')}%</th>
-              <th class="px-2 md:px-4 border-r border-blue-300 text-center text-sky-800 align-middle">${fmtOrDash(T.noa_lunas)}</th>
-              <th class="px-2 md:px-4 border-r border-blue-300 text-right text-sky-800 align-middle">${fmtOrDash(T.plafon_lunas)}</th>
-              <th class="px-2 md:px-4 border-r border-blue-300 text-right text-orange-800 align-middle">${fmtOrDash(T.sisa_belum_lunas)}</th>
-              <th class="px-2 md:px-4 border-r border-blue-300 text-center text-orange-800 align-middle">${fmtOrDash(T.noa_belum_lunas)}</th>
-              <th class="px-2 md:px-4 border-r border-blue-300 text-right text-orange-800 align-middle">${fmtOrDash(T.plafon_belum_lunas)}</th>
+              <td class="sticky-left-1 jt-code-col px-2 md:px-3 border-r border-blue-300 text-center text-slate-500 align-middle"></td>
+              <td class="sticky-left-2 jt-grouped-name px-3 md:px-5 border-r border-blue-300 text-left uppercase tracking-widest font-extrabold text-[10px] md:text-sm text-blue-900">TOTAL</td>
+              <td class="jt-noa-col px-2 md:px-4 border-r border-blue-300 text-center text-blue-900 align-middle">${fmtOrDash(T.noa_potensi)}</td>
+              <td class="jt-nominal-col px-2 md:px-4 border-r border-blue-300 text-right text-blue-900 align-middle">${fmtOrDash(T.plafon_potensi)}</td>
+              <td class="jt-noa-col px-2 md:px-4 border-r border-blue-300 text-center text-emerald-800 align-middle">${fmtOrDash(T.noa_refinancing)}</td>
+              <td class="jt-nominal-col px-2 md:px-4 border-r border-blue-300 text-right text-emerald-800 align-middle">${fmtOrDash(T.plafon_refinancing)}</td>
+              <td class="jt-pct-col px-2 md:px-3 border-r border-blue-300 text-center text-orange-700 align-middle">${gp.toFixed(2).replace('.', ',')}%</td>
+              <td class="jt-noa-col px-2 md:px-4 border-r border-blue-300 text-center text-sky-800 align-middle">${fmtOrDash(T.noa_lunas)}</td>
+              <td class="jt-nominal-col px-2 md:px-4 border-r border-blue-300 text-right text-sky-800 align-middle">${fmtOrDash(T.plafon_lunas)}</td>
+              <td class="jt-nominal-col jt-saldo-col px-2 md:px-4 border-r border-blue-300 text-right text-orange-800 align-middle">${fmtOrDash(T.sisa_belum_lunas)}</td>
+              <td class="jt-noa-col px-2 md:px-4 border-r border-blue-300 text-center text-orange-800 align-middle">${fmtOrDash(T.noa_belum_lunas)}</td>
+              <td class="jt-nominal-col px-2 md:px-4 border-r border-blue-300 text-right text-orange-800 align-middle">${fmtOrDash(T.plafon_belum_lunas)}</td>
           `;
       } else if(rows.length > 0) {
           const gp = (T.plafon_potensi > 0) ? (T.plafon_refinancing / T.plafon_potensi * 100) : 0;
           trTot.innerHTML = `
-              <th class="sticky-left-1 jt-code-col px-2 md:px-4 border-r border-blue-300 text-center text-blue-900"></th>
-              <th class="sticky-left-2 jt-office-name px-3 md:px-5 border-r border-blue-300 text-left uppercase tracking-widest font-extrabold text-[10px] md:text-sm text-blue-900">TOTAL</th>
-              <th class="px-2 md:px-4 border-r border-blue-300 text-center text-blue-900 align-middle">${fmtOrDash(T.noa_potensi)}</th>
-              <th class="px-2 md:px-4 border-r border-blue-300 text-right text-blue-900 align-middle">${fmtOrDash(T.plafon_potensi)}</th>
-              <th class="px-2 md:px-4 border-r border-blue-300 text-center text-emerald-800 align-middle">${fmtOrDash(T.noa_refinancing)}</th>
-              <th class="px-2 md:px-4 border-r border-blue-300 text-right text-emerald-800 align-middle">${fmtOrDash(T.plafon_refinancing)}</th>
-              <th class="px-2 md:px-3 border-r border-blue-300 text-center text-orange-700 align-middle">${gp.toFixed(2).replace('.', ',')}%</th>
-              <th class="px-2 md:px-4 border-r border-blue-300 text-center text-sky-800 align-middle">${fmtOrDash(T.noa_lunas)}</th>
-              <th class="px-2 md:px-4 border-r border-blue-300 text-right text-sky-800 align-middle">${fmtOrDash(T.plafon_lunas)}</th>
-              <th class="px-2 md:px-4 border-r border-blue-300 text-right text-orange-800 align-middle">${fmtOrDash(T.sisa_belum_lunas)}</th>
-              <th class="px-2 md:px-4 border-r border-blue-300 text-center text-orange-800 align-middle">${fmtOrDash(T.noa_belum_lunas)}</th>
-              <th class="px-2 md:px-4 border-r border-blue-300 text-right text-orange-800 align-middle">${fmtOrDash(T.plafon_belum_lunas)}</th>
+              <td class="sticky-left-1 jt-code-col px-2 md:px-4 border-r border-blue-300 text-center text-blue-900"></td>
+              <td class="sticky-left-2 jt-office-name px-3 md:px-5 border-r border-blue-300 text-left uppercase tracking-widest font-extrabold text-[10px] md:text-sm text-blue-900">TOTAL</td>
+              <td class="jt-noa-col px-2 md:px-4 border-r border-blue-300 text-center text-blue-900 align-middle">${fmtOrDash(T.noa_potensi)}</td>
+              <td class="jt-nominal-col px-2 md:px-4 border-r border-blue-300 text-right text-blue-900 align-middle">${fmtOrDash(T.plafon_potensi)}</td>
+              <td class="jt-noa-col px-2 md:px-4 border-r border-blue-300 text-center text-emerald-800 align-middle">${fmtOrDash(T.noa_refinancing)}</td>
+              <td class="jt-nominal-col px-2 md:px-4 border-r border-blue-300 text-right text-emerald-800 align-middle">${fmtOrDash(T.plafon_refinancing)}</td>
+              <td class="jt-pct-col px-2 md:px-3 border-r border-blue-300 text-center text-orange-700 align-middle">${gp.toFixed(2).replace('.', ',')}%</td>
+              <td class="jt-noa-col px-2 md:px-4 border-r border-blue-300 text-center text-sky-800 align-middle">${fmtOrDash(T.noa_lunas)}</td>
+              <td class="jt-nominal-col px-2 md:px-4 border-r border-blue-300 text-right text-sky-800 align-middle">${fmtOrDash(T.plafon_lunas)}</td>
+              <td class="jt-nominal-col jt-saldo-col px-2 md:px-4 border-r border-blue-300 text-right text-orange-800 align-middle">${fmtOrDash(T.sisa_belum_lunas)}</td>
+              <td class="jt-noa-col px-2 md:px-4 border-r border-blue-300 text-center text-orange-800 align-middle">${fmtOrDash(T.noa_belum_lunas)}</td>
+              <td class="jt-nominal-col px-2 md:px-4 border-r border-blue-300 text-right text-orange-800 align-middle">${fmtOrDash(T.plafon_belum_lunas)}</td>
           `;
       } else {
           trTot.innerHTML = ``;
@@ -1242,16 +1418,33 @@
           bindTotalDetail([7, 8], 'LUNAS', 'Lunas (Prospek)');
           bindTotalDetail([9, 10, 11], 'BELUM_LUNAS', 'Belum Lunas');
       }
+      syncJTStickyOffsets();
   }
 
   // --- EXPORT EXCEL REKAP UTAMA ---
-  window.exportExcelRekapJT = function() {
-      if(!rekapDataCache || rekapDataCache.length === 0) return alert("Tidak ada data rekap untuk didownload.");
+  window.exportExcelRekapJT = async function() {
+      if (!CAN_EXPORT_JT_REKAP) return alert('Anda tidak memiliki izin untuk mengekspor rekap Jatuh Tempo.');
+      if (!lastRekapPayload) return alert('Data rekap belum siap untuk didownload.');
+
+      const btn = document.querySelector('#jtHeaderCard .jt-download-btn');
+      const originalLabel = btn?.innerHTML;
+      if (btn) { btn.disabled = true; btn.innerHTML = '<span class="animate-spin inline-block h-4 w-4 border-2 border-white border-t-transparent rounded-full"></span>'; }
+
+      try {
+      const res = await apiCall(API_JT_URL, {
+          method: 'POST',
+          headers: {'Content-Type':'application/json'},
+          body: JSON.stringify({ ...lastRekapPayload, export_action: 'rekap' })
+      });
+      const json = await res.json();
+      if (!res.ok || json.status !== 200) throw new Error(json.message || 'Gagal mengekspor rekap.');
+      const rows = json.data?.rekap_per_cabang || [];
+      if (rows.length === 0) return alert('Tidak ada data rekap untuk didownload.');
 
       const groupLabel = currentJTBreakdown === 'AO' ? 'AO Kredit' : currentJTBreakdown === 'KANKAS' ? 'Kankas' : 'Nama Kantor';
       const nominalLabel = jtNominalLabel();
       let csv = `Kode\t${groupLabel}\tPotensi Kredit NOA\tPotensi Kredit Plafon\tRefinacing NOA\tRefinacing Plafon\tLunas (Prospek) NOA\tLunas (Prospek) Plafon\tBelum Lunas Sisa (${nominalLabel})\tBelum Lunas NOA\tBelum Lunas Plafon\t%\n`;
-      rekapDataCache.forEach(r => {
+      rows.forEach(r => {
           csv += `'${r.kode_kantor}\t${r.group_label || r.nama_kantor || ''}\t${r.noa_potensi || 0}\t${Math.round(r.plafon_potensi || 0)}\t${r.noa_refinancing || 0}\t${Math.round(r.plafon_refinancing || 0)}\t${r.noa_lunas || 0}\t${Math.round(r.plafon_lunas || 0)}\t${Math.round(r.sisa_belum_lunas || 0)}\t${r.noa_belum_lunas || 0}\t${Math.round(r.plafon_belum_lunas || 0)}\t${Number(r.persentase || 0).toFixed(2).replace('.', ',')}%\n`;
       });
 
@@ -1260,6 +1453,11 @@
       a.href = window.URL.createObjectURL(blob);
       a.download = `Rekap_JatuhTempo_${document.getElementById("filter_tahun").value}.xls`;
       a.click();
+      } catch (error) {
+          alert(error.message || 'Gagal export rekap.');
+      } finally {
+          if (btn) { btn.innerHTML = originalLabel; btn.disabled = false; }
+      }
   }
 
   // --- MODAL & FILTER LOGIC ---
@@ -1363,7 +1561,8 @@
               const alamatPendek = alamatLengkap.length > 25 ? alamatLengkap.substring(0, 25) + '...' : alamatLengkap;
               const hp = r.no_hp ? `<span class="font-mono text-slate-600">${r.no_hp}</span>` : `<span class="text-slate-400">-</span>`;
               const kankas = r.nama_kankas || r.kankas || '-';
-              const aoName = (r.nama_ao || '-').split(' ').slice(0, 2).join(' ');
+              const aoRawName = String(r.nama_ao || '-');
+              const aoName = aoRawName === 'AO belum terpetakan' ? aoRawName : aoRawName.split(' ').slice(0, 2).join(' ');
               const productName = r.nama_produk || (r.kode_produk ? `PRODUK ${r.kode_produk}` : '-');
 
               let statStr = (r.keterangan_status || '').toUpperCase();
@@ -1409,7 +1608,7 @@
                     <td class="px-2 md:px-3 py-1.5 md:py-2 text-center border-r border-slate-100 text-[9px] md:text-sm">${hp}</td>
                     <td class="px-2 md:px-3 py-1.5 md:py-2 text-center font-mono text-[9px] md:text-sm text-slate-500 border-r border-slate-100">${kankas}</td>
 
-                    <td class="px-3 md:px-4 py-1.5 md:py-2 text-[9px] md:text-sm font-bold text-blue-700 truncate border-r border-slate-100">${aoName}</td>
+                    <td class="px-3 md:px-4 py-1.5 md:py-2 text-[9px] md:text-sm font-bold text-blue-700 truncate border-r border-slate-100" title="${escapeJT(aoRawName)}">${escapeJT(aoName)}</td>
                     <td class="px-3 md:px-4 py-1.5 md:py-2 text-right font-medium text-[10px] md:text-sm text-slate-600 border-r border-slate-100">${fmt(r.plafond_lama)}</td>
                     <td class="px-2 md:px-3 py-1.5 md:py-2 text-center border-r border-slate-100">${strJt}</td>
                     <td class="px-3 md:px-4 py-1.5 md:py-2 text-right font-mono font-bold text-[10px] md:text-sm text-slate-800 border-r border-slate-100 bg-slate-50/50">${sisaBdVisual}</td>
@@ -1448,6 +1647,7 @@
 
   // --- EXPORT EXCEL ---
   async function downloadExcelDetailJT(event) {
+      if (!CAN_EXPORT_JT_DETAIL) return alert('Anda tidak memiliki izin untuk mengekspor detail Jatuh Tempo.');
       const btn = event?.target?.closest('button') || document.querySelector('#jtModalHeader button[title="Download Excel"]');
       if (!btn) return;
       const txt = btn.innerHTML;
@@ -1455,7 +1655,7 @@
       btn.disabled = true;
 
       try {
-          const payload = { ...currentDetailParams, page: 1, limit: 10000 };
+          const payload = { ...currentDetailParams, export_action: 'detail', page: 1, limit: 10000 };
           const res = await apiCall(API_JT_URL, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
           const json = await res.json();
           const rows = json.data?.data || [];

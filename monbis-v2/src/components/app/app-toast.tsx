@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react"
+import { useEffect, useRef } from "react"
 import { createPortal } from "react-dom"
 import { AlertCircle, CheckCircle2, Info, X } from "lucide-react"
 
@@ -25,7 +25,6 @@ export function AppToast({
   duration?: number
   onDismiss: () => void
 }) {
-  const [top, setTop] = useState(72)
   const dismissRef = useRef(onDismiss)
   useEffect(() => { dismissRef.current = onDismiss }, [onDismiss])
 
@@ -35,20 +34,6 @@ export function AppToast({
     return () => window.clearTimeout(timeout)
   }, [duration, message, open])
 
-  useEffect(() => {
-    if (!open) return undefined
-    const navbar = document.getElementById("monbis-app-navbar")
-    const updatePosition = () => setTop(navbar ? navbar.getBoundingClientRect().bottom + 8 : 72)
-    updatePosition()
-    const observer = navbar ? new ResizeObserver(updatePosition) : null
-    if (navbar && observer) observer.observe(navbar)
-    window.addEventListener("resize", updatePosition)
-    return () => {
-      observer?.disconnect()
-      window.removeEventListener("resize", updatePosition)
-    }
-  }, [open])
-
   if (!open || !message) return null
   const { Icon, className } = toastStyles[variant]
 
@@ -57,7 +42,7 @@ export function AppToast({
       role={variant === "error" ? "alert" : "status"}
       aria-live={variant === "error" ? "assertive" : "polite"}
       className={`fixed right-3 z-[80] flex w-[min(22rem,calc(100vw-1.5rem))] items-center gap-2 rounded-lg border bg-background px-3 py-2 text-xs shadow-md sm:right-5 ${className}`}
-      style={{ top }}
+      style={{ top: 16 }}
     >
       <Icon className="size-4 shrink-0" aria-hidden="true" />
       <p className="min-w-0 flex-1 line-clamp-2" title={message}>{message}</p>

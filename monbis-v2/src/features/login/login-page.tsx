@@ -3,7 +3,7 @@ import { Eye, EyeOff, LoaderCircle, ShieldCheck, X } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
-import { loginMonbis, resetMonbisPassword, sendPasswordReset, verifyPasswordOtp, type MonbisUser } from "@/lib/monbis-auth"
+import { getMonbisLoginOptions, loginMonbis, resetMonbisPassword, sendPasswordReset, verifyPasswordOtp, type MonbisUser } from "@/lib/monbis-auth"
 
 type LoginPageProps = { onLogin: (user: MonbisUser) => void }
 type ResetStep = 1 | 2 | 3 | "done"
@@ -15,6 +15,8 @@ export function LoginPage({ onLogin }: LoginPageProps) {
   const [password, setPassword] = useState("")
   const [showPassword, setShowPassword] = useState(false)
   const [submitting, setSubmitting] = useState(false)
+  const [devSsoAvailable, setDevSsoAvailable] = useState(false)
+  const [loginType, setLoginType] = useState<"prod" | "dev">("prod")
   const [error, setError] = useState("")
   const [resetOpen, setResetOpen] = useState(false)
   const [resetStep, setResetStep] = useState<ResetStep>(1)
@@ -28,6 +30,14 @@ export function LoginPage({ onLogin }: LoginPageProps) {
   const [resetNotice, setResetNotice] = useState("")
   const dialogRef = useRef<HTMLDivElement>(null)
   const forgotButtonRef = useRef<HTMLButtonElement>(null)
+
+  useEffect(() => {
+    let active = true
+    void getMonbisLoginOptions()
+      .then(({ data }) => { if (active) setDevSsoAvailable(data?.dev_sso_enabled === true) })
+      .catch(() => { if (active) setDevSsoAvailable(false) })
+    return () => { active = false }
+  }, [])
 
   useEffect(() => {
     if (!resetOpen) return undefined
@@ -53,7 +63,7 @@ export function LoginPage({ onLogin }: LoginPageProps) {
     }
     setSubmitting(true)
     setError("")
-    try { onLogin(await loginMonbis(normalizedEmployeeId, password)) }
+    try { onLogin(await loginMonbis(normalizedEmployeeId, password, loginType)) }
     catch (reason) { setError(reason instanceof Error ? reason.message : "Login belum berhasil. Silakan coba lagi.") }
     finally { setSubmitting(false) }
   }
@@ -119,8 +129,14 @@ export function LoginPage({ onLogin }: LoginPageProps) {
                 <Button type="button" variant="ghost" size="icon" className="absolute right-0 top-0 size-10 text-muted-foreground" onClick={() => setShowPassword((shown) => !shown)} aria-label={showPassword ? "Sembunyikan password" : "Tampilkan password"}>{showPassword ? <EyeOff aria-hidden="true" /> : <Eye aria-hidden="true" />}</Button>
               </div>
             </div>
+            {devSsoAvailable && <div className="flex min-h-11 items-center justify-between gap-3 rounded-md border px-3 py-2">
+              <p aria-live="polite" className="text-xs text-muted-foreground">Mode login: <span className="font-medium text-foreground">{loginType === "dev" ? "Dev SSO" : "SSO"}</span></p>
+              <Button type="button" variant="outline" size="sm" disabled={submitting} aria-pressed={loginType === "dev"} onClick={() => { setLoginType((current) => current === "dev" ? "prod" : "dev"); setError("") }}>
+                {loginType === "dev" ? "Kembali ke SSO" : "Pakai Dev SSO"}
+              </Button>
+            </div>}
             {error && <p role="alert" className="rounded-md border border-destructive/30 bg-destructive/5 px-3 py-2 text-sm text-destructive">{error}</p>}
-            <Button type="submit" className="h-10 w-full" disabled={submitting}>{submitting ? <><LoaderCircle className="animate-spin" aria-hidden="true" />Memeriksa sesi...</> : "Verifikasi & Masuk"}</Button>
+            <Button type="submit" className="h-10 w-full" disabled={submitting}>{submitting ? <><LoaderCircle className="animate-spin" aria-hidden="true" />Memeriksa sesi...</> : loginType === "dev" ? "Masuk dengan Dev SSO" : "Verifikasi & Masuk"}</Button>
           </form>
           <div className="mt-5 flex items-start gap-2 border-t pt-4 text-xs leading-relaxed text-muted-foreground"><ShieldCheck className="mt-0.5 size-4 shrink-0" aria-hidden="true" /><p>Gunakan akun MONBIS Anda. Sesi akan diverifikasi sebelum laporan dibuka.</p></div>
         </CardContent>

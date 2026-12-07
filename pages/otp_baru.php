@@ -4900,32 +4900,58 @@
       btn.disabled = true;
 
       try {
-          const payload = { ...currentDetailParams, page: 1, limit: 10000 };
-          const res = await apiCall(API_RR_URL, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
-          if(!res.ok || res.json.status !== 200) throw new Error(res.json.message || "Export gagal");
-          
-          const rows = res.json.data?.data || [];
-          if(rows.length === 0) { alert("Tidak ada data untuk diexport"); return; }
+          const exportLimit = 10000;
+          const search = (currentDetailParams.search || '').trim();
+          const requestPage = async page => {
+              const payload = { ...currentDetailParams, search, page, limit: exportLimit };
+              const res = await apiCall(API_RR_URL, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+              if(!res.ok || res.json.status !== 200) throw new Error(res.json.message || "Export gagal");
+              return res.json.data || {};
+          };
 
-          let csv = "";
-          if(currentMode === 'NORMAL') {
-              csv = `No Rekening\tNama Nasabah\tKode Produk\tAlamat\tNo HP\tKankas\tNama AO\tTgl JT\tPlafond\tTarget (M-1)\t${getOtpNominalLabelRR()} Actual\tTot Tunggakan\tDPD\tKolektibilitas Harian\tSaldo Tabungan\tStatus Tabungan\tTrx Bulan Lalu\tTgl Bayar Lalu\tTrx Bulan Ini\tTgl Bayar Ini\tJanji Pokok\tJanji Bunga\tJanji Bayar\tTgl Komitmen\tKeterangan Komitmen\tStatus Collection\tStatus Tagih\n`;
-              rows.forEach(r => {
-                  csv += `'${r.no_rekening}\t${r.nama_nasabah}\t${r.kode_produk||''}\t${r.alamat||''}\t'${r.no_hp||''}\t${r.kankas||''}\t${r.nama_ao}\t${r.tgl_jatuh_tempo}\t${Math.round(r.jml_pinjaman)}\t${Math.round(r.os_m1)}\t${Math.round(r.os_curr)}\t${Math.round(r.totung)}\t${r.dpd_curr}\t${r.kolek_curr||''}\t${Math.round(r.tabungan)}\t${r.status_tabungan}\t${Math.round(r.trx_bulan_lalu||0)}\t${fmtDateID(r.tgl_bayar_lalu)}\t${Math.round(r.trx_bulan_ini||0)}\t${fmtDateID(r.tgl_bayar_ini)}\t${Math.round(r.janji_pokok||0)}\t${Math.round(r.janji_bunga||0)}\t${Math.round(r.nominal_janji||0)}\t${fmtDateID(r.tgl_komitmen)}\t${r.komit_keterangan||''}\t${r.collection_status||'NC'}\t${r.status_ket}\n`;
-              });
-          } else {
-              csv = `Nama Nasabah\tID Nasabah\tAlamat\tNama AO\tRek Lama\tPlafond Lama\tOS Lunas (M-1)\tStatus\tRek Baru\tPlafond Baru\tTgl Realisasi Baru\n`;
-              rows.forEach(r => {
-                  csv += `${r.nama_nasabah}\t'${r.nasabah_id}\t${r.alamat||''}\t${r.nama_ao}\t'${r.no_rekening}\t${Math.round(r.plafon_lama)}\t${Math.round(r.os_lunas)}\t${r.status_lunas}\t'${r.rek_baru}\t${Math.round(r.plafond_baru)}\t${r.tgl_baru}\n`;
-              });
+          const firstPage = await requestPage(1);
+          const rows = [...(firstPage.data || [])];
+          const pagination = firstPage.pagination || firstPage.meta || {};
+          const totalPages = Math.max(1, Number(pagination.total_pages) || Math.ceil((Number(pagination.total_records) || rows.length) / exportLimit) || 1);
+
+          for (let page = 2; page <= totalPages; page++) {
+              const pageData = await requestPage(page);
+              const pageRows = pageData.data || [];
+              if (pageRows.length === 0) throw new Error(`Data halaman ${page} tidak berhasil dimuat. Export dibatalkan agar hasil tidak terpotong.`);
+              rows.push(...pageRows);
           }
 
-          const blob = new Blob([csv], { type: 'application/vnd.ms-excel' });
+          if(rows.length === 0) { alert("Tidak ada data untuk diexport"); return; }
+
+          const isNormal = currentMode === 'NORMAL';
+          const headers = isNormal
+              ? ['No Rekening', 'Nama Nasabah', 'Kode Produk', 'Alamat', 'No HP', 'Kankas', 'Nama AO', 'Tgl JT', 'Plafond', 'Target (M-1)', `${getOtpNominalLabelRR()} Actual`, 'Tot Tunggakan', 'DPD', 'Kolektibilitas Harian', 'Saldo Tabungan', 'Status Tabungan', 'Trx Bulan Lalu', 'Tgl Bayar Lalu', 'Trx Bulan Ini', 'Tgl Bayar Ini', 'Janji Pokok', 'Janji Bunga', 'Janji Bayar', 'Tgl Komitmen', 'Keterangan Komitmen', 'Status Collection', 'Status Tagih']
+              : ['Nama Nasabah', 'ID Nasabah', 'Alamat', 'Nama AO', 'Rek Lama', 'Plafond Lama', 'OS Lunas (M-1)', 'Status', 'Rek Baru', 'Plafond Baru', 'Tgl Realisasi Baru'];
+          const textColumns = isNormal
+              ? new Set([0, 1, 2, 3, 4, 5, 6, 7, 13, 15, 17, 19, 23, 24, 25, 26])
+              : new Set([0, 1, 2, 3, 4, 7, 8, 10]);
+          const valuesForRow = r => isNormal
+              ? [r.no_rekening, r.nama_nasabah, r.kode_produk, r.alamat, r.no_hp, r.kankas, r.nama_ao, r.tgl_jatuh_tempo, r.jml_pinjaman, r.os_m1, r.os_curr, r.totung, r.dpd_curr, r.kolek_curr, r.tabungan, r.status_tabungan, r.trx_bulan_lalu, fmtDateID(r.tgl_bayar_lalu), r.trx_bulan_ini, fmtDateID(r.tgl_bayar_ini), r.janji_pokok, r.janji_bunga, r.nominal_janji, fmtDateID(r.tgl_komitmen), r.komit_keterangan, r.collection_status || 'NC', r.status_ket]
+              : [r.nama_nasabah, r.nasabah_id, r.alamat, r.nama_ao, r.no_rekening, r.plafon_lama, r.os_lunas, r.status_lunas, r.rek_baru, r.plafond_baru, r.tgl_baru];
+          const escapeHtml = value => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+          const escapeSpreadsheetText = value => {
+              const text = String(value ?? '');
+              return escapeHtml(/^[\s]*[=+\-@]/.test(text) ? `'${text}` : text);
+          };
+          const tableRows = rows.map(row => `<tr>${valuesForRow(row).map((value, index) => {
+              if (textColumns.has(index)) return `<td style="mso-number-format:'\\@'">${escapeSpreadsheetText(value)}</td>`;
+              if (value === null || value === undefined || value === '') return '<td></td>';
+              const number = Number(value);
+              return `<td>${Number.isFinite(number) ? Math.round(number) : ''}</td>`;
+          }).join('')}</tr>`).join('');
+          const tableHtml = `<!doctype html><html><head><meta charset="utf-8"><style>table{border-collapse:collapse}th,td{border:1px solid #cbd5e1;padding:4px 6px}thead{display:table-header-group}th{background:#eaf1f8;font-weight:bold}</style></head><body><table><thead><tr>${headers.map(header => `<th>${escapeHtml(header)}</th>`).join('')}</tr></thead><tbody>${tableRows}</tbody></table></body></html>`;
+          const blob = new Blob(['\ufeff', tableHtml], { type: 'application/vnd.ms-excel;charset=utf-8' });
           const url = window.URL.createObjectURL(blob);
           const a = document.createElement('a'); a.href = url; a.download = `RR_Detail_${currentMode}_${currentDetailParams.tgl_tagih}.xls`;
           document.body.appendChild(a); a.click(); document.body.removeChild(a);
+          window.setTimeout(() => window.URL.revokeObjectURL(url), 1000);
 
-      } catch(e) { console.error(e); alert("Gagal export data."); } 
+      } catch(e) { console.error(e); alert(e?.message || "Gagal export data."); }
       finally { btn.innerHTML = txt; btn.disabled = false; }
   }
 

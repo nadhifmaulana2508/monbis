@@ -67,7 +67,12 @@ function v2_route_from_request(string $baseUrl): array
 $previewRequested = isset($_GET['preview']) && $v2Runtime['allow_preview'];
 if ($v2Runtime['page_auth'] && empty($_COOKIE['monbis_session']) && empty($_COOKIE['sso_token']) && !$previewRequested) {
     $loginBase = $v2Runtime['auth_base_url'] !== '' ? $v2Runtime['auth_base_url'] : $legacyBase;
-    header('Location: ' . $loginBase . '/login');
+    $requestUri = (string)($_SERVER['REQUEST_URI'] ?? $baseUrl . '/');
+    $requestPath = (string)(parse_url($requestUri, PHP_URL_PATH) ?: $baseUrl . '/');
+    $requestQuery = (string)(parse_url($requestUri, PHP_URL_QUERY) ?: '');
+    $nextPath = $requestPath . ($requestQuery !== '' ? '?' . $requestQuery : '');
+    $loginUrl = rtrim($loginBase, '/') . '/login?next=' . rawurlencode($nextPath);
+    header('Location: ' . $loginUrl, true, 302);
     exit;
 }
 
