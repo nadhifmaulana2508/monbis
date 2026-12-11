@@ -187,7 +187,7 @@ function TvAccessCard({ mode, error, onRetry }: { mode: TvMode; error: string; o
 
 export function TvDisplayPage({ mode }: TvDisplayPageProps) {
   const [viewport, setViewport] = useState(() => ({ width: window.innerWidth || 1920, height: window.innerHeight || 1080 }))
-  const [fitScale, setFitScale] = useState(1)
+  const [slideFitScale, setSlideFitScale] = useState(1)
   const [access, setAccess] = useState<TvAccess>(() => {
     if (mode !== "direksi") return "checking"
     const expiresAt = Number(readStorage("tv_kiosk_expires_at"))
@@ -233,12 +233,11 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
   const [fullScreenError, setFullScreenError] = useState("")
   const [controlsVisible, setControlsVisible] = useState(true)
   const [compactControlsHidden, setCompactControlsHidden] = useState(false)
-  const tvRootRef = useRef<HTMLElement>(null)
+  const fitStageRef = useRef<HTMLElement>(null)
+  const fitContentRef = useRef<HTMLDivElement>(null)
   const pinInputRef = useRef<HTMLInputElement>(null)
-  const autoScale = Math.min(viewport.width / 1920, viewport.height / 1080)
-  const displayScale = autoScale * (posterVisible ? 1 : fitScale) * (posterVisible ? 1 : zoom / 100)
   const screenMaxWidth = screenProfile === "tablet" ? 1024 : screenProfile === "mobile" ? 430 : null
-  const displayWidth = screenMaxWidth ? Math.min(viewport.width / autoScale, screenMaxWidth / autoScale) : viewport.width / autoScale
+  const displayWidth = screenMaxWidth ? Math.min(viewport.width, screenMaxWidth) : viewport.width
   const officeOptions = useMemo(() => {
     if (mode === "cabang") {
       const options = [
@@ -469,41 +468,40 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
   }, [currentSlide, data, loading, screenProfile, textScale])
 
   useLayoutEffect(() => {
-    const root = tvRootRef.current
-    if (!root) return
-    if (posterVisible) {
-      root.style.width = `${displayWidth}px`
-      root.style.height = `${viewport.height / autoScale}px`
-      root.style.transform = `translate(-50%, -50%) scale(${displayScale})`
-      return
-    }
+    const stage = fitStageRef.current
+    const fit = fitContentRef.current
+    if (!stage || !fit) return
 
-    root.style.width = `${displayWidth}px`
-    root.style.height = `${viewport.height / autoScale}px`
-    root.style.transform = `translate(-50%, -50%) scale(${autoScale})`
+    fit.style.width = "100%"
+    fit.style.height = "100%"
+    fit.style.transform = "scale(1)"
     const frame = window.requestAnimationFrame(() => {
-      const rootRect = root.getBoundingClientRect()
-      const rootWidth = root.clientWidth
-      const rootHeight = root.clientHeight
-      let contentWidth = Math.max(rootWidth, root.scrollWidth)
-      let contentHeight = Math.max(rootHeight, root.scrollHeight)
+      const stageWidth = stage.clientWidth
+      const stageHeight = stage.clientHeight
+      const fitRect = fit.getBoundingClientRect()
+      let contentWidth = Math.max(fit.scrollWidth, fit.offsetWidth)
+      let contentHeight = Math.max(fit.scrollHeight, fit.offsetHeight)
 
-      root.querySelectorAll<HTMLElement>("*").forEach((element) => {
-        if (!(element instanceof HTMLElement) || element.closest("[role='dialog'], [data-tv-poster]")) return
+      fit.querySelectorAll<HTMLElement>("*").forEach((element) => {
+        if (!(element instanceof HTMLElement) || getComputedStyle(element).display === "none") return
         const rect = element.getBoundingClientRect()
-        const right = (rect.right - rootRect.left) / autoScale + Math.max(0, element.scrollWidth - element.clientWidth)
-        const bottom = (rect.bottom - rootRect.top) / autoScale + Math.max(0, element.scrollHeight - element.clientHeight)
+        if (!rect.width && !rect.height) return
+        const right = rect.right - fitRect.left + Math.max(0, element.scrollWidth - element.clientWidth)
+        const bottom = rect.bottom - fitRect.top + Math.max(0, element.scrollHeight - element.clientHeight)
         contentWidth = Math.max(contentWidth, right)
         contentHeight = Math.max(contentHeight, bottom)
       })
 
-      const scaleForContent = Math.min(1, rootWidth / contentWidth, rootHeight / contentHeight, 100 / zoom)
-      root.style.transform = `translate(-50%, -50%) scale(${displayScale})`
-      setFitScale(scaleForContent < 1 ? Math.max(0.1, scaleForContent * 0.99) : 1)
+      const autoScale = Math.min(1, stageWidth / Math.max(contentWidth, 1), stageHeight / Math.max(contentHeight, 1)) * 0.985
+      const nextScale = Math.max(0.48, Math.min(1.2, autoScale * zoom / 100))
+      fit.style.width = `calc(100% / ${nextScale})`
+      fit.style.height = `calc(100% / ${nextScale})`
+      fit.style.transform = `scale(${nextScale})`
+      setSlideFitScale(nextScale)
     })
 
     return () => window.cancelAnimationFrame(frame)
-  }, [autoScale, currentSlide, data, dataError, controlsVisible, displayScale, displayWidth, loading, posterVisible, screenProfile, showSettings, textScale, viewport.height, viewport.width, zoom])
+  }, [currentSlide, data, dataError, controlsVisible, displayWidth, filters, lastUpdated, loading, locationLabel, screenProfile, showSettings, slideCaption, slideTitle, textScale, viewport.height, viewport.width, zoom])
 
   useEffect(() => {
     const onFullscreenChange = () => setFullScreen(Boolean(document.fullscreenElement))
@@ -684,7 +682,7 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
     if (mode !== "cabang" || document.fullscreenElement) return
     if (event.target instanceof Element && event.target.closest("button[aria-label='Layar penuh'], button[aria-label='Tutup sesi TV']")) return
     void document.documentElement.requestFullscreen().catch(() => {})
-  }} ref={tvRootRef} className={`tv-display ${theme === "dark" ? "dark" : ""} fixed left-1/2 top-1/2 flex min-h-0 flex-col overflow-visible bg-background text-foreground`} style={{ colorScheme: theme, width: `${displayWidth}px`, height: `${viewport.height / autoScale}px`, transform: `translate(-50%, -50%) scale(${displayScale})`, transformOrigin: "center center" }}>
+  }} className={`tv-display ${theme === "dark" ? "dark" : ""} fixed left-1/2 top-1/2 flex min-h-0 flex-col overflow-hidden bg-background text-foreground`} style={{ colorScheme: theme, width: `${displayWidth}px`, height: `${viewport.height}px`, transform: "translate(-50%, -50%)" }}>
     {!controlsVisible ? <button type="button" tabIndex={-1} aria-label="Tampilkan header kontrol TV" title="Arahkan pointer ke sini untuk menampilkan header" className="fixed inset-x-0 top-0 z-50 h-5 cursor-default bg-transparent" onPointerEnter={showControls} onPointerDown={showControls} /> : null}
     {!controlsVisible && !compactControlsHidden ? <div className="fixed left-1/2 top-3 z-40 flex max-w-[min(92vw,22rem)] -translate-x-1/2 items-center gap-0.5 rounded-full border border-border/80 bg-background/95 p-1 shadow-lg backdrop-blur">
       <Button variant="ghost" size="icon" className="size-9 shrink-0 rounded-full" aria-label={theme === "dark" ? "Gunakan tema terang" : "Gunakan tema gelap"} title="Ganti tema" onClick={toggleTheme}>{theme === "dark" ? <Sun /> : <Moon />}</Button>
@@ -785,7 +783,8 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
       <Button size="sm" aria-label="Layar penuh" onClick={() => void toggleFullscreen()}><Expand data-icon="inline-start" />Layar penuh</Button>
     </div> : null}
 
-    <section className={`flex min-h-0 flex-1 flex-col ${currentSlide === 2 ? "px-3 pb-1 pt-1 sm:px-5 sm:pb-1 sm:pt-1.5 lg:px-7" : "px-3 pb-1.5 pt-2 sm:px-5 sm:pb-2 sm:pt-2.5 lg:px-7"}`} aria-label="Tampilan presentasi TV MONBIS">
+    <section ref={fitStageRef} className={`flex min-h-0 flex-1 flex-col overflow-hidden ${currentSlide === 2 ? "px-3 pb-1 pt-1 sm:px-5 sm:pb-1 sm:pt-1.5 lg:px-7" : "px-3 pb-1.5 pt-2 sm:px-5 sm:pb-2 sm:pt-2.5 lg:px-7"}`} aria-label="Tampilan presentasi TV MONBIS">
+      <div ref={fitContentRef} className="tv-slide-fit flex h-full min-h-0 shrink-0 flex-col overflow-hidden origin-top-left" style={{ width: `calc(100% / ${slideFitScale})`, height: `calc(100% / ${slideFitScale})`, transform: `scale(${slideFitScale})` }}>
       {currentSlide === 2 ? <div className="flex shrink-0 items-center justify-between gap-2 pb-1">
         <div className="flex min-w-0 items-baseline gap-2">
           <p className="shrink-0 text-[0.56rem] font-medium uppercase tracking-[0.1em] text-muted-foreground">{String(currentSlide + 1).padStart(2, "0")} / {String(slides.length).padStart(2, "0")}</p>
@@ -829,6 +828,7 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
         })}
       </div>
 
+      </div>
     </section>
   </main>
 }
