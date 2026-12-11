@@ -494,7 +494,8 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
         contentHeight = Math.max(contentHeight, bottom)
       })
 
-      const autoScale = Math.min(1, stageWidth / Math.max(contentWidth, 1), stageHeight / Math.max(contentHeight, 1)) * 0.985
+      const keepsNativeSize = currentSlide === 1 || currentSlide === 8 || currentSlide === 9
+      const autoScale = keepsNativeSize ? 1 : Math.min(1, stageWidth / Math.max(contentWidth, 1), stageHeight / Math.max(contentHeight, 1)) * 0.985
       const nextScale = Math.max(0.48, Math.min(1.2, autoScale * zoom / 100))
       fit.style.width = `calc(100% / ${nextScale})`
       fit.style.height = `calc(100% / ${nextScale})`
