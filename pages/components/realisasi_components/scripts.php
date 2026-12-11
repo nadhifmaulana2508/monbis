@@ -31,6 +31,7 @@ const apiCall = (url, opt = {}) => {
 let abortMain;
 let abortDetail;
 let mainRequestSequence = 0;
+let detailRequestSequence = 0;
 
 let rekapDataCache = [];
 let rekapGtCache = null;
@@ -189,6 +190,70 @@ const getSortIconDetail = (col) => {
         : ' <span class="text-blue-600 text-[10px] ml-1">▼</span>';
 };
 
+function renderRealisasiSkeletonCell(kind, rowIndex) {
+    const bar = size => `<span class="rkg-skeleton-bar rkg-skeleton-bar--${size}"></span>`;
+    const variation = rowIndex % 3 === 0 ? 'long' : (rowIndex % 3 === 1 ? 'value' : 'value-short');
+
+    if (kind === 'metric') return `<div class="rkg-skeleton-stack">${bar('value')}${bar('tiny')}</div>`;
+
+    const alignment = kind === 'name' || kind === 'wide' ? 'left' : (kind === 'short' ? 'center' : '');
+    const size = kind === 'short' ? 'short' : (kind === 'name' ? (rowIndex % 3 === 0 ? 'name' : 'name-short') : variation);
+    return `<div class="rkg-skeleton-stack ${alignment ? `rkg-skeleton-stack--${alignment}` : ''}">${bar(size)}</div>`;
+}
+
+function getMainSkeletonColumns() {
+    const columns = [
+        { classes: 'rkg-code-col freeze-col-1 hidden md:table-cell', kind: 'short' },
+        { classes: 'rkg-name-col freeze-col-2', kind: 'name' },
+        { classes: 'rkg-balance-col', kind: 'value' },
+        { classes: 'rkg-amount-col', kind: 'metric' },
+        { classes: 'rkg-amount-col', kind: 'metric' },
+        { classes: 'rkg-amount-col', kind: 'metric' },
+        { classes: 'rkg-amount-col', kind: 'metric' },
+        { classes: 'rkg-balance-col', kind: 'metric' },
+        { classes: 'rkg-balance-col', kind: 'value' },
+        { classes: 'rkg-growth-col', kind: 'value' }
+    ];
+
+    if (nominalFieldReal !== 'baki_debet') columns.splice(4, 1);
+    return columns;
+}
+
+function renderMainSkeletonRows(rowCount = 8) {
+    const columns = getMainSkeletonColumns();
+    return Array.from({ length: rowCount }, (_, rowIndex) => `
+        <tr class="rkg-skeleton-row h-[38px] md:h-[42px]" aria-hidden="true">
+            ${columns.map(column => `<td class="${column.classes} border-r border-slate-100 px-1.5 md:px-2">${renderRealisasiSkeletonCell(column.kind, rowIndex)}</td>`).join('')}
+        </tr>
+    `).join('');
+}
+
+function renderMainTotalSkeleton() {
+    const row = document.getElementById('rowTotalAtas');
+    if (!row) return;
+    row.innerHTML = getMainSkeletonColumns()
+        .map(column => `<th class="${column.classes} px-1.5 md:px-2" aria-hidden="true">${renderRealisasiSkeletonCell(column.kind, 1)}</th>`)
+        .join('');
+}
+
+function renderDetailSkeletonRows(rowCount = 8) {
+    const columns = [
+        { classes: 'hidden md:table-cell px-2 md:px-3 py-1.5 md:py-2 w-[115px]', kind: 'short' },
+        { classes: 'px-2 md:px-4 py-1.5 md:py-2 w-[165px] md:w-[245px]', kind: 'name' },
+        { classes: 'hidden sm:table-cell px-2 md:px-4 py-1.5 md:py-2 w-[170px] md:w-[245px]', kind: 'wide' },
+        { classes: 'hidden md:table-cell px-2 md:px-3 py-1.5 md:py-2 w-[105px] md:w-[120px]', kind: 'value' },
+        { classes: 'hidden md:table-cell px-2 md:px-3 py-1.5 md:py-2 w-[140px] md:w-[180px]', kind: 'name' },
+        { classes: 'px-2 md:px-4 py-1.5 md:py-2 w-[95px] md:w-[135px]', kind: 'short' },
+        { classes: 'px-2 md:px-4 py-1.5 md:py-2 w-[100px] md:w-[140px]', kind: 'value' }
+    ];
+
+    return Array.from({ length: rowCount }, (_, rowIndex) => `
+        <tr class="rkg-skeleton-row min-h-[42px] md:min-h-[48px]" aria-hidden="true">
+            ${columns.map(column => `<td class="${column.classes} border-r border-slate-100">${renderRealisasiSkeletonCell(column.kind, rowIndex)}</td>`).join('')}
+        </tr>
+    `).join('');
+}
+
 
 // =========================================================================
 // INIT
@@ -200,6 +265,15 @@ window.addEventListener('DOMContentLoaded', async () => {
         ? String(user.kode_kantor || user.kode || user.kode_cabang).padStart(3, '0')
         : '000';
     if (userKodeGlobal === '099') userKodeGlobal = '000';
+
+    const skeletonBody = document.getElementById('bodyUtama');
+    nominalFieldReal = document.getElementById('realisasiGrowthNominalField')?.value === 'baki_debet'
+        ? 'baki_debet'
+        : 'saldo_bank';
+    if (skeletonBody) {
+        skeletonBody.setAttribute('aria-busy', 'true');
+        skeletonBody.innerHTML = renderMainSkeletonRows();
+    }
 
     const d = await getLastHarianData();
 
@@ -213,6 +287,8 @@ window.addEventListener('DOMContentLoaded', async () => {
         document.getElementById('closing_date').value = getPreviousMonthEndReal(today);
     }
 
+    renderHeaderClickable();
+    renderMainTotalSkeleton();
     bindGrowthNavbarFilters();
     await populateAreaDropdown();
     updateFilterUI();
@@ -283,7 +359,6 @@ async function updateFilterUI() {
 // FETCH REKAP
 // =========================================================================
 async function fetchRekap() {
-    const loading = document.getElementById('loadingUtama');
     const tbody   = document.getElementById('bodyUtama');
 
     const harian  = document.getElementById('harian_date')?.value || '';
@@ -292,7 +367,7 @@ async function fetchRekap() {
     const nominalField = document.getElementById('realisasiGrowthNominalField')?.value === 'baki_debet'
         ? 'baki_debet'
         : 'saldo_bank';
-    const visibleColumnCount = 9;
+    const visibleColumnCount = nominalField === 'baki_debet' ? 10 : 9;
 
     if (!tbody) return;
 
@@ -300,8 +375,11 @@ async function fetchRekap() {
     if (abortMain) abortMain.abort();
     abortMain = new AbortController();
 
-    loading?.classList.remove('hidden');
-    tbody.innerHTML = `<tr><td colspan="${visibleColumnCount}" class="py-12 text-center text-slate-400 italic">Sedang mengambil data...</td></tr>`;
+    nominalFieldReal = nominalField;
+    renderHeaderClickable();
+    renderMainTotalSkeleton();
+    tbody.setAttribute('aria-busy', 'true');
+    tbody.innerHTML = renderMainSkeletonRows();
 
     rekapDataCache = [];
     rekapGtCache = null;
@@ -350,7 +428,7 @@ async function fetchRekap() {
             tbody.innerHTML = `<tr><td colspan="${visibleColumnCount}" class="py-12 text-center text-red-500 font-bold">Error: ${escapeHtml(err.message)}</td></tr>`;
         }
     } finally {
-        if (requestId === mainRequestSequence) loading?.classList.add('hidden');
+        if (requestId === mainRequestSequence) tbody.removeAttribute('aria-busy');
     }
 }
 
@@ -806,16 +884,16 @@ function renderDetailHeaderClickable() {
                 <div class="flex justify-start md:justify-center items-center">Nama Nasabah${getSortIconDetail('nama_nasabah')}</div>
             </th>
 
-            <th class="hidden sm:table-cell px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[170px] md:w-[245px] text-center cursor-pointer hover:bg-slate-200 transition" onclick="sortDetailData('alamat')">
-                <div class="flex justify-center items-center">Alamat${getSortIconDetail('alamat')}</div>
+            <th class="hidden sm:table-cell px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[170px] md:w-[245px] text-left cursor-pointer hover:bg-slate-200 transition" onclick="sortDetailData('alamat')">
+                <div class="flex justify-start items-center">Alamat${getSortIconDetail('alamat')}</div>
             </th>
 
             <th class="hidden md:table-cell px-2 md:px-3 py-1.5 md:py-2 border-b border-r border-slate-300 w-[105px] md:w-[120px] text-center cursor-pointer hover:bg-slate-200 transition" onclick="sortDetailData('nama_kankas')">
                 <div class="flex justify-center items-center">Kankas${getSortIconDetail('nama_kankas')}</div>
             </th>
 
-            <th class="hidden md:table-cell px-2 md:px-3 py-1.5 md:py-2 border-b border-r border-slate-300 w-[140px] md:w-[180px] text-center cursor-pointer hover:bg-slate-200 transition" onclick="sortDetailData('nama_ao')">
-                <div class="flex justify-center items-center">AO${getSortIconDetail('nama_ao')}</div>
+            <th class="hidden md:table-cell px-2 md:px-3 py-1.5 md:py-2 border-b border-r border-slate-300 w-[140px] md:w-[180px] text-left cursor-pointer hover:bg-slate-200 transition" onclick="sortDetailData('nama_ao')">
+                <div class="flex justify-start items-center">AO${getSortIconDetail('nama_ao')}</div>
             </th>
 
             <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[95px] md:w-[135px] text-center cursor-pointer hover:bg-slate-200 transition" onclick="sortDetailData('tgl_realisasi')">
@@ -857,14 +935,14 @@ function renderTableDetailBody(list) {
                     ${lunasBadge}
                 </td>
 
-                <td class="px-2 md:px-4 py-1.5 md:py-2 font-bold text-[9.5px] md:text-[11px] text-slate-700 truncate border-r border-slate-100" title="${escapeHtml(row.nama_nasabah || '')}">
+                <td class="px-2 md:px-4 py-1.5 md:py-2 text-left font-bold text-[9.5px] md:text-[11px] text-slate-700 truncate border-r border-slate-100" title="${escapeHtml(row.nama_nasabah || '')}">
                     <div class="truncate max-w-[150px] md:max-w-none">${escapeHtml(row.nama_nasabah || '-')}</div>
                     <div class="md:hidden text-[8.5px] text-slate-400 font-mono mt-0.5">${escapeHtml(row.no_rekening || '')}</div>
                     <div class="md:hidden">${lunasBadge}</div>
                     <div class="md:hidden text-[8.5px] text-blue-600 font-semibold mt-0.5 truncate">${escapeHtml(namaAo)}</div>
                 </td>
 
-                <td class="hidden sm:table-cell px-2 md:px-4 py-1.5 md:py-2 text-slate-500 text-[9.5px] md:text-[11px] border-r border-slate-100 whitespace-nowrap text-center" title="${escapeHtml(row.alamat || '')}">
+                <td class="hidden sm:table-cell px-2 md:px-4 py-1.5 md:py-2 text-slate-500 text-[9.5px] md:text-[11px] border-r border-slate-100 whitespace-nowrap text-left" title="${escapeHtml(row.alamat || '')}">
                     ${escapeHtml(alamatPendek)}
                 </td>
 
@@ -872,7 +950,7 @@ function renderTableDetailBody(list) {
                     ${escapeHtml(row.nama_kankas || '-')}
                 </td>
 
-                <td class="hidden md:table-cell px-2 md:px-3 py-1.5 md:py-2 text-center text-[9px] md:text-[11px] text-slate-600 border-r border-slate-100 truncate max-w-[170px]" title="${escapeHtml(namaAo)}">
+                <td class="hidden md:table-cell px-2 md:px-3 py-1.5 md:py-2 text-left text-[9px] md:text-[11px] text-slate-600 border-r border-slate-100 truncate max-w-[170px]" title="${escapeHtml(namaAo)}">
                     <div class="font-bold truncate">${escapeHtml(namaAo)}</div>
                 </td>
 
@@ -1005,7 +1083,6 @@ window.filterTableDetail = function() {
 // FETCH DETAIL
 // =========================================================================
 async function fetchDetailReal(forceReload = false) {
-    const loader = document.getElementById('loadingModal');
     const tbody  = document.getElementById('bodyModalDetail');
 
     if (!tbody) return;
@@ -1015,11 +1092,19 @@ async function fetchDetailReal(forceReload = false) {
         return;
     }
 
+    const requestId = ++detailRequestSequence;
     if (abortDetail) abortDetail.abort();
     abortDetail = new AbortController();
 
-    loader?.classList.remove('hidden');
-    tbody.innerHTML = '';
+    renderDetailHeaderClickable();
+    tbody.setAttribute('aria-busy', 'true');
+    tbody.innerHTML = renderDetailSkeletonRows();
+    const pageInfo = document.getElementById('pageInfoDetail');
+    if (pageInfo) pageInfo.innerText = 'Memuat data...';
+    const prev = document.getElementById('btnPrevDetail');
+    const next = document.getElementById('btnNextDetail');
+    if (prev) prev.disabled = true;
+    if (next) next.disabled = true;
     detailDataCache = [];
     detailAllDataCache = [];
 
@@ -1038,6 +1123,8 @@ async function fetchDetailReal(forceReload = false) {
 
         const json = await res.json();
 
+        if (requestId !== detailRequestSequence) return;
+
         if (json.status !== 200) {
             throw new Error(json.message || 'Gagal mengambil detail');
         }
@@ -1050,10 +1137,11 @@ async function fetchDetailReal(forceReload = false) {
 
         await populateAoModalOptions();
 
+        if (requestId !== detailRequestSequence) return;
         detailPageReal = 1;
         renderFilteredDetailPage();
     } catch (e) {
-        if (e.name === 'AbortError') return;
+        if (e.name === 'AbortError' || requestId !== detailRequestSequence) return;
 
         renderDetailHeaderClickable();
 
@@ -1074,7 +1162,7 @@ async function fetchDetailReal(forceReload = false) {
         if (prev) prev.disabled = true;
         if (next) next.disabled = true;
     } finally {
-        loader?.classList.add('hidden');
+        if (requestId === detailRequestSequence) tbody.removeAttribute('aria-busy');
     }
 }
 

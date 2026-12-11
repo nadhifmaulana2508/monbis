@@ -1448,7 +1448,7 @@ $canViewMigrasiSavings = !empty($migrasiPermissions['can_view_savings']);
       }
       #modalDetail .modal-detail-heading {
           width:100%;
-          padding-right:42px;
+          padding-right:90px;
       }
       #modalDetail .modal-detail-subtitle { margin-left:11px; font-size:9px; }
       #modalDetail .modal-detail-inline-actions {
@@ -1467,11 +1467,21 @@ $canViewMigrasiSavings = !empty($migrasiPermissions['can_view_savings']);
       }
       #modalDetail .modal-detail-inline-actions .modal-detail-controls {
           display:grid !important;
-          grid-template-columns:minmax(0,1fr) minmax(0,1fr) 40px !important;
+          grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;
           width:100% !important;
           gap:6px !important;
       }
       #modalDetail .modal-detail-inline-actions .modal-detail-controls select { width:100% !important; }
+      #modalDetail .modal-detail-controls button[onclick^="exportExcelDetailMigrasi"] {
+          position:absolute;
+          top:11px;
+          right:54px;
+          width:34px !important;
+          min-width:34px !important;
+          height:34px !important;
+          margin:0 !important;
+          padding:0 !important;
+      }
       #modalDetail .modal-detail-inline-actions > button {
           position:absolute;
           top:12px;
@@ -1616,11 +1626,12 @@ $canViewMigrasiSavings = !empty($migrasiPermissions['can_view_savings']);
       }
       #modalDetail .modal-detail-table-scroll { display:none !important; }
       #modalDetail .modal-detail-controls {
-          grid-template-columns:minmax(0,1fr) minmax(0,1fr) 42px !important;
+          grid-template-columns:minmax(0,1fr) minmax(0,1fr) !important;
       }
       #modalDetail .modal-detail-controls button[onclick^="exportExcelDetailMigrasi"] {
-          width:42px !important;
-          min-width:42px !important;
+          width:34px !important;
+          min-width:34px !important;
+          height:34px !important;
           padding-left:0 !important;
           padding-right:0 !important;
       }
@@ -1755,6 +1766,275 @@ $canViewMigrasiSavings = !empty($migrasiPermissions['can_view_savings']);
       #migrasiScPage #mobileMatrixTable .mobile-dpd-cell { width:68px; min-width:68px; max-width:68px; }
   }
 
+  :root[data-monbis-theme="dark"] #migrasiScPage .mig-mobile-filter-btn {
+      border-color:#475569;
+      background:#0b1220;
+      color:#cbd5e1;
+      box-shadow:none;
+  }
+  :root[data-monbis-theme="dark"] #migrasiScPage .mig-mobile-filter-btn.active {
+      border-color:#60a5fa;
+      background:#172554;
+      color:#bfdbfe;
+  }
+  :root[data-monbis-theme="dark"] #migrasiBucketScNavbarFilterPanel .dashboard-navbar-filter__eyebrow,
+  :root[data-monbis-theme="dark"] #migrasiBucketScNavbarFilterPanel .dashboard-navbar-filter__field label { color:#a1a1aa; }
+  :root[data-monbis-theme="dark"] #migrasiBucketScNavbarFilterPanel .dashboard-navbar-filter__field input,
+  :root[data-monbis-theme="dark"] #migrasiBucketScNavbarFilterPanel .dashboard-navbar-filter__field select { color:#f4f4f5; }
+  :root[data-monbis-theme="dark"] #modalDetail .modal-detail-subtitle { color:#a1a1aa !important; }
+  :root[data-monbis-theme="dark"] #modalDetail .modal-detail-controls select,
+  :root[data-monbis-theme="dark"] #modalDetail #search_nasabah {
+      border-color:#475569 !important;
+      background:#111827 !important;
+      color:#f4f4f5 !important;
+  }
+  :root[data-monbis-theme="dark"] #modalDetail .modal-detail-controls select option { background:#111827; color:#e2e8f0; }
+  :root[data-monbis-theme="dark"] #modalDetail .modal-detail-body { background:#0f172a !important; }
+
+  /* Keep the dark report on the app's slate surfaces, with visible row contrast. */
+  :root[data-monbis-theme="dark"] #migrasiScPage { background:#0f172a !important; color:#e2e8f0 !important; }
+  :root[data-monbis-theme="dark"] #migrasiScPage .mig-filter-card,
+  :root[data-monbis-theme="dark"] #migrasiScPage > div:last-child,
+  :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixView,
+  :root[data-monbis-theme="dark"] #modalDetail > div.relative {
+      background:#111827 !important; border-color:#334155 !important; color:#e2e8f0 !important;
+      box-shadow:0 1px 2px rgba(0,0,0,.22);
+  }
+  :root[data-monbis-theme="dark"] #migrasiScPage .mig-filter-card { box-shadow:0 1px 2px rgba(0,0,0,.22) !important; }
+  :root[data-monbis-theme="dark"] #migrasiScPage h1,
+  :root[data-monbis-theme="dark"] #migrasiScPage .mig-title-wrap,
+  :root[data-monbis-theme="dark"] #migrasiScPage .mig-main-title { color:#f8fafc !important; }
+  :root[data-monbis-theme="dark"] #migrasiScPage #matrixScrollArea,
+  :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTableScroll,
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC,
+  :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable { background:#0f172a !important; color:#e2e8f0 !important; }
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC th,
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC td,
+  :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable th,
+  :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable td { border-color:#334155 !important; color:#e2e8f0 !important; }
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC thead th,
+  :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable thead th { background:#1e293b !important; color:#e2e8f0 !important; border-color:#334155 !important; }
+  :root[data-monbis-theme="dark"] #migrasiScPage #rowTotalMigrasiAtas th,
+  :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable tbody .mobile-matrix-total > * { background:#243247 !important; color:#f8fafc !important; border-color:#334155 !important; }
+  :root[data-monbis-theme="dark"] #migrasiScPage #bodyMatrix tr > td,
+  :root[data-monbis-theme="dark"] #migrasiScPage #bodyMatrix tr > th,
+  :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable tbody tr > td { background:#111827 !important; color:#e2e8f0 !important; border-color:#334155 !important; }
+  :root[data-monbis-theme="dark"] #migrasiScPage #bodyMatrix tr:nth-child(even) > td,
+  :root[data-monbis-theme="dark"] #migrasiScPage #bodyMatrix tr:nth-child(even) > th,
+  :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable tbody tr:nth-child(even) > td { background:#172236 !important; }
+  :root[data-monbis-theme="dark"] #migrasiScPage #bodyMatrix tr:hover > td,
+  :root[data-monbis-theme="dark"] #migrasiScPage #bodyMatrix tr:hover > th,
+  :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable tbody tr:hover > td { background:#1e293b !important; }
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC .sticky-left,
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC .sticky-left-2,
+  :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable .mobile-dpd-cell { background:#111827 !important; color:#f8fafc !important; box-shadow:inset -1px 0 #475569 !important; }
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC tbody tr:nth-child(even) .sticky-left,
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC tbody tr:nth-child(even) .sticky-left-2,
+  :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable tbody tr:nth-child(even) .mobile-dpd-cell { background:#172236 !important; }
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC thead .sticky-left,
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC thead .sticky-left-2,
+  :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable thead .mobile-dpd-cell { background:#1e293b !important; }
+  :root[data-monbis-theme="dark"] #migrasiScPage #rowTotalMigrasiAtas .sticky-left,
+  :root[data-monbis-theme="dark"] #migrasiScPage #rowTotalMigrasiAtas .sticky-left-2 { background:#243247 !important; }
+  :root[data-monbis-theme="dark"] #migrasiScPage #bodyMatrix tr > td[class~="bg-red-100/80"],
+  :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable tbody tr > td.mobile-matrix-worse { background:#4c222b !important; }
+  :root[data-monbis-theme="dark"] #migrasiScPage #bodyMatrix tr > td[class~="bg-emerald-100/80"],
+  :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable tbody tr > td.mobile-matrix-better { background:#103c33 !important; }
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC .mig-val,
+  :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable .mig-val { color:#fafafa !important; }
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC .mig-noa,
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC .mig-pct,
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC .mig-empty,
+  :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable .mig-noa,
+  :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable .mig-pct,
+  :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable .mig-empty,
+  :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable .mobile-matrix-empty,
+  :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable .mobile-matrix-spread { color:#a1a1aa !important; }
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC td.bg-slate-50\/30 { background:#172236 !important; }
+  :root[data-monbis-theme="dark"] #migrasiScPage .mig-mobile-scroll-hint { color:#a1a1aa !important; }
+  :root[data-monbis-theme="dark"] #migrasiScPage .mig-mobile-filter-btn { background:#111827 !important; color:#cbd5e1 !important; border-color:#475569 !important; }
+  :root[data-monbis-theme="dark"] #migrasiScPage .mig-mobile-filter-btn.active { background:#1e293b !important; color:#f8fafc !important; border-color:#64748b !important; }
+  :root[data-monbis-theme="dark"] #migrasiScPage #summaryCheck .mig-mini-card,
+  :root[data-monbis-theme="dark"] #migrasiScPage #infoMigrasiSC { background:#111827 !important; border-color:#334155 !important; color:#cbd5e1 !important; }
+  :root[data-monbis-theme="dark"] #migrasiScPage .custom-scrollbar::-webkit-scrollbar-thumb { background:#64748b !important; }
+  :root[data-monbis-theme="dark"] #modalDetail .modal-detail-shell,
+  :root[data-monbis-theme="dark"] #modalDetail .modal-detail-header,
+  :root[data-monbis-theme="dark"] #modalDetail .modal-detail-topbar,
+  :root[data-monbis-theme="dark"] #modalDetail .modal-detail-toolbar,
+  :root[data-monbis-theme="dark"] #modalDetail .modal-detail-search-row,
+  :root[data-monbis-theme="dark"] #modalDetail .modal-detail-controls,
+  :root[data-monbis-theme="dark"] #modalDetail .modal-detail-footer { background:#111827 !important; border-color:#334155 !important; color:#e2e8f0 !important; }
+  :root[data-monbis-theme="dark"] #modalDetail .modal-detail-title { color:#f8fafc !important; }
+  :root[data-monbis-theme="dark"] #modalDetail .modal-detail-body,
+  :root[data-monbis-theme="dark"] #modalDetail #tableExportMigrasi { background:#111827 !important; border-color:#334155 !important; }
+  :root[data-monbis-theme="dark"] #modalDetail #headModalMigrasi th { background:#1e293b !important; color:#e2e8f0 !important; border-color:#334155 !important; }
+  :root[data-monbis-theme="dark"] #modalDetail #bodyDetail td { background:#111827 !important; color:#e2e8f0 !important; border-color:#334155 !important; }
+  :root[data-monbis-theme="dark"] #modalDetail #bodyDetail tr:nth-child(even) td { background:#172236 !important; }
+  :root[data-monbis-theme="dark"] #modalDetail #bodyDetail tr:hover td { background:#1e293b !important; }
+  :root[data-monbis-theme="dark"] #modalDetail #bodyDetail td.mod-td-nas,
+  :root[data-monbis-theme="dark"] #modalDetail #bodyDetail td.mod-td-nas-lunas { background:#111827 !important; }
+  :root[data-monbis-theme="dark"] #modalDetail #bodyDetail tr:nth-child(even) td.mod-td-nas,
+  :root[data-monbis-theme="dark"] #modalDetail #bodyDetail tr:nth-child(even) td.mod-td-nas-lunas { background:#172236 !important; }
+  :root[data-monbis-theme="dark"] #modalDetail #search_nasabah,
+  :root[data-monbis-theme="dark"] #modalDetail .modal-detail-controls select,
+  :root[data-monbis-theme="dark"] #migrasiBucketScNavbarFilterPanel .dashboard-navbar-filter__field input,
+  :root[data-monbis-theme="dark"] #migrasiBucketScNavbarFilterPanel .dashboard-navbar-filter__field select { background:#0b1220 !important; border-color:#475569 !important; color:#f8fafc !important; }
+  :root[data-monbis-theme="dark"] #modalDetail .modal-detail-controls select option { background:#0b1220; color:#e2e8f0; }
+  :root[data-monbis-theme="dark"] #modalDetail .modal-detail-subtitle,
+  :root[data-monbis-theme="dark"] #migrasiBucketScNavbarFilterPanel .dashboard-navbar-filter__eyebrow,
+  :root[data-monbis-theme="dark"] #migrasiBucketScNavbarFilterPanel .dashboard-navbar-filter__field label { color:#a1a1aa !important; }
+  :root[data-monbis-theme="dark"] #modalDetail #pageInfo { background:#1e293b !important; border-color:#334155 !important; color:#cbd5e1 !important; }
+  :root[data-monbis-theme="dark"] #mobileDetailMigrasi .mig-mobile-detail-card { background:#111827 !important; border-color:#334155 !important; }
+  :root[data-monbis-theme="dark"] #mobileDetailMigrasi .mig-mobile-detail-item { background:#172033 !important; border-color:#334155 !important; }
+  :root[data-monbis-theme="dark"] #mobileDetailMigrasi .mig-mobile-detail-name,
+  :root[data-monbis-theme="dark"] #mobileDetailMigrasi .mig-mobile-detail-item strong { color:#fafafa !important; }
+  :root[data-monbis-theme="dark"] #mobileDetailMigrasi .mig-mobile-detail-meta,
+  :root[data-monbis-theme="dark"] #mobileDetailMigrasi .mig-mobile-detail-address,
+  :root[data-monbis-theme="dark"] #mobileDetailMigrasi .mig-mobile-detail-foot,
+  :root[data-monbis-theme="dark"] #mobileDetailMigrasi .mig-mobile-detail-item span { color:#a1a1aa !important; }
+  :root[data-monbis-theme="dark"] #modalDetail .modal-detail-footer button {
+      background:#1e293b !important; border-color:#334155 !important; color:#cbd5e1 !important;
+  }
+  :root[data-monbis-theme="dark"] #modalDetail .modal-detail-footer button:not(:disabled):hover { background:#27364b !important; }
+  :root[data-monbis-theme="dark"] #modalDetail #bodyDetail .bg-emerald-50 { background:#103c33 !important; color:#6ee7b7 !important; border-color:#0f766e !important; }
+  :root[data-monbis-theme="dark"] #modalDetail #bodyDetail .bg-rose-50 { background:#4c222b !important; color:#fda4af !important; border-color:#9f1239 !important; }
+  :root[data-monbis-theme="dark"] #modalDetail #bodyDetail .bg-slate-100 { background:#243247 !important; color:#cbd5e1 !important; border-color:#475569 !important; }
+
+  /* Keep header, sticky total, and detail-table grid lines on the same pixel. */
+  #migrasiScPage #tabelMigrasiSC thead tr.mig-row-1 th,
+  #migrasiScPage #tabelMigrasiSC thead tr.mig-row-2 th,
+  #migrasiScPage #tabelMigrasiSC thead tr.mig-row-tot th {
+      border-right:1px solid #dbe3ee !important;
+      border-bottom:1px solid #dbe3ee !important;
+      box-shadow:none !important;
+  }
+  #migrasiScPage #tabelMigrasiSC thead tr.mig-row-tot th { border-top:0 !important; }
+  #modalDetail #tableExportMigrasi th,
+  #modalDetail #tableExportMigrasi td { border-right:1px solid #dbe3ee !important; border-bottom:1px solid #dbe3ee !important; }
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC thead tr.mig-row-1 th,
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC thead tr.mig-row-2 th,
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC thead tr.mig-row-tot th {
+      border-right:1px solid #334155 !important;
+      border-bottom:1px solid #334155 !important;
+      box-shadow:none !important;
+  }
+  :root[data-monbis-theme="dark"] #migrasiScPage #rowTotalMigrasiAtas th { border-color:#334155 !important; }
+  :root[data-monbis-theme="dark"] #modalDetail #tableExportMigrasi th,
+  :root[data-monbis-theme="dark"] #modalDetail #tableExportMigrasi td { border-right:1px solid #334155 !important; border-bottom:1px solid #334155 !important; }
+  @media (min-width:768px) {
+      #migrasiScPage #tabelMigrasiSC thead th:not(.sticky-left),
+      #migrasiScPage #tabelMigrasiSC tbody td:not(.sticky-left),
+      #migrasiScPage #rowTotalMigrasiAtas th:not(.sticky-left) {
+          padding-left:8px !important;
+          padding-right:8px !important;
+      }
+  }
+  #loadingMatrix,
+  #loadingDetail { padding:10px; overflow:auto; background:rgba(248,250,252,.96); backdrop-filter:blur(2px); }
+  .mig-skeleton-content { min-width:850px; overflow:hidden; border:1px solid #dbe3ee; border-radius:10px; background:#fff; }
+  .mig-skeleton-caption { display:flex; align-items:center; gap:8px; padding:10px 12px; color:#475569; font-size:11px; font-weight:700; }
+  .mig-skeleton-dot { width:7px; height:7px; border-radius:50%; background:#3b82f6; }
+  .mig-skeleton-grid { display:grid; grid-template-columns:minmax(80px,1fr) minmax(86px,1fr) repeat(9,minmax(60px,1fr)); }
+  .mig-skeleton-grid--detail { grid-template-columns:repeat(8,minmax(96px,1fr)); min-width:850px; }
+  .mig-skeleton-cell { min-width:0; height:54px; display:flex; flex-direction:column; justify-content:center; gap:6px; padding:8px; border-right:1px solid #e2e8f0; border-bottom:1px solid #e2e8f0; }
+  .mig-skeleton-grid--head .mig-skeleton-cell { height:38px; background:#f1f5f9; }
+  .mig-skeleton-grid--total .mig-skeleton-cell { height:48px; background:#eaf0f6; }
+  .mig-skeleton-bar { display:block; width:68%; height:8px; border-radius:999px; background:linear-gradient(90deg,#e2e8f0 20%,#f8fafc 45%,#e2e8f0 70%); background-size:220% 100%; animation:mig-skeleton-shimmer 1.35s ease-in-out infinite; }
+  .mig-skeleton-cell:nth-child(3n) .mig-skeleton-bar { width:48%; }
+  .mig-skeleton-grid--head .mig-skeleton-bar { width:54%; height:7px; }
+  .mig-skeleton-grid--total .mig-skeleton-bar:first-child { width:78%; }
+  .mig-skeleton-bar--short { width:38%; height:6px; }
+  @keyframes mig-skeleton-shimmer { to { background-position:-220% 0; } }
+  @media (prefers-reduced-motion:reduce) { .mig-skeleton-bar { animation:none; } }
+  :root[data-monbis-theme="dark"] #loadingMatrix,
+  :root[data-monbis-theme="dark"] #loadingDetail { background:rgba(15,23,42,.96); }
+  :root[data-monbis-theme="dark"] .mig-skeleton-content { background:#111827; border-color:#334155; }
+  :root[data-monbis-theme="dark"] .mig-skeleton-caption { color:#cbd5e1; }
+  :root[data-monbis-theme="dark"] .mig-skeleton-dot { background:#60a5fa; }
+  :root[data-monbis-theme="dark"] .mig-skeleton-cell { border-color:#334155; }
+  :root[data-monbis-theme="dark"] .mig-skeleton-grid--head .mig-skeleton-cell { background:#1e293b; }
+  :root[data-monbis-theme="dark"] .mig-skeleton-grid--total .mig-skeleton-cell { background:#243247; }
+  :root[data-monbis-theme="dark"] .mig-skeleton-bar { background:linear-gradient(90deg,#334155 20%,#475569 45%,#334155 70%); background-size:220% 100%; }
+
+  /* Samakan header dan separator matriks dengan tabel report NPL. */
+  #migrasiScPage #tabelMigrasiSC thead tr.mig-row-1 th,
+  #migrasiScPage #tabelMigrasiSC thead tr.mig-row-2 th,
+  #migrasiScPage #tabelMigrasiSC thead tr.mig-row-1 th.sticky-left,
+  #migrasiScPage #tabelMigrasiSC thead tr.mig-row-1 th.sticky-left-2,
+  #migrasiScPage #tabelMigrasiSC thead tr.mig-row-2 th.sticky-left,
+  #migrasiScPage #tabelMigrasiSC thead tr.mig-row-2 th.sticky-left-2,
+  #migrasiScPage #mobileMatrixTable thead th,
+  #migrasiScPage #mobileMatrixTable thead th.mobile-dpd-cell {
+      background:#f4f4f5 !important;
+      color:#52525b !important;
+      border-right:1px solid #d4d4d8 !important;
+      border-bottom:1px solid #e4e4e7 !important;
+      box-shadow:0 1px 0 #e4e4e7 !important;
+  }
+  #migrasiScPage #tabelMigrasiSC thead tr.mig-row-tot th,
+  #migrasiScPage #tabelMigrasiSC thead tr.mig-row-tot th.sticky-left,
+  #migrasiScPage #tabelMigrasiSC thead tr.mig-row-tot th.sticky-left-2,
+  #migrasiScPage #mobileMatrixTable tbody .mobile-matrix-total > *,
+  #migrasiScPage #mobileMatrixTable tbody .mobile-matrix-total .mobile-dpd-cell {
+      background:#f4f4f5 !important;
+      color:#18181b !important;
+      border-color:#e4e4e7 !important;
+      box-shadow:0 1px 0 #e4e4e7 !important;
+  }
+  #migrasiScPage #tabelMigrasiSC .sticky-left,
+  #migrasiScPage #tabelMigrasiSC .sticky-left-2 {
+      border-right:0 !important;
+      box-shadow:none !important;
+  }
+  #migrasiScPage #tabelMigrasiSC .sticky-left::after,
+  #migrasiScPage #tabelMigrasiSC .sticky-left-2::after {
+      content:"";
+      position:absolute;
+      top:0;
+      right:0;
+      bottom:0;
+      width:1px;
+      background:#e8eef5;
+      pointer-events:none;
+  }
+  #migrasiScPage #mobileMatrixTable .mobile-dpd-cell { box-shadow:inset -1px 0 #e8eef5 !important; }
+  #migrasiScPage #tabelMigrasiSC tbody td,
+  #migrasiScPage #tabelMigrasiSC tbody th,
+  #migrasiScPage #mobileMatrixTable tbody td {
+      border-color:#e4e4e7 !important;
+  }
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC thead tr.mig-row-1 th,
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC thead tr.mig-row-2 th,
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC thead tr.mig-row-1 th.sticky-left,
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC thead tr.mig-row-1 th.sticky-left-2,
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC thead tr.mig-row-2 th.sticky-left,
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC thead tr.mig-row-2 th.sticky-left-2,
+  :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable thead th,
+  :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable thead th.mobile-dpd-cell {
+      background:#1f2937 !important;
+      color:#e2e8f0 !important;
+      border-right-color:#475569 !important;
+      border-bottom-color:#475569 !important;
+      box-shadow:0 1px 0 #475569 !important;
+  }
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC thead tr.mig-row-tot th,
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC thead tr.mig-row-tot th.sticky-left,
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC thead tr.mig-row-tot th.sticky-left-2,
+  :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable tbody .mobile-matrix-total > *,
+  :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable tbody .mobile-matrix-total .mobile-dpd-cell {
+      background:#1f2937 !important;
+      color:#f4f4f5 !important;
+      border-color:#475569 !important;
+      box-shadow:0 1px 0 #475569 !important;
+  }
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC tbody td,
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC tbody th,
+  :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable tbody td { border-color:#334155 !important; }
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC .sticky-left::after,
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC .sticky-left-2::after { background:#243044; }
+  :root[data-monbis-theme="dark"] #migrasiScPage #mobileMatrixTable .mobile-dpd-cell { box-shadow:inset -1px 0 #243044 !important; }
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC .sticky-left,
+  :root[data-monbis-theme="dark"] #migrasiScPage #tabelMigrasiSC .sticky-left-2 { border-right:0 !important; box-shadow:none !important; }
 </style>
 
 <div id="migrasiScPage" class="max-w-[1920px] mx-auto px-2 md:px-4 py-4 md:py-6 h-[calc(100vh-60px)] md:h-[calc(100vh-80px)] flex flex-col font-sans text-slate-800 bg-slate-50 overflow-hidden">
@@ -1873,7 +2153,7 @@ $canViewMigrasiSavings = !empty($migrasiPermissions['can_view_savings']);
                         aria-label="Ekspor rekap Migrasi Soft Collection"
                         <?= $canExportMigrasi ? '' : 'disabled aria-disabled="true"' ?>
                     >
-                        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="md:w-[18px] md:h-[18px]" aria-hidden="true">
+                        <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" class="md:w-[18px] md:h-[18px]" aria-hidden="true">
                             <path d="M12 3v12"></path>
                             <path d="m7 10 5 5 5-5"></path>
                             <path d="M5 20h14"></path>
@@ -2021,10 +2301,7 @@ $canViewMigrasiSavings = !empty($migrasiPermissions['can_view_savings']);
   </div>
 
   <div class="flex-1 min-h-0 overflow-hidden bg-white rounded-xl shadow-sm border border-slate-200 relative flex flex-col">
-    <div id="loadingMatrix" class="hidden absolute inset-0 bg-white/80 z-[100] flex flex-col items-center justify-center text-blue-600 backdrop-blur-sm">
-        <div class="animate-spin rounded-full h-8 w-8 md:h-10 md:w-10 border-4 border-blue-500 border-t-transparent mb-2 md:mb-3"></div>
-        <span class="text-[10px] md:text-sm font-bold uppercase tracking-widest">Menyiapkan Matriks...</span>
-    </div>
+    <div id="loadingMatrix" class="hidden absolute inset-0 z-[100]" role="status" aria-live="polite" aria-label="Memuat matriks"></div>
     
     <div class="mig-mobile-scroll-hint" aria-hidden="true">Geser tabel ke samping untuk melihat bucket lainnya</div>
     <div id="matrixScrollArea" class="flex-1 w-full h-full overflow-auto custom-scrollbar relative">
@@ -2118,16 +2395,16 @@ $canViewMigrasiSavings = !empty($migrasiPermissions['can_view_savings']);
                     </div>
 
                     <div id="modalFilterWrapper" class="modal-detail-controls">
-                        <select id="opt_kankas_modal" class="inp px-1 md:px-2 h-[30px] md:h-[34px] w-[85px] md:w-[130px] text-[9px] md:text-xs font-bold text-blue-800 bg-blue-50/50 border-blue-200 outline-none shrink-0 cursor-pointer" onchange="loadDetail()">
+                        <select id="opt_kankas_modal" hidden class="inp px-1 md:px-2 h-[30px] md:h-[34px] w-[85px] md:w-[130px] text-[9px] md:text-xs font-bold text-blue-800 bg-blue-50/50 border-blue-200 outline-none shrink-0 cursor-pointer" onchange="loadDetail()">
                             <option value="">Semua Kankas</option>
                         </select>
 
-                        <select id="opt_ao_modal" class="inp px-1 md:px-2 h-[30px] md:h-[34px] w-[85px] md:w-[130px] text-[9px] md:text-xs font-bold text-slate-700 bg-slate-50 border-slate-200 outline-none shrink-0 cursor-pointer" onchange="loadDetail()">
+                        <select id="opt_ao_modal" hidden class="inp px-1 md:px-2 h-[30px] md:h-[34px] w-[85px] md:w-[130px] text-[9px] md:text-xs font-bold text-slate-700 bg-slate-50 border-slate-200 outline-none shrink-0 cursor-pointer" onchange="loadDetail()">
                             <option value="">Semua AO</option>
                         </select>
                         
                         <button onclick="exportExcelDetailMigrasi(event)" class="btn-icon bg-emerald-600 hover:bg-emerald-700 disabled:hover:bg-emerald-600 disabled:opacity-50 disabled:cursor-not-allowed w-10 min-w-[40px] h-10 md:h-[34px] rounded-lg shadow-sm shrink-0 flex items-center justify-center ml-auto md:ml-0" aria-label="Ekspor detail Excel" title="<?= $canExportMigrasiDetail ? 'Ekspor detail Excel' : 'Izin ekspor detail belum diberikan' ?>" <?= $canExportMigrasiDetail ? '' : 'disabled aria-disabled="true"' ?>>
-                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="#fff" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                                 <path d="M12 3v12"></path>
                                 <path d="m7 10 5 5 5-5"></path>
                                 <path d="M5 20h14"></path>
@@ -2141,10 +2418,7 @@ $canViewMigrasiSavings = !empty($migrasiPermissions['can_view_savings']);
     </div>
 
     <div class="modal-detail-body flex-1 overflow-auto bg-slate-50 relative p-0 md:p-3 custom-scrollbar">
-        <div id="loadingDetail" class="hidden absolute inset-0 bg-white/90 z-40 flex flex-col items-center justify-center text-blue-600 backdrop-blur-sm">
-            <div class="animate-spin rounded-full h-8 w-8 md:h-10 md:w-10 border-4 border-blue-500 border-t-transparent mb-2 md:mb-3"></div>
-            <span class="text-[10px] md:text-sm font-bold uppercase tracking-widest">Memuat Detail...</span>
-        </div>
+        <div id="loadingDetail" class="hidden absolute inset-0 z-40" role="status" aria-live="polite" aria-label="Memuat detail nasabah"></div>
         
         <div class="modal-detail-table-scroll">
             <table class="w-max min-w-full text-left text-slate-700 border-separate border-spacing-0 md:border border-slate-200 md:rounded-xl shadow-sm bg-white table-fixed" id="tableExportMigrasi">
@@ -2191,6 +2465,7 @@ const BUCKETS = ['0','1-7','8-14','15-21','22-30','FE','BE'];
 
 let modalState = {from:'', to:'', page:1, limit:50};
 let rekapDataCache = null;
+let migrasiMatrixReady = false;
 let summaryMigrasiOpen = false;
 
 function displayAmount(n) {
@@ -2377,23 +2652,30 @@ document.addEventListener('click', function(e) {
 // --- INIT ---
 window.addEventListener('DOMContentLoaded', async () => {
     bindMigrasiNavbarFilter();
+    const initialLoader = document.getElementById('loadingMatrix');
+    renderMigrasiSkeleton(initialLoader, 'matrix');
+    initialLoader?.classList.remove('hidden');
+
     const user = (window.getUser && window.getUser()) || null;
     const uKode = (user?.kode ? String(user.kode).padStart(3,'0') : '000');
     
     await populateKantor(uKode);
     
     const d = await getLastHarianData();
-    if(d){ 
-        document.getElementById('closing_date').value = d.last_closing; 
-        document.getElementById('harian_date').value = d.last_created; 
-    } else {
-        const now = new Date().toISOString().split('T')[0];
-        document.getElementById('closing_date').value = now;
-        document.getElementById('harian_date').value = now;
-    }
+    const asDateInputValue = value => {
+        const match = String(value || '').match(/^\d{4}-\d{2}-\d{2}/);
+        return match ? match[0] : '';
+    };
+    const now = new Date();
+    const localToday = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+    const closingDate = asDateInputValue(d?.last_closing);
+    const harianDate = asDateInputValue(d?.last_created);
+    document.getElementById('closing_date').value = closingDate && harianDate ? closingDate : localToday;
+    document.getElementById('harian_date').value = closingDate && harianDate ? harianDate : localToday;
     
     updateTitleCabangMigrasi();
     syncMainFilterByViewport();
+    migrasiMatrixReady = true;
     fetchMatrix();
 });
 
@@ -2436,7 +2718,10 @@ async function populateKantor(uKode){
 async function loadKankasModalDropdown() {
     const elKankas = document.getElementById('opt_kankas_modal');
     const branch = getMigrasiBranchCode();
+    const hasBranch = Boolean(branch && branch !== '000');
+    elKankas.hidden = !hasBranch;
     elKankas.innerHTML = '<option value="">Semua Kankas</option>';
+    if (!hasBranch) return;
     
     try {
         const r = await apiCall(API_KODE, { method: 'POST', headers: {'Content-Type': 'application/json'}, body: JSON.stringify({type: 'kode_kankas', kode_kantor: branch}) });
@@ -2454,8 +2739,10 @@ async function loadKankasModalDropdown() {
 
 async function loadAOModalDropdown(kode_cabang) {
     const elAO = document.getElementById('opt_ao_modal');
+    const hasBranch = Boolean(kode_cabang && kode_cabang !== '000');
+    elAO.hidden = !hasBranch;
     elAO.innerHTML = '<option value="">Semua AO</option>';
-    if(!kode_cabang) return;
+    if(!hasBranch) return;
 
     try {
         const payload = { type: 'kode_ao_kredit', kode_kantor: kode_cabang };
@@ -2474,17 +2761,34 @@ async function loadAOModalDropdown(kode_cabang) {
     } catch(err) { }
 }
 
+function renderMigrasiSkeleton(target, type) {
+    if (!target) return;
+    const detail = type === 'detail';
+    const columnCount = detail ? 8 : 11;
+    const gridClass = detail ? 'mig-skeleton-grid--detail' : '';
+    const makeRow = (rowClass = '') => `<div class="mig-skeleton-grid ${gridClass} ${rowClass}" aria-hidden="true">${Array.from({length:columnCount}, (_, index) => `
+        <div class="mig-skeleton-cell"><i class="mig-skeleton-bar"></i>${rowClass === 'mig-skeleton-grid--head' || index === 0 ? '' : '<i class="mig-skeleton-bar mig-skeleton-bar--short"></i>'}</div>`).join('')}</div>`;
+    target.innerHTML = `<div class="mig-skeleton-content ${detail ? 'mig-skeleton-grid--detail' : ''}">
+        <div class="mig-skeleton-caption"><span class="mig-skeleton-dot" aria-hidden="true"></span>${detail ? 'Memuat detail nasabah…' : 'Menyiapkan matriks…'}</div>
+        ${makeRow('mig-skeleton-grid--head')}${makeRow('mig-skeleton-grid--total')}${Array.from({length:6}, () => makeRow()).join('')}
+    </div>`;
+}
+
 // --- CORE LOGIC FETCH MATRIX ---
 async function fetchMatrix(){
+    // Navbar bersama bisa memicu fetch saat restore filter, sebelum tanggal halaman ini siap.
+    if (!migrasiMatrixReady) return;
+
     const l = document.getElementById('loadingMatrix'); 
     const tb = document.getElementById('bodyMatrix');
     const mobileBody = document.getElementById('mobileMatrixBody');
     const trTotal = document.getElementById('rowTotalMigrasiAtas');
+    renderMigrasiSkeleton(l, 'matrix');
+    const skeletonTimer = window.setTimeout(() => l.classList.remove('hidden'), 160);
 
     updateTitleCabangMigrasi();
 
-    l.classList.remove('hidden');
-    tb.innerHTML = `<tr><td colspan="12" class="py-20 text-center text-slate-400 italic text-[10px] md:text-sm">Sedang mengambil data...</td></tr>`;
+    tb.innerHTML = '';
     if (mobileBody) mobileBody.innerHTML = '';
     trTotal.innerHTML = '';
     rekapDataCache = null;
@@ -2497,17 +2801,39 @@ async function fetchMatrix(){
             kode_kantor: document.getElementById('opt_kantor').value || null,
             nominal_field: getMigrasiNominalField()
         };
-        const r = await apiCall(API_ENDPOINT, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(pl) }); 
-        const j = await r.json();
-        
-        rekapDataCache = j.data; 
-        renderMatrix(j.data);
+        let result = null;
+        for (let attempt = 0; attempt < 2; attempt++) {
+            try {
+                const r = await apiCall(API_ENDPOINT, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(pl) });
+                const j = await r.json();
+                if (!r.ok) {
+                    const error = new Error(j.message || `Gagal memuat rekap (${r.status}).`);
+                    error.retryable = r.status >= 500;
+                    throw error;
+                }
+                if (!j?.data?.grand_total || !j?.data?.matrix || !j?.data?.summary_m1) {
+                    throw new Error(j?.message || 'Respons rekap tidak lengkap.');
+                }
+                result = j.data;
+                break;
+            } catch (error) {
+                const retryable = error.retryable || error instanceof TypeError || error instanceof SyntaxError;
+                if (attempt === 0 && retryable) {
+                    await new Promise(resolve => window.setTimeout(resolve, 350));
+                    continue;
+                }
+                throw error;
+            }
+        }
+
+        rekapDataCache = result;
+        renderMatrix(result);
     } catch(e){ 
         console.error(e); 
         tb.innerHTML = `<tr><td colspan="12" class="py-16 text-center text-red-500 font-bold uppercase tracking-widest text-[10px] md:text-sm">Gagal memuat matriks</td></tr>`;
         if (mobileBody) mobileBody.innerHTML = '<tr><td colspan="11" class="mobile-matrix-message">Gagal memuat matriks</td></tr>';
     } 
-    finally{ l.classList.add('hidden'); }
+    finally{ window.clearTimeout(skeletonTimer); l.classList.add('hidden'); }
 }
 
 function renderMatrix(data){
@@ -2838,17 +3164,14 @@ function renderMobileDetailMigrasi(rows) {
                         <div class="mig-mobile-detail-name">${escapeMigrasiHtml(x.nama_nasabah)}</div>
                         <div class="mig-mobile-detail-meta">${escapeMigrasiHtml(x.no_rekening)} · ${escapeMigrasiHtml(x.nama_ao || '-')}</div>
                     </div>
-                    <span class="mig-mobile-detail-status">${escapeMigrasiHtml(x.status_lunas || 'LUNAS')}</span>
+                    <span class="mig-mobile-detail-status">${escapeMigrasiHtml(x.status_migrasi || 'LUNAS')}</span>
                 </div>
                 <div class="mig-mobile-detail-address">${escapeMigrasiHtml(x.alamat || '-')}</div>
                 <div class="mig-mobile-detail-grid">
-                    <div class="mig-mobile-detail-item"><span>Rek Baru</span><strong>${escapeMigrasiHtml(x.rek_baru || '-')}</strong></div>
-                    <div class="mig-mobile-detail-item"><span>Plafond Lama</span><strong>${formatModalAmount(x.plafon_lama)}</strong></div>
-                    <div class="mig-mobile-detail-item"><span>Plafond Baru</span><strong>${formatModalAmount(x.plafond_baru)}</strong></div>
-                    <div class="mig-mobile-detail-item"><span>Tgl Realisasi</span><strong>${formatDateMigrasi(x.tgl_baru)}</strong></div>
+                    <div class="mig-mobile-detail-item"><span>Plafon Pinjaman</span><strong>${formatModalAmount(x.jml_pinjaman)}</strong></div>
+                    <div class="mig-mobile-detail-item"><span>Total Pembayaran</span><strong>${formatModalAmount(x.total_bayar)}</strong></div>
+                    <div class="mig-mobile-detail-item"><span>Pembayaran Terakhir</span><strong>${formatDateMigrasi(x.tgl_bayar_terakhir)}</strong></div>
                     <div class="mig-mobile-detail-item"><span>Status Tabungan</span><strong>${escapeMigrasiHtml(x.status_tabungan || '-')}</strong></div>
-                    ${CAN_VIEW_MIGRASI_SAVINGS ? `<div class="mig-mobile-detail-item"><span>Saldo Tabungan</span><strong>${formatModalAmount(x.tabungan)}</strong></div>` : ''}
-                    <div class="mig-mobile-detail-item"><span>Kewajiban Angsuran</span><strong>${formatModalAmount(x.kewajiban_angsuran)}<small class="block text-[8px] md:text-[10px] font-medium text-slate-500">Pokok ${formatModalAmount(x.kewajiban_angsuran_pokok)} · Bunga ${formatModalAmount(x.kewajiban_angsuran_bunga)}</small></strong></div>
                 </div>
             </article>`).join('');
         return;
@@ -2871,8 +3194,6 @@ function renderMobileDetailMigrasi(rows) {
                 <div class="mig-mobile-detail-item"><span>Hari Menunggak</span><strong>${formatModalAmount(x.hari_menunggak)}</strong></div>
                 <div class="mig-mobile-detail-item"><span>Tunggakan Pokok / Bunga</span><strong><small class="block">Pokok ${formatModalAmount(x.tunggakan_pokok)}</small><small class="block">Bunga ${formatModalAmount(x.tunggakan_bunga)}</small></strong></div>
                 <div class="mig-mobile-detail-item"><span>Totung</span><strong>${formatModalAmount(x.totung)}</strong></div>
-                ${CAN_VIEW_MIGRASI_SAVINGS ? `<div class="mig-mobile-detail-item"><span>Saldo Tabungan</span><strong>${formatModalAmount(x.tabungan)}</strong></div>` : ''}
-                <div class="mig-mobile-detail-item"><span>Kewajiban Angsuran</span><strong>${formatModalAmount(x.kewajiban_angsuran)}<small class="block text-[8px] md:text-[10px] font-medium text-slate-500">Pokok ${formatModalAmount(x.kewajiban_angsuran_pokok)} · Bunga ${formatModalAmount(x.kewajiban_angsuran_bunga)}</small></strong></div>
                 <div class="mig-mobile-detail-item"><span>Status Tabungan</span><strong>${escapeMigrasiHtml(x.status_tabungan || '-')}</strong></div>
                 <div class="mig-mobile-detail-item"><span>Pembayaran Terakhir</span><strong>${formatModalAmount(x.total_bayar)}<small class="block text-[8px] md:text-[10px] font-medium text-slate-500">${formatDateMigrasi(x.tgl_bayar_terakhir)}</small></strong></div>
             </div>
@@ -2925,8 +3246,6 @@ function renderModalHeaderMigrasi() {
                 <th class="px-2 md:px-3 py-1.5 md:py-2 border-b border-r border-slate-300 w-[75px] md:w-[90px] text-right">Hari Menunggak</th>
                 <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[145px] md:w-[165px] text-right">Tunggakan Pokok / Bunga</th>
                 <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[100px] md:w-[120px] text-right">Totung</th>
-                ${CAN_VIEW_MIGRASI_SAVINGS ? '<th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[110px] md:w-[130px] text-right">Saldo Tabungan</th>' : ''}
-                <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[110px] md:w-[130px] text-right">Kewajiban Angsuran</th>
                 <th class="px-2 md:px-3 py-1.5 md:py-2 border-b border-r border-slate-300 w-[110px] md:w-[130px] text-center">Status Tabungan</th>
                 <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-slate-300 w-[130px] md:w-[150px] text-right">Pembayaran Terakhir</th>
             </tr>
@@ -2934,17 +3253,13 @@ function renderModalHeaderMigrasi() {
     } else {
         mHead.innerHTML = `
             <tr>
-                <th class="mod-freeze-nas-lunas px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 text-left text-blue-900 rounded-tl-xl">Nama Nasabah / Rekening</th>
-                <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[180px] md:w-[280px] text-left">Alamat</th>
+                <th class="mod-freeze-nas-lunas px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[200px] md:w-[250px] text-left text-blue-900 rounded-tl-xl">Nama Nasabah / Rekening</th>
+                <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[180px] md:w-[240px] text-left">Alamat</th>
                 <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[130px] md:w-[170px] text-left text-blue-700">AO Kredit</th>
-                ${CAN_VIEW_MIGRASI_SAVINGS ? '<th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[110px] md:w-[130px] text-right">Saldo Tabungan</th>' : ''}
-                <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[110px] md:w-[130px] text-right">Kewajiban Angsuran</th>
                 <th class="px-2 md:px-3 py-1.5 md:py-2 border-b border-r border-slate-300 w-[110px] md:w-[130px] text-center">Status Tabungan</th>
-                <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[110px] md:w-[130px] text-right">Plafond Lama</th>
-                <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[100px] md:w-[130px] text-center">Status</th>
-                <th class="px-2 md:px-3 py-1.5 md:py-2 bg-green-50 text-green-700 border-b border-r border-green-200 w-[100px] md:w-[130px] text-center">Rek Baru</th>
-                <th class="px-2 md:px-4 py-1.5 md:py-2 bg-green-50 text-green-700 border-b border-r border-green-200 w-[110px] md:w-[130px] text-right">Plafond Baru</th>
-                <th class="px-2 md:px-3 py-1.5 md:py-2 bg-green-50 text-green-700 border-b border-green-200 w-[90px] md:w-[120px] text-center">Tgl Realisasi</th>
+                <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[120px] md:w-[150px] text-right">Plafon Pinjaman</th>
+                <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[120px] md:w-[150px] text-right">Total Pembayaran</th>
+                <th class="px-2 md:px-3 py-1.5 md:py-2 border-b border-slate-300 w-[120px] md:w-[150px] text-center">Pembayaran Terakhir</th>
             </tr>
         `;
     }
@@ -2977,7 +3292,9 @@ window.filterTableDetail = function() {
 async function loadDetail(){
     const l=document.getElementById('loadingDetail'); const tb=document.getElementById('bodyDetail'); 
     const info = document.getElementById('pageInfo');
-    l.classList.remove('hidden'); tb.innerHTML='';
+    renderMigrasiSkeleton(l, 'detail');
+    const skeletonTimer = window.setTimeout(() => l.classList.remove('hidden'), 160);
+    tb.innerHTML='';
     try{
         const kankasModal = document.getElementById('opt_kankas_modal').value;
         const aoModal = document.getElementById('opt_ao_modal').value;
@@ -3003,8 +3320,8 @@ async function loadDetail(){
         
         if(d.length===0){
             const emptyColspan = modalState.to === 'O'
-                ? (CAN_VIEW_MIGRASI_SAVINGS ? 11 : 10)
-                : (CAN_VIEW_MIGRASI_SAVINGS ? 15 : 14);
+                ? 7
+                : 13;
             tb.innerHTML=`<tr><td colspan="${emptyColspan}" class="py-20 text-center text-slate-400 italic text-[10px] md:text-sm">Tidak ada data detail.</td></tr>`;
             renderMobileDetailMigrasi([]);
             info.innerText='0 Data'; 
@@ -3019,7 +3336,6 @@ async function loadDetail(){
                 : x.status_tabungan === 'Saldo kurang'
                     ? 'bg-rose-50 text-rose-700 border-rose-200'
                     : 'bg-slate-100 text-slate-600 border-slate-200';
-            
             // 🔥 ALAMAT MAX 25 KARAKTER SAJA 🔥
             const alamatLengkap = x.alamat || '-';
             const alamatPendek = alamatLengkap.length > 25 ? alamatLengkap.substring(0, 25) + '...' : alamatLengkap;
@@ -3043,15 +3359,10 @@ async function loadDetail(){
                        <td class="px-2 md:px-3 py-1.5 md:py-2 text-right font-mono text-[9.5px] md:text-sm text-slate-600 border-r border-slate-100">${formatModalAmount(x.hari_menunggak)}</td>
                        <td class="px-2 md:px-4 py-1.5 md:py-2 text-right border-r border-slate-100"><small class="block text-[8px] md:text-[10px] font-medium text-slate-500">Pokok</small><strong class="block font-mono font-bold text-[9.5px] md:text-sm text-slate-700">${formatModalAmount(x.tunggakan_pokok)}</strong><small class="block text-[8px] md:text-[10px] font-medium text-slate-500">Bunga</small><strong class="block font-mono font-bold text-[9.5px] md:text-sm text-slate-700">${formatModalAmount(x.tunggakan_bunga)}</strong></td>
                        <td class="px-2 md:px-4 py-1.5 md:py-2 text-right font-mono font-bold text-[9.5px] md:text-sm text-slate-800 border-r border-slate-100">${formatModalAmount(x.totung)}</td>
-                        ${CAN_VIEW_MIGRASI_SAVINGS ? `<td class="px-2 md:px-4 py-1.5 md:py-2 text-right font-mono font-bold text-[9.5px] md:text-sm text-slate-700 border-r border-slate-100">${formatModalAmount(x.tabungan)}</td>` : ''}
-                        <td class="px-2 md:px-4 py-1.5 md:py-2 text-right font-mono font-bold text-[9.5px] md:text-sm text-slate-700 border-r border-slate-100"><strong>${formatModalAmount(x.kewajiban_angsuran)}</strong><small class="block text-[8px] md:text-[10px] font-medium text-slate-500">Pokok ${formatModalAmount(x.kewajiban_angsuran_pokok)} · Bunga ${formatModalAmount(x.kewajiban_angsuran_bunga)}</small></td>
                         <td class="px-2 md:px-3 py-1.5 md:py-2 text-center border-r border-slate-100"><span class="inline-flex px-1.5 md:px-2.5 py-0.5 md:py-1 rounded-md md:rounded-lg text-[9px] md:text-[10px] font-bold border whitespace-nowrap ${savingsStatusClass}">${escapeMigrasiHtml(x.status_tabungan || '-')}</span></td>
                        <td class="px-2 md:px-4 py-1.5 md:py-2 text-right"><strong class="block font-mono font-bold text-[9.5px] md:text-sm text-slate-800">${formatModalAmount(x.total_bayar)}</strong><small class="block text-[8px] md:text-[10px] font-medium text-slate-500">${formatDateMigrasi(x.tgl_bayar_terakhir)}</small></td>
                     </tr>`;
             } else {
-                let badge = `<span class="inline-flex items-center px-1.5 md:px-2.5 py-0.5 md:py-1 rounded text-[9px] md:text-xs font-bold bg-blue-100 text-blue-700 border border-blue-200">PROSPEK</span>`;
-                if(x.status_lunas === 'REFINANCING / Top Up') badge = `<span class="inline-flex items-center px-1.5 md:px-2.5 py-0.5 md:py-1 rounded text-[9px] md:text-xs font-bold bg-green-100 text-green-700 border border-green-200">REFINANCING</span>`;
-
                 h += `<tr class="border-b border-slate-100 hover:bg-slate-50 h-[40px] md:h-[48px]">
                       <td class="mod-td-nas-lunas px-2 md:px-4 py-1.5 md:py-2 font-bold text-slate-700 text-[9.5px] md:text-sm">
                           <span class="block truncate">${escapeMigrasiHtml(x.nama_nasabah)}</span>
@@ -3060,14 +3371,10 @@ async function loadDetail(){
                       </td>
                       <td class="px-2 md:px-4 py-1.5 md:py-2 border-r border-slate-100 text-left text-slate-500 text-[9.5px] md:text-sm truncate" title="${alamatLengkap}">${alamatPendek}</td>
                       <td class="px-2 md:px-4 py-1.5 md:py-2 border-r border-slate-100 text-left font-bold text-[9.5px] md:text-sm text-blue-700 truncate" title="${escapeMigrasiHtml(aoName)}">${escapeMigrasiHtml(aoName)}</td>
-                      ${CAN_VIEW_MIGRASI_SAVINGS ? `<td class="px-2 md:px-4 py-1.5 md:py-2 border-r border-slate-100 text-right font-mono text-[9.5px] md:text-sm">${formatModalAmount(x.tabungan)}</td>` : ''}
-                      <td class="px-2 md:px-4 py-1.5 md:py-2 border-r border-slate-100 text-right font-mono text-[9.5px] md:text-sm"><strong>${formatModalAmount(x.kewajiban_angsuran)}</strong><small class="block text-[8px] md:text-[10px] font-medium text-slate-500">Pokok ${formatModalAmount(x.kewajiban_angsuran_pokok)} · Bunga ${formatModalAmount(x.kewajiban_angsuran_bunga)}</small></td>
                       <td class="px-2 md:px-3 py-1.5 md:py-2 border-r border-slate-100 text-center"><span class="inline-flex px-1.5 md:px-2.5 py-0.5 md:py-1 rounded-md md:rounded-lg text-[9px] md:text-[10px] font-bold border whitespace-nowrap ${savingsStatusClass}">${escapeMigrasiHtml(x.status_tabungan || '-')}</span></td>
-                      <td class="px-2 md:px-4 py-1.5 md:py-2 border-r border-slate-100 text-right font-medium text-slate-600 bg-slate-50/50 text-[9.5px] md:text-sm">${fmt(x.plafon_lama)}</td>
-                      <td class="px-2 md:px-4 py-1.5 md:py-2 border-r border-slate-100 text-center">${badge}</td>
-                      <td class="px-2 md:px-3 py-1.5 md:py-2 border-r border-green-100 font-mono text-[9.5px] md:text-sm text-center bg-green-50/30 text-green-800 font-bold">${x.rek_baru}</td>
-                      <td class="px-2 md:px-4 py-1.5 md:py-2 border-r border-green-100 text-right bg-green-50/30 text-green-700 font-bold text-[9.5px] md:text-sm">${fmt(x.plafond_baru)}</td>
-                      <td class="px-2 md:px-3 py-1.5 md:py-2 text-center bg-green-50/30 text-[9.5px] md:text-sm font-medium text-green-700">${x.tgl_baru}</td>
+                       <td class="px-2 md:px-4 py-1.5 md:py-2 border-r border-slate-100 text-right font-medium text-slate-600 bg-slate-50/50 text-[9.5px] md:text-sm">${formatModalAmount(x.jml_pinjaman)}</td>
+                       <td class="px-2 md:px-4 py-1.5 md:py-2 border-r border-slate-100 text-right font-mono font-bold text-[9.5px] md:text-sm">${formatModalAmount(x.total_bayar)}</td>
+                       <td class="px-2 md:px-3 py-1.5 md:py-2 text-center text-[9.5px] md:text-sm font-medium text-slate-600">${formatDateMigrasi(x.tgl_bayar_terakhir)}</td>
                   </tr>`;
             }
         }); 
@@ -3082,11 +3389,11 @@ async function loadDetail(){
     } catch(e){
         console.error(e);
         const errorColspan = modalState.to === 'O'
-            ? (CAN_VIEW_MIGRASI_SAVINGS ? 11 : 10)
-            : (CAN_VIEW_MIGRASI_SAVINGS ? 15 : 14);
+            ? 7
+            : 13;
         tb.innerHTML = `<tr><td colspan="${errorColspan}" class="py-16 text-center text-red-500 font-bold uppercase tracking-widest text-[10px] md:text-sm">Gagal memuat detail</td></tr>`;
     } 
-    finally{l.classList.add('hidden');}
+    finally{window.clearTimeout(skeletonTimer); l.classList.add('hidden');}
 }
 
 /* EXPORT EXCEL DETAIL MIGRASI (HILANGKAN OS M-1) */
@@ -3120,17 +3427,17 @@ async function exportExcelDetailMigrasi(event) {
 
         let csv = "";
         if (modalState.to !== 'O') {
-            csv = `No Rekening\tNama Nasabah\tAlamat\tNo HP\tKankas\tAO Kredit\t${getMigrasiNominalLabel()} Current\tStatus Migrasi\tKol\tHari Menunggak\tT. Pokok\tT. Bunga\tTotung\t${CAN_VIEW_MIGRASI_SAVINGS ? 'Saldo Tabungan\t' : ''}Kewajiban Angsuran\tKewajiban Pokok\tKewajiban Bunga\tStatus Tabungan\tTotal Bayar\tTgl Bayar\n`;
+            csv = `No Rekening\tNama Nasabah\tAlamat\tNo HP\tKankas\tAO Kredit\t${getMigrasiNominalLabel()} Current\tStatus Migrasi\tKol\tHari Menunggak\tT. Pokok\tT. Bunga\tTotung\tStatus Tabungan\tTotal Bayar\tTgl Bayar\n`;
             rows.forEach(x => {
                 const noRekeningText = `="${String(x.no_rekening ?? '').replace(/"/g, '""')}"`;
-                csv += `${noRekeningText}\t${x.nama_nasabah}\t${x.alamat||''}\t'${x.no_hp||''}\t${x.kankas||''}\t${x.nama_ao||''}\t${Math.round(x.baki_debet)}\t${x.status_migrasi}\t${x.kolektibilitas||''}\t${Math.round(x.hari_menunggak||0)}\t${Math.round(x.tunggakan_pokok)}\t${Math.round(x.tunggakan_bunga)}\t${Math.round(x.totung)}\t${CAN_VIEW_MIGRASI_SAVINGS ? `${Math.round(x.tabungan)}\t` : ''}${Math.round(x.kewajiban_angsuran||0)}\t${Math.round(x.kewajiban_angsuran_pokok||0)}\t${Math.round(x.kewajiban_angsuran_bunga||0)}\t${x.status_tabungan||'-'}\t${Math.round(x.total_bayar||0)}\t${x.tgl_bayar_terakhir||''}\n`;
+                csv += `${noRekeningText}\t${x.nama_nasabah}\t${x.alamat||''}\t'${x.no_hp||''}\t${x.kankas||''}\t${x.nama_ao||''}\t${Math.round(x.baki_debet)}\t${x.status_migrasi}\t${x.kolektibilitas||''}\t${Math.round(x.hari_menunggak||0)}\t${Math.round(x.tunggakan_pokok)}\t${Math.round(x.tunggakan_bunga)}\t${Math.round(x.totung)}\t${x.status_tabungan||'-'}\t${Math.round(x.total_bayar||0)}\t${x.tgl_bayar_terakhir||''}\n`;
             });
         } else {
-            csv = `Nama Nasabah\tID Nasabah\tAlamat\tAO Kredit\t${CAN_VIEW_MIGRASI_SAVINGS ? 'Saldo Tabungan\t' : ''}Kewajiban Angsuran\tKewajiban Pokok\tKewajiban Bunga\tStatus Tabungan\tRek Lama\tPlafond Lama\tStatus\tRek Baru\tPlafond Baru\tTgl Realisasi Baru\n`;
+            csv = `Nama Nasabah\tNo Rekening\tID Nasabah\tAlamat\tAO Kredit\tStatus Tabungan\tPlafon Pinjaman\tTotal Pembayaran\tPembayaran Terakhir\n`;
             rows.forEach(x => {
-                const rekLamaText = `="${String(x.no_rekening ?? '').replace(/"/g, '""')}"`;
-                const rekBaruText = `="${String(x.rek_baru ?? '').replace(/"/g, '""')}"`;
-                csv += `${x.nama_nasabah}\t'${x.nasabah_id}\t${x.alamat||''}\t${x.nama_ao||''}\t${CAN_VIEW_MIGRASI_SAVINGS ? `${Math.round(x.tabungan)}\t` : ''}${Math.round(x.kewajiban_angsuran||0)}\t${Math.round(x.kewajiban_angsuran_pokok||0)}\t${Math.round(x.kewajiban_angsuran_bunga||0)}\t${x.status_tabungan||'-'}\t${rekLamaText}\t${Math.round(x.plafon_lama)}\t${x.status_lunas}\t${rekBaruText}\t${Math.round(x.plafond_baru)}\t${x.tgl_baru}\n`;
+                const noRekeningText = `="${String(x.no_rekening ?? '').replace(/"/g, '""')}"`;
+                const nasabahIdText = `="${String(x.nasabah_id ?? '').replace(/"/g, '""')}"`;
+                csv += `${x.nama_nasabah}\t${noRekeningText}\t${nasabahIdText}\t${x.alamat||''}\t${x.nama_ao||''}\t${x.status_tabungan||'-'}\t${Math.round(x.jml_pinjaman||0)}\t${Math.round(x.total_bayar||0)}\t${x.tgl_bayar_terakhir||''}\n`;
             });
         }
 

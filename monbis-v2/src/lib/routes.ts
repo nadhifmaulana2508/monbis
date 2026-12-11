@@ -15,6 +15,8 @@ export const appRoutes = {
   updateKomitmenFlow: route("/update-komitmen-flow"),
   flowPar: route("/flow-par"),
   labaRugi: route("/laba-rugi"),
+  tv: route("/tv-2"),
+  tvCabang: route("/tv-cabang-2"),
 } as const
 
 export function navigateApp(path: string, replace = false) {

@@ -16,10 +16,19 @@ npm run dev
 ```
 
 Dev server lokal tetap memakai route root, misalnya `http://localhost:5173/pipeline-kredit`.
-Build deployment memakai base `/v2-react/`, sehingga route production menjadi
-`https://monbis.bkkjateng.co.id/v2-react/pipeline-kredit` dan route dev menjadi
-`https://dev.monbis.bkkjateng.co.id/v2-react/pipeline-kredit`. Apache perlu menyajikan
-file dari `dist/` serta mengarahkan deep link `/v2-react/*` ke `dist/index.html`.
+Build React V2 disajikan melalui prefix `/v2-react/`; asset memakai base relatif
+agar cocok saat aplikasi dipasang di domain root maupun subfolder. Apache mengarahkan
+deep link `/v2-react/*` ke build `../v2-react`.
+
+Build MONBIS V2 dan TV dipisah:
+
+```bash
+npm run build       # output ../v2-react
+npm run build:tv    # output ../tv-react
+```
+
+Build TV mandiri disajikan melalui URL lama `/tv` dan `/tv-cabang`. Saat development,
+Vite memakai entry TV di `/tv.html?mode=direksi` atau `/tv.html?mode=cabang`.
 
 ## Verifikasi
 

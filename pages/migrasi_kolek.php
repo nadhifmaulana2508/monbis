@@ -1691,7 +1691,7 @@ $mkCanViewSavings = !empty($mkPermissions['can_view_savings']);
     }
     if (mkDetailMode === 'migration') {
       body.innerHTML = `<table class="mk-recovery-table">
-        <thead><tr><th>REKENING</th><th>NAMA NASABAH</th><th>CABANG</th><th>KOLEK M-1</th><th>KOLEK ACTUAL</th><th class="num">NOMINAL M-1</th><th class="num">NOMINAL ACTUAL</th><th class="num">SELISIH</th><th class="num">KEWAJIBAN ANGSURAN</th><th>VA MANDIRI</th><th>VA PERMATA</th><th>DPD ACTUAL</th><th>TGL JATUH TEMPO</th></tr></thead>
+        <thead><tr><th>REKENING</th><th>NAMA NASABAH</th><th>CABANG</th><th>KOLEK M-1</th><th>KOLEK ACTUAL</th><th class="num">NOMINAL M-1</th><th class="num">NOMINAL ACTUAL</th><th class="num">SELISIH</th><th>VA MANDIRI</th><th>VA PERMATA</th><th>DPD ACTUAL</th><th>TGL JATUH TEMPO</th></tr></thead>
         <tbody>${rows.map(row => `<tr>
           <td>${mkEscape(row.no_rekening || '-')}</td>
           <td><span class="mk-recovery-name" title="${mkEscape(row.nama_nasabah || '-')}">${mkEscape(row.nama_nasabah || '-')}</span></td>
@@ -1701,7 +1701,6 @@ $mkCanViewSavings = !empty($mkPermissions['can_view_savings']);
           <td class="num">${mkFmt(row.nominal_closing)}</td>
           <td class="num"><span class="mk-recovery-amount">${mkFmt(row.nominal_actual)}</span></td>
           <td class="num">${mkFmt(row.selisih)}</td>
-          <td class="num"><span class="mk-recovery-amount">${mkFmt(row.kewajiban_angsuran)}</span><small class="mk-recovery-sub">P ${mkFmt(row.kewajiban_angsuran_pokok)} / B ${mkFmt(row.kewajiban_angsuran_bunga)}</small></td>
           <td class="mk-code">${mkEscape(row.va_mandiri || '-')}</td>
           <td class="mk-code">${mkEscape(row.va_permata || '-')}</td>
           <td>${mkFmt(row.hari_menunggak_actual)}</td>
@@ -1712,9 +1711,8 @@ $mkCanViewSavings = !empty($mkPermissions['can_view_savings']);
     }
     if (mkDetailMode === 'mob') {
       const basis = mkEl('mkDetailModalBasis')?.textContent || 'SALDO BANK';
-      const savingsHeader = MK_CAN_VIEW_SAVINGS ? '<th class="num">SALDO TABUNGAN</th>' : '';
       body.innerHTML = `<table class="mk-recovery-table">
-        <thead><tr><th>REKENING</th><th>NAMA NASABAH</th><th>AO KREDIT</th><th>KOLEKTIBILITAS</th><th class="num">JML PINJAMAN</th><th class="num">${mkEscape(basis)} ACTUAL</th><th class="num">ANGSURAN / TGL TRANSAKSI</th><th>TGL REALISASI / JT</th><th class="num">HARI MENUNGGAK</th><th class="num">T.POKOK</th><th class="num">T.BUNGA</th><th class="num">TOTUNG</th><th class="num">KEWAJIBAN POKOK</th><th class="num">KEWAJIBAN BUNGA</th><th class="num">KEWAJIBAN ANGSURAN</th><th>STATUS TABUNGAN</th>${savingsHeader}</tr></thead>
+        <thead><tr><th>REKENING</th><th>NAMA NASABAH</th><th>AO KREDIT</th><th>KOLEKTIBILITAS</th><th class="num">JML PINJAMAN</th><th class="num">${mkEscape(basis)} ACTUAL</th><th class="num">ANGSURAN / TGL TRANSAKSI</th><th>TGL REALISASI / JT</th><th class="num">HARI MENUNGGAK</th><th class="num">T.POKOK</th><th class="num">T.BUNGA</th><th class="num">TOTUNG</th><th>STATUS TABUNGAN</th></tr></thead>
         <tbody>${rows.map(row => `<tr>
           <td>${mkEscape(row.no_rekening || '-')}</td>
           <td><span class="mk-recovery-name" title="${mkEscape(row.nama_nasabah || '-')}">${mkEscape(row.nama_nasabah || '-')}</span><small class="mk-recovery-sub">${mkEscape(row.kode_cabang || '-')}</small></td>
@@ -1728,11 +1726,7 @@ $mkCanViewSavings = !empty($mkPermissions['can_view_savings']);
           <td class="num">${mkFmt(row.total_pokok)}</td>
           <td class="num">${mkFmt(row.total_bunga)}</td>
           <td class="num"><strong>${mkFmt(row.totung)}</strong></td>
-          <td class="num">${mkFmt(row.kewajiban_angsuran_pokok)}</td>
-          <td class="num">${mkFmt(row.kewajiban_angsuran_bunga)}</td>
-          <td class="num"><strong>${mkFmt(row.kewajiban_angsuran)}</strong></td>
           <td>${mkEscape(row.status_tabungan || 'Data tabungan tidak tersedia')}</td>
-          ${MK_CAN_VIEW_SAVINGS ? `<td class="num">${mkFmt(row.tabungan)}</td>` : ''}
         </tr>`).join('')}</tbody>
       </table>`;
       return;
@@ -2075,12 +2069,10 @@ $mkCanViewSavings = !empty($mkPermissions['can_view_savings']);
       const total = Number(result?.data?.total_records ?? rows.length);
       if (rows.length < total) throw new Error(`Ekspor detail belum lengkap (${rows.length} dari ${total} baris).`);
       if (!rows.length) throw new Error('Tidak ada data detail untuk diunduh.');
-      const headers = ['NO REKENING','NAMA NASABAH','AO KREDIT','KOLEKTIBILITAS','JML PINJAMAN',`${mkEl('mkDetailModalBasis')?.textContent || 'SALDO BANK'} ACTUAL`,'ANGSURAN','TGL TRANSAKSI','TGL REALISASI','TGL JATUH TEMPO','HARI MENUNGGAK','TUNGGAKAN POKOK','TUNGGAKAN BUNGA','TOTUNG','KEWAJIBAN POKOK','KEWAJIBAN BUNGA','KEWAJIBAN ANGSURAN','STATUS TABUNGAN'];
-      if (MK_CAN_VIEW_SAVINGS) headers.push('SALDO TABUNGAN');
+      const headers = ['NO REKENING','NAMA NASABAH','AO KREDIT','KOLEKTIBILITAS','JML PINJAMAN',`${mkEl('mkDetailModalBasis')?.textContent || 'SALDO BANK'} ACTUAL`,'ANGSURAN','TGL TRANSAKSI','TGL REALISASI','TGL JATUH TEMPO','HARI MENUNGGAK','TUNGGAKAN POKOK','TUNGGAKAN BUNGA','TOTUNG','STATUS TABUNGAN'];
       const lines = [headers];
       rows.forEach(row => {
-        const values = [row.no_rekening,row.nama_nasabah,row.nama_ao,row.kolektibilitas,row.plafond,row.os,row.transaksi,row.tgl_trans,row.tgl_realisasi,row.tgl_jatuh_tempo,row.hari_menunggak,row.tunggakan_pokok,row.tunggakan_bunga,row.totung,row.kewajiban_angsuran_pokok,row.kewajiban_angsuran_bunga,row.kewajiban_angsuran,row.status_tabungan];
-        if (MK_CAN_VIEW_SAVINGS) values.push(row.tabungan);
+        const values = [row.no_rekening,row.nama_nasabah,row.nama_ao,row.kolektibilitas,row.plafond,row.os,row.transaksi,row.tgl_trans,row.tgl_realisasi,row.tgl_jatuh_tempo,row.hari_menunggak,row.tunggakan_pokok,row.tunggakan_bunga,row.totung,row.status_tabungan || 'Data tabungan tidak tersedia'];
         lines.push(values);
       });
       downloadMkTsv(lines, `migrasi-kolek-detail-mob-${payload.bulan_realisasi || 'all'}.tsv`);

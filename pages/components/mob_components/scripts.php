@@ -11,8 +11,39 @@ let abortMainMob;
 let detailParamsMob = {}; 
 let detailPageMob = 1;
 let rekapDataCacheMob = null; 
+let mobCanExportDetail = false;
 const getTipeSaldoMob = () => document.getElementById('tipe_saldo_mob')?.value || 'saldo_bank';
 const getTipeSaldoLabelMob = () => getTipeSaldoMob() === 'saldo_bank' ? 'Saldo Bank' : 'Baki Debet';
+const escapeHtmlMob = value => String(value ?? '').replace(/[&<>"']/g, char => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[char]));
+const mobDetailColumnCount = () => 12;
+
+function renderMobMainSkeleton() {
+    return Array.from({ length: 7 }, () => `
+        <tr class="mob-skeleton-row" aria-hidden="true">
+            ${Array.from({ length: 11 }, (_, index) => `<td class="mob-skeleton-cell ${index === 0 ? 'mob-col-bulan-real' : ''}"><span class="mob-skeleton-bar"></span></td>`).join('')}
+        </tr>`).join('');
+}
+
+function renderMobDetailSkeleton() {
+    return Array.from({ length: 9 }, () => `
+        <tr class="mob-detail-skeleton-row" aria-hidden="true">
+            ${Array.from({ length: mobDetailColumnCount() }, (_, index) => `<td class="mob-skeleton-cell"><span class="mob-skeleton-bar ${index % 4 === 0 ? 'is-short' : ''}"></span></td>`).join('')}
+        </tr>`).join('');
+}
+
+function syncMobExportPermissionUi() {
+    const nominatif = document.getElementById('mobNominatifExport');
+    if (nominatif) {
+        nominatif.hidden = !mobCanExportDetail;
+        nominatif.classList.toggle('hidden', !mobCanExportDetail);
+    }
+    const detailExport = document.getElementById('btnExportDetailMob');
+    if (detailExport) {
+        detailExport.hidden = !mobCanExportDetail;
+        detailExport.disabled = !mobCanExportDetail;
+        detailExport.classList.toggle('hidden', !mobCanExportDetail);
+    }
+}
 
 function getActiveMobFilterPayload() {
     const areaVal = document.getElementById('opt_area').value;
@@ -176,7 +207,6 @@ function renderSubDropdown(selectId, dataArray, defaultLabel) {
 
 // --- 1. FETCH REKAP MOB ---
 async function fetchRekapMob(){
-    const loading = document.getElementById('loadingMob');
     const tbody  = document.getElementById('bodyMatrix');
     
     const harian = document.getElementById('harian_date_mob').value;
@@ -187,8 +217,8 @@ async function fetchRekapMob(){
     if(abortMainMob) abortMainMob.abort();
     abortMainMob = new AbortController();
 
-    loading.classList.remove('hidden');
-    tbody.innerHTML = `<tr><td colspan="11" class="py-20 text-center text-slate-400 italic text-[10px] md:text-sm">Sedang mengambil data...</td></tr>`;
+    tbody.setAttribute('aria-busy', 'true');
+    tbody.innerHTML = renderMobMainSkeleton();
     rekapDataCacheMob = null;
 
     try {
@@ -202,6 +232,9 @@ async function fetchRekapMob(){
         const json = await res.json();
         
         if(json.status !== 200) throw new Error(json.message);
+
+        mobCanExportDetail = Boolean(json.data?.permissions?.can_export_detail);
+        syncMobExportPermissionUi();
 
         if(areaVal !== 'ALL' && json.data.dropdown_lists) {
             renderSubDropdown('opt_sub_main', json.data.dropdown_lists.list_kankas, 'ALL KANKAS');
@@ -238,17 +271,12 @@ async function fetchRekapMob(){
                 let rawPct = totalPlafondRow > 0 ? (bucketOs / totalPlafondRow) * 100 : 0;
                 let textPct = rawPct.toFixed(2);
 
-                let bgClass = 'bg-transparent'; let textClass = 'text-slate-800';
-
-                if(key === '0') {
-                    if(rawPct > 0) { bgClass = 'bg-emerald-50/50 border-emerald-100'; textClass = 'text-emerald-700'; }
-                } else if (key === '1 - 7' || key === '8 - 14') {
-                    if(rawPct > 0) { bgClass = 'bg-yellow-50/50 border-yellow-100'; textClass = 'text-yellow-700'; }
-                } else if (key === '15 - 21' || key === '22 - 30') {
-                    if(rawPct > 0) { bgClass = 'bg-orange-50/50 border-orange-100'; textClass = 'text-orange-700'; }
-                } else {
-                    if(rawPct > 0) { bgClass = 'bg-red-50/50 border-red-100'; textClass = 'text-red-700'; }
-                }
+                const bgClass = 'bg-transparent';
+                const textClass = 'text-slate-700';
+                const isMigrationCell = Number(r.mob) === 3 && key === '22 - 30' && bucketOs > 0;
+                const valueClass = isMigrationCell ? 'mob-value-alert' : textClass;
+                const detailClass = isMigrationCell ? 'mob-value-alert' : textClass;
+                const detailLabelClass = isMigrationCell ? 'mob-value-alert' : 'text-slate-500';
 
                 const clickEv = (bucketOs > 0) ? `onclick="openModalMob('${r.group_id}', '${key}')"` : '';
                 const cursor = (bucketOs > 0) ? 'cell-hover' : '';
@@ -256,8 +284,8 @@ async function fetchRekapMob(){
                 cells += `
                     <td class="px-1 md:px-2 py-1.5 border-r border-slate-200 align-middle ${bgClass}">
                         <div class="flex flex-col justify-center h-full ${cursor} transition px-0.5 rounded" ${clickEv}>
-                            <div class="font-bold text-[9.5px] md:text-[11px] ${textClass} leading-tight mb-1">${bucketOs > 0 ? fmt(bucketOs) : '-'}</div>
-                            <div class="text-[7.5px] md:text-[8.5px] text-slate-500 font-medium leading-tight">NOA: <span class="font-bold text-slate-700">${bData.noa}</span> <span class="mx-0.5 opacity-50">|</span> <span class="font-bold ${textClass}">${textPct}%</span></div>
+                            <div class="font-bold text-[9.5px] md:text-[11px] ${valueClass} leading-tight mb-1">${bucketOs > 0 ? fmt(bucketOs) : '-'}</div>
+                            <div class="text-[7.5px] md:text-[8.5px] ${detailLabelClass} font-medium leading-tight">NOA: <span class="font-bold ${detailClass}">${bData.noa}</span> <span class="mx-0.5 opacity-50 ${isMigrationCell ? 'mob-value-alert' : ''}">|</span> <span class="font-bold ${detailClass}">${textPct}%</span></div>
                         </div>
                     </td>`;
             });
@@ -267,8 +295,8 @@ async function fetchRekapMob(){
             html += `
                 <tr class="hover:bg-slate-50 border-b border-slate-200 group h-[48px] md:h-[54px]">
                     <td class="mob-col-bulan-real">${r.group_name}</td>
-                    <td class="mob-sticky-mob px-1 md:px-2 py-1.5 border-r border-slate-200 text-center font-bold text-[10px] md:text-xs text-blue-700 bg-blue-50/30 align-middle">${txtMob}</td>
-                    <td class="px-2 md:px-3 py-1.5 border-r border-slate-200 text-right font-mono font-bold text-[10px] md:text-xs text-blue-800 bg-blue-50/10 align-middle leading-tight">${fmt(r.total_plafond)}</td>
+                    <td class="mob-sticky-mob px-1 md:px-2 py-1.5 border-r border-slate-200 text-center font-bold text-[10px] md:text-xs text-slate-700 bg-slate-50 align-middle">${txtMob}</td>
+                    <td class="px-2 md:px-3 py-1.5 border-r border-slate-200 text-center font-mono font-bold text-[10px] md:text-xs text-slate-700 bg-slate-50 align-middle leading-tight">${fmt(r.total_plafond)}</td>
                     ${cells}
                 </tr>`;
         });
@@ -276,8 +304,8 @@ async function fetchRekapMob(){
 
         // --- RENDER TOTAL STICKY ---
         let tf = `<th class="mob-col-bulan-real">TOTAL</th>
-                  <th class="mob-sticky-mob border-r border-blue-300 px-1 md:px-2 text-center align-middle text-blue-900 bg-[#eff6ff]">-</th>
-                  <th class="border-r border-blue-300 px-2 md:px-3 text-right font-mono font-bold text-[10px] md:text-[12px] text-blue-900 align-middle bg-[#eff6ff] leading-tight">${fmt(grandTotal.plafond)}</th>`;
+                  <th class="mob-sticky-mob border-r border-slate-200 px-1 md:px-2 text-center align-middle text-slate-700 bg-[#f4f4f5]">-</th>
+                  <th class="border-r border-slate-200 px-2 md:px-3 text-center font-mono font-bold text-[10px] md:text-[12px] text-slate-700 align-middle bg-[#f4f4f5] leading-tight">${fmt(grandTotal.plafond)}</th>`;
         
         let pembagiTotal = grandTotal.plafond > 0 ? grandTotal.plafond : 1;
         
@@ -286,18 +314,18 @@ async function fetchRekapMob(){
             let rawPctTotal = (bTot.os / pembagiTotal) * 100;
             const pctTotal = rawPctTotal.toFixed(2);
             
-            tf += `<th class="border-r border-blue-300 align-middle bg-[#eff6ff] px-1 md:px-2">
+            tf += `<th class="border-r border-slate-200 align-middle bg-[#f4f4f5] px-1 md:px-2">
                       <div class="flex flex-col justify-center h-full py-1">
-                          <div class="text-[9.5px] md:text-[11px] text-blue-900 font-bold leading-tight mb-0.5">${fmt(bTot.os)}</div>
-                          <div class="text-[7.5px] md:text-[8.5px] text-blue-600 font-medium leading-tight">NOA: <span class="font-bold text-blue-800">${bTot.noa}</span> <span class="mx-0.5 opacity-50">|</span> <span class="font-bold">${pctTotal}%</span></div>
+                          <div class="text-[9.5px] md:text-[11px] text-slate-700 font-bold leading-tight mb-0.5">${fmt(bTot.os)}</div>
+                          <div class="text-[7.5px] md:text-[8.5px] text-slate-500 font-medium leading-tight">NOA: <span class="font-bold text-slate-700">${bTot.noa}</span> <span class="mx-0.5 opacity-50">|</span> <span class="font-bold text-slate-700">${pctTotal}%</span></div>
                       </div>
                    </th>` 
         });
         document.getElementById('rowTotalMobAtas').innerHTML = tf;
 
     } catch(err) {
-        if(err.name !== 'AbortError') tbody.innerHTML = `<tr><td colspan="11" class="py-16 text-center text-red-500 font-bold tracking-widest uppercase text-[10px] md:text-sm">Error: ${err.message}</td></tr>`;
-    } finally { loading.classList.add('hidden'); }
+        if(err.name !== 'AbortError') tbody.innerHTML = `<tr><td colspan="11" class="py-16 text-center text-red-500 font-bold tracking-widest uppercase text-[10px] md:text-sm">Error: ${escapeHtmlMob(err.message)}</td></tr>`;
+    } finally { tbody.setAttribute('aria-busy', 'false'); }
 }
 
 window.exportExcelRekapMob = function() {
@@ -305,7 +333,7 @@ window.exportExcelRekapMob = function() {
     const rows = rekapDataCacheMob.data;
     const bk = rekapDataCacheMob.buckets;
     const saldoLabel = getTipeSaldoLabelMob();
-    let csv = "Bulan Realisasi\tMOB\tTotal Plafond\t";
+    let csv = "Bulan Realisasi\tMOB\tPlafond\t";
     bk.forEach(b => csv += `% ${b}\t${saldoLabel} ${b}\tNOA ${b}\t`);
     csv += "\n";
 
@@ -331,10 +359,6 @@ window.exportExcelRekapMob = function() {
 
 // --- 2. MODAL DETAIL LOGIC ---
 async function openModalMob(bulanReal, bucket){
-    const areaVal = document.getElementById('opt_area').value;
-    const subVal = document.getElementById('opt_sub_main').value;
-    const aoVal  = document.getElementById('opt_ao_main').value;
-
     detailParamsMob = {
         type: "detail_mob_debitur",
         harian_date: document.getElementById('harian_date_mob').value,
@@ -352,51 +376,70 @@ async function openModalMob(bulanReal, bucket){
     document.getElementById('subTitleDetail').innerText = `Bulan Realisasi: ${bulanReal}`;
     document.getElementById('search_nasabah').value = '';
     
+    syncMobDetailAoOptions();
+    syncMobExportPermissionUi();
     renderModalHeaderMigrasi();
     fetchDetailMob();
 }
 
 function renderModalHeaderMigrasi() {
     const mHead = document.getElementById('headModalMigrasi');
-    mHead.innerHTML = `
-        <tr>
-            <th class="mod-td-rek hidden md:table-cell px-2 md:px-3 py-1.5 md:py-2 border-b border-r border-slate-300 rounded-tl-xl text-left md:text-center">Rekening</th>
-            <th class="mod-td-nas px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 text-left md:text-center">Nama Nasabah</th>
-            <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[180px] md:w-[250px] text-center">Alamat</th>
-            <th class="px-2 md:px-3 py-1.5 md:py-2 border-b border-r border-slate-300 w-[110px] md:w-[130px] text-center">No HP</th>
-            <th class="px-2 md:px-3 py-1.5 md:py-2 border-b border-r border-slate-300 w-[100px] md:w-[120px] text-center">AO</th>
-            <th class="px-2 md:px-3 py-1.5 md:py-2 border-b border-r border-slate-300 w-[100px] md:w-[120px] text-center">Kankas</th>
-            <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[110px] md:w-[140px] text-center">Tgl Realisasi</th>
-            <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[110px] md:w-[140px] text-right">Plafond</th>
-            <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-green-200 w-[110px] md:w-[140px] text-right bg-green-50 text-green-700">${getTipeSaldoLabelMob()}</th>
-            <th class="px-2 md:px-3 py-1.5 md:py-2 border-b border-r border-slate-300 w-[50px] md:w-[60px] text-center">Kol</th>
-            <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-amber-200 w-[110px] md:w-[140px] text-right bg-amber-50 text-amber-800">Tunggakan Pokok</th>
-            <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-orange-200 w-[110px] md:w-[140px] text-right bg-orange-50 text-orange-800">Tunggakan Bunga</th>
-            <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-red-200 w-[100px] md:w-[130px] text-right bg-red-50 text-red-800">Totung</th>
-            <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-green-200 w-[150px] md:w-[190px] text-right bg-green-50 text-green-800">Total Bayar</th>
-            <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-indigo-200 w-[110px] md:w-[140px] text-center bg-indigo-50 text-indigo-800">Tgl Transaksi</th>
-            <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[110px] md:w-[140px] text-right">Tabungan</th>
-        </tr>
-    `;
+    const cells = [
+        ['No Rekening / Nama Nasabah', 'mob-detail-identity text-left w-[190px] md:w-[250px]'],
+        ['Alamat', 'w-[180px] md:w-[250px] text-left'],
+        ['No HP', 'w-[110px] md:w-[130px] text-left'],
+        ['AO', 'w-[160px] md:w-[190px] text-left'],
+        ['Kankas', 'w-[120px] md:w-[150px] text-left'],
+        ['Tgl Realisasi', 'w-[110px] md:w-[140px] text-center'],
+        ['Tgl Jatuh Tempo', 'w-[110px] md:w-[140px] text-center'],
+        ['Plafond', 'w-[110px] md:w-[140px] text-right'],
+        [getTipeSaldoLabelMob(), 'w-[110px] md:w-[140px] text-right'],
+        ['Kol', 'w-[50px] md:w-[60px] text-center'],
+        ['Tunggakan P/B/Total', 'w-[155px] md:w-[190px] text-right'],
+        ['Total Bayar / Tgl Transaksi', 'w-[170px] md:w-[210px] text-right'],
+    ];
+    mHead.innerHTML = `<tr>${cells.map(([label, extra]) => `
+        <th class="mob-detail-th ${extra}">${escapeHtmlMob(label)}</th>`).join('')}
+    </tr>`;
 }
 
+function syncMobDetailAoOptions() {
+    const toolbarFilters = document.getElementById('mobDetailToolbarFilters');
+    const wrap = document.getElementById('mobDetailAoWrap');
+    const target = document.getElementById('mobDetailAo');
+    const source = document.getElementById('opt_ao_main');
+    const available = document.getElementById('opt_area')?.value !== 'ALL'
+        && source && !source.disabled && source.options.length > 1;
+
+    wrap?.classList.toggle('hidden', !available);
+    toolbarFilters?.classList.toggle('hidden', !available);
+    if (!available || !target) return;
+
+    target.replaceChildren(...Array.from(source.options, option => new Option(option.textContent, option.value)));
+    target.value = detailParamsMob.kode_ao || source.value || 'ALL';
+    if (!Array.from(target.options).some(option => option.value === target.value)) target.value = 'ALL';
+}
+
+document.getElementById('mobDetailAo')?.addEventListener('change', event => {
+    if (event.target.value === 'ALL') delete detailParamsMob.kode_ao;
+    else detailParamsMob.kode_ao = event.target.value;
+    detailPageMob = 1;
+    fetchDetailMob();
+});
+
 window.filterTableDetail = function() {
-    const filter = document.getElementById("search_nasabah").value.toLowerCase();
+    const filter = document.getElementById("search_nasabah").value.trim().toLowerCase();
     const trs = document.getElementById("bodyModalDetail").getElementsByTagName("tr");
     for (let i = 0; i < trs.length; i++) {
-        const tdName = trs[i].getElementsByTagName("td")[1];
-        if (tdName) {
-            trs[i].style.display = (tdName.textContent || tdName.innerText).toLowerCase().indexOf(filter) > -1 ? "" : "none";
-        }
+        trs[i].style.display = !filter || (trs[i].dataset.search || '').includes(filter) ? "" : "none";
     }
 }
 
 async function fetchDetailMob(){
-    const loader = document.getElementById('loadingModal');
     const tbody  = document.getElementById('bodyModalDetail');
-    
-    loader.classList.remove('hidden');
-    tbody.innerHTML = '';
+
+    tbody.setAttribute('aria-busy', 'true');
+    tbody.innerHTML = renderMobDetailSkeleton();
 
     try {
         const payload = { ...detailParamsMob, hitung_berdasarkan: getTipeSaldoMob(), page: detailPageMob };
@@ -405,45 +448,98 @@ async function fetchDetailMob(){
         
         if(json.status !== 200) throw new Error(json.message);
 
+        mobCanExportDetail = Boolean(json.data?.permissions?.can_export_detail);
+        syncMobExportPermissionUi();
+        renderModalHeaderMigrasi();
+
         const list = json.data?.data || [];
         const totalRecords = json.data?.total_records || 0;
         const totalPages   = json.data?.total_pages || 1;
 
         if(list.length === 0){
-            tbody.innerHTML = `<tr><td colspan="16" class="py-20 text-center text-slate-400 italic text-[10px] md:text-sm">Tidak ada data detail.</td></tr>`;
+            tbody.innerHTML = `<tr class="mob-detail-state-row"><td colspan="${mobDetailColumnCount()}" class="mob-detail-state">Tidak ada data detail.</td></tr>`;
             return;
         }
 
         let html = '';
         list.forEach(row => {
-            let alamatPendek = row.alamat && row.alamat.length > 25 ? row.alamat.substring(0, 25) + '...' : (row.alamat||'-');
+            const alamat = String(row.alamat || '-');
+            const alamatPendek = alamat.length > 40 ? `${alamat.substring(0, 40)}...` : alamat;
             const tglTransaksi = row.tgl_trans || row.tgl_transaksi || '-';
+            const searchable = `${row.no_rekening || ''} ${row.nama_nasabah || ''}`.toLowerCase();
+            const bucketCard = row.bucket_label || detailParamsMob.bucket_label || '-';
+            const branchCard = row.nama_kankas || row.kode_cabang || '-';
+            const hasPayment = Number(row.transaksi || 0) > 0 || tglTransaksi !== '-';
+            const paymentNote = hasPayment
+                ? `<p class="mob-debtor-card__payment">Bayar ${fmt(row.transaksi)} · P ${fmt(row.total_pokok)} / B ${fmt(row.total_bunga)} · ${escapeHtmlMob(tglTransaksi)}</p>`
+                : '';
+            const mobileCard = `
+                <article class="mob-debtor-card">
+                    <header class="mob-debtor-card__head">
+                        <div class="mob-debtor-card__identity">
+                            <strong>${escapeHtmlMob(row.nama_nasabah || '-')}</strong>
+                            <span>${escapeHtmlMob(row.no_rekening || '-')}</span>
+                        </div>
+                        <span class="mob-debtor-card__bucket">Bucket ${escapeHtmlMob(bucketCard)}</span>
+                    </header>
+                    <p class="mob-debtor-card__address" title="${escapeHtmlMob(alamat)}">${escapeHtmlMob(alamat)}</p>
+                    <p class="mob-debtor-card__dates">Realisasi ${escapeHtmlMob(row.tgl_realisasi || '-')} <span>·</span> Jatuh tempo ${escapeHtmlMob(row.tgl_jatuh_tempo || '-')}</p>
+                    <div class="mob-debtor-card__grid">
+                        <div class="mob-debtor-card__metric">
+                            <span class="mob-debtor-card__label">${escapeHtmlMob(getTipeSaldoLabelMob())} Current</span>
+                            <strong class="mob-debtor-card__value">${fmt(row.os)}</strong>
+                            <small>Plafond ${fmt(row.plafond)}</small>
+                        </div>
+                        <div class="mob-debtor-card__metric">
+                            <span class="mob-debtor-card__label">AO Kredit</span>
+                            <strong class="mob-debtor-card__value">${escapeHtmlMob(row.nama_ao || '-')}</strong>
+                        </div>
+                        <div class="mob-debtor-card__metric">
+                            <span class="mob-debtor-card__label">Kolektibilitas</span>
+                            <strong class="mob-debtor-card__value">${escapeHtmlMob(row.kolektibilitas || '-')}</strong>
+                        </div>
+                        <div class="mob-debtor-card__metric">
+                            <span class="mob-debtor-card__label">Hari Menunggak</span>
+                            <strong class="mob-debtor-card__value">${fmt(row.hari_menunggak)}</strong>
+                        </div>
+                        <div class="mob-debtor-card__metric mob-debtor-card__metric--wide">
+                            <span class="mob-debtor-card__label">Tunggakan Pokok / Bunga / Total</span>
+                            <strong class="mob-debtor-card__value">${fmt(row.totung)}</strong>
+                            <small>Pokok ${fmt(row.tunggakan_pokok)} · Bunga ${fmt(row.tunggakan_bunga)}</small>
+                        </div>
+                    </div>
+                    ${paymentNote}
+                    <footer class="mob-debtor-card__footer">
+                        <span>No HP: ${escapeHtmlMob(row.no_hp || '-')}</span>
+                        <span>Kankas: ${escapeHtmlMob(branchCard)}</span>
+                    </footer>
+                </article>`;
 
             html += `
-                <tr class="hover:bg-slate-50 border-b border-slate-100 transition h-[40px] md:h-[48px] group">
-                    <td class="mod-td-rek hidden md:table-cell px-2 md:px-3 py-1.5 md:py-2 font-mono text-[9.5px] md:text-[11px] text-slate-500 border-r border-slate-100">${row.no_rekening}</td>
-                    <td class="mod-td-nas px-2 md:px-4 py-1.5 md:py-2 font-bold text-[9.5px] md:text-[11px] text-slate-700 truncate border-r border-slate-100" title="${row.nama_nasabah}">${row.nama_nasabah}</td>
-                    <td class="px-2 md:px-4 py-1.5 md:py-2 text-slate-500 text-[9.5px] md:text-[11px] border-r border-slate-100 whitespace-nowrap text-center" title="${row.alamat}">${alamatPendek}</td>
-                    <td class="px-2 md:px-3 py-1.5 md:py-2 text-center font-mono text-slate-700 text-[9px] md:text-[11px] border-r border-slate-100">${row.no_hp||'-'}</td>
-                    <td class="px-2 md:px-3 py-1.5 md:py-2 text-center font-mono text-[9px] md:text-[11px] text-slate-500 border-r border-slate-100 truncate max-w-[100px]" title="${row.nama_ao}">${row.nama_ao||'-'}</td>
-                    <td class="px-2 md:px-3 py-1.5 md:py-2 text-center font-mono text-[9px] md:text-[11px] text-slate-500 border-r border-slate-100 truncate max-w-[100px]" title="${row.nama_kankas}">${row.nama_kankas||'-'}</td>
-                    <td class="px-2 md:px-4 py-1.5 md:py-2 text-center font-mono text-[9.5px] md:text-[11px] text-blue-700 bg-blue-50/30 border-r border-blue-100">${row.tgl_realisasi}</td>
-                    <td class="px-2 md:px-4 py-1.5 md:py-2 text-right font-medium text-[9.5px] md:text-[12px] text-slate-500 border-r border-slate-100">${fmt(row.plafond)}</td>
-                    <td class="px-2 md:px-4 py-1.5 md:py-2 text-right font-mono font-bold text-[9.5px] md:text-[13px] text-blue-700 border-r border-slate-100 bg-slate-50/50">${fmt(row.os)}</td>
-                    <td class="px-2 md:px-3 py-1.5 md:py-2 text-center font-bold text-[9.5px] md:text-sm text-slate-600 border-r border-slate-100">${row.kolektibilitas||'-'}</td>
-                    <td class="px-2 md:px-4 py-1.5 md:py-2 text-right font-mono font-bold text-[9.5px] md:text-sm text-amber-700 bg-amber-50/30 border-r border-amber-100">${fmt(row.tunggakan_pokok)}</td>
-                    <td class="px-2 md:px-4 py-1.5 md:py-2 text-right font-mono font-bold text-[9.5px] md:text-sm text-orange-700 bg-orange-50/30 border-r border-orange-100">${fmt(row.tunggakan_bunga)}</td>
-                    <td class="px-2 md:px-4 py-1.5 md:py-2 text-right font-mono font-bold text-[9.5px] md:text-sm text-red-600 bg-red-50/30 border-r border-red-100">${fmt(row.totung)}</td>
-                    <td class="px-2 md:px-4 py-1.5 md:py-2 text-right bg-green-50/30 border-r border-green-100">
-                        <div class="font-mono font-bold text-[9.5px] md:text-[12px] text-green-700">${fmt(row.transaksi)}</div>
-                        <div class="text-[8px] md:text-[10px] font-normal leading-tight whitespace-nowrap">
-                            <span class="text-emerald-700">P: ${fmt(row.total_pokok)}</span>
-                            <span class="text-slate-400"> | </span>
-                            <span class="text-amber-700">B: ${fmt(row.total_bunga)}</span>
-                        </div>
+                <tr class="mob-detail-row" data-search="${escapeHtmlMob(searchable)}">
+                    <td class="mob-detail-identity" data-label="No Rekening / Nama Nasabah" title="${escapeHtmlMob(row.nama_nasabah)}">
+                        <strong>${escapeHtmlMob(row.nama_nasabah)}</strong>
+                        <small>${escapeHtmlMob(row.no_rekening || '-')}</small>
                     </td>
-                    <td class="px-2 md:px-4 py-1.5 md:py-2 text-center font-mono text-[9.5px] md:text-[11px] text-indigo-700 bg-indigo-50/30 border-r border-indigo-100">${tglTransaksi}</td>
-                    <td class="px-2 md:px-4 py-1.5 md:py-2 text-right font-mono font-bold text-[9.5px] md:text-[12px] text-emerald-600 bg-emerald-50/10 border-r border-slate-100">${fmt(row.tabungan)}</td>
+                    <td class="mob-detail-address text-left" data-label="Alamat" title="${escapeHtmlMob(alamat)}">${escapeHtmlMob(alamatPendek)}</td>
+                    <td class="text-left font-mono" data-label="No HP">${escapeHtmlMob(row.no_hp || '-')}</td>
+                    <td class="text-left truncate" data-label="AO" title="${escapeHtmlMob(row.nama_ao)}">${escapeHtmlMob(row.nama_ao || '-')}</td>
+                    <td class="text-left truncate" data-label="Kankas" title="${escapeHtmlMob(row.nama_kankas)}">${escapeHtmlMob(row.nama_kankas || '-')}</td>
+                    <td class="text-center font-mono" data-label="Tgl Realisasi">${escapeHtmlMob(row.tgl_realisasi || '-')}</td>
+                    <td class="text-center font-mono" data-label="Tgl Jatuh Tempo">${escapeHtmlMob(row.tgl_jatuh_tempo || '-')}</td>
+                    <td class="text-right" data-label="Plafond">${fmt(row.plafond)}</td>
+                    <td class="text-right font-mono font-bold" data-label="${escapeHtmlMob(getTipeSaldoLabelMob())}">${fmt(row.os)}</td>
+                    <td class="text-center font-bold" data-label="Kol">${escapeHtmlMob(row.kolektibilitas || '-')}</td>
+                    <td class="text-right font-mono mob-arrears-cell" data-label="Tunggakan Pokok / Bunga / Total">
+                        <strong>${fmt(row.totung)}</strong>
+                        <small>P ${fmt(row.tunggakan_pokok)} | B ${fmt(row.tunggakan_bunga)}</small>
+                    </td>
+                    <td class="text-right font-mono mob-payment-cell" data-label="Total Bayar / Tgl Transaksi">
+                        <strong>${fmt(row.transaksi)}</strong>
+                        <small>P ${fmt(row.total_pokok)} | B ${fmt(row.total_bunga)}</small>
+                        <small>Tgl: ${escapeHtmlMob(tglTransaksi)}</small>
+                    </td>
+                    <td class="mob-detail-card-cell" colspan="${mobDetailColumnCount()}">${mobileCard}</td>
                 </tr>`;
         });
         tbody.innerHTML = html;
@@ -454,81 +550,126 @@ async function fetchDetailMob(){
         filterTableDetail();
 
     } catch(e){
-        tbody.innerHTML = `<tr><td colspan="16" class="py-16 text-center text-red-500 font-bold uppercase tracking-widest">Gagal mengambil detail.</td></tr>`;
-    } finally { loader.classList.add('hidden'); }
+        tbody.innerHTML = `<tr class="mob-detail-state-row"><td colspan="${mobDetailColumnCount()}" class="mob-detail-state is-error">Gagal mengambil detail.</td></tr>`;
+    } finally { tbody.setAttribute('aria-busy', 'false'); }
 }
 
 window.changePageDetailMob = function(step) { detailPageMob += step; fetchDetailMob(); }
 
+function mobTsvCell(value) {
+    return String(value ?? '').replace(/[\t\r\n]+/g, ' ').trim();
+}
+
+async function fetchAllMobDetailForExport(payload) {
+    const limit = 10000;
+    let page = 1;
+    let totalPages = 1;
+    const rows = [];
+
+    do {
+        const res = await apiCall(API_URL, {
+            method: 'POST',
+            headers: {'Content-Type':'application/json'},
+            body: JSON.stringify({ ...payload, export_action: 'detail', page, limit })
+        });
+        const json = await res.json();
+        if (json.status !== 200) throw new Error(json.message || 'Gagal mengambil data detail');
+        rows.push(...(json.data?.data || []));
+        totalPages = Math.max(1, Number(json.data?.total_pages || 1));
+        page += 1;
+    } while (page <= totalPages);
+
+    return rows;
+}
+
+function downloadMobTsv(headers, rows, filename) {
+    const content = [headers, ...rows].map(row => row.map(mobTsvCell).join('\t')).join('\r\n');
+    const blob = new Blob(['\ufeff', content], { type: 'application/vnd.ms-excel;charset=utf-8' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    window.URL.revokeObjectURL(url);
+}
+
 window.exportExcelDetailMob = async function() {
-    const btn = event.target.closest('button'); const txt = btn.innerHTML;
-    btn.innerHTML = `...`; btn.disabled = true;
+    const btn = document.getElementById('btnExportDetailMob');
+    if (!mobCanExportDetail) return alert('Anda tidak memiliki izin untuk mengekspor detail MOB.');
+    if (!btn) return;
+    btn.disabled = true;
+    btn.setAttribute('aria-busy', 'true');
 
     try {
-        const payload = { ...detailParamsMob, hitung_berdasarkan: getTipeSaldoMob(), page: 1, limit: 10000 };
-        const res = await apiCall(API_URL, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
-        const json = await res.json();
-        const rows = json.data?.data || [];
-        
-        if(rows.length === 0) return alert("Tidak ada data");
+        const rows = await fetchAllMobDetailForExport({ ...detailParamsMob, hitung_berdasarkan: getTipeSaldoMob() });
+        if (rows.length === 0) return alert('Tidak ada data.');
 
-        const saldoLabel = getTipeSaldoLabelMob();
-        let csv = `No Rekening\tNama Nasabah\tAO\tKankas\tTgl Realisasi\tPlafond\t${saldoLabel}\tKol\tTunggakan Pokok\tTunggakan Bunga\tTotung\tTotal Bayar\tPokok Bayar\tBunga Bayar\tTgl Transaksi\tTabungan\n`;
-        rows.forEach(x => {
-            csv += `'${x.no_rekening}\t${x.nama_nasabah}\t${x.nama_ao||''}\t${x.nama_kankas||''}\t${x.tgl_realisasi}\t${Math.round(x.plafond)}\t${Math.round(x.os)}\t${x.kolektibilitas||''}\t${Math.round(x.tunggakan_pokok||0)}\t${Math.round(x.tunggakan_bunga||0)}\t${Math.round(x.totung)}\t${Math.round(x.transaksi)}\t${Math.round(x.total_pokok||0)}\t${Math.round(x.total_bunga||0)}\t${x.tgl_trans || x.tgl_transaksi || ''}\t${Math.round(x.tabungan)}\n`;
+        const headers = [
+            'No Rekening', 'Nama Nasabah', 'Alamat', 'No HP', 'AO', 'Kankas', 'Tgl Realisasi', 'Tgl Jatuh Tempo', 'Plafond',
+            getTipeSaldoLabelMob(), 'Kol', 'Tunggakan Pokok / Bunga / Total',
+            'Status Tabungan', 'Total Bayar', 'Pokok Bayar', 'Bunga Bayar', 'Tgl Transaksi'
+        ];
+
+        const exportRows = rows.map(row => {
+            const cells = [
+                `'${row.no_rekening || ''}`, row.nama_nasabah, row.alamat, row.no_hp, row.nama_ao, row.nama_kankas,
+                row.tgl_realisasi, row.tgl_jatuh_tempo, Math.round(Number(row.plafond || 0)), Math.round(Number(row.os || 0)),
+                row.kolektibilitas,
+                `Total ${Math.round(Number(row.totung || 0))} | Pokok ${Math.round(Number(row.tunggakan_pokok || 0))} | Bunga ${Math.round(Number(row.tunggakan_bunga || 0))}`,
+                row.status_tabungan || '',
+                Math.round(Number(row.transaksi || 0)), Math.round(Number(row.total_pokok || 0)),
+                Math.round(Number(row.total_bunga || 0)), row.tgl_trans || row.tgl_transaksi
+            ];
+            return cells;
         });
-
-        const blob = new Blob([csv], { type: 'application/vnd.ms-excel' });
-        const a = document.createElement('a'); a.href = window.URL.createObjectURL(blob);
-        a.download = `Detail_MOB_FPD_${detailParamsMob.bulan_realisasi}_Bucket_${detailParamsMob.bucket_label}.xls`; a.click();
-    } catch(e) { alert("Gagal export data."); } finally { btn.innerHTML = txt; btn.disabled = false; }
+        const bucket = String(detailParamsMob.bucket_label || '').replace(/[^a-z0-9_-]+/gi, '_');
+        downloadMobTsv(headers, exportRows, `Detail_MOB_FPD_${detailParamsMob.bulan_realisasi}_Bucket_${bucket}.xls`);
+    } catch(e) {
+        alert(e.message || 'Gagal export data.');
+    } finally {
+        btn.removeAttribute('aria-busy');
+        btn.disabled = !mobCanExportDetail;
+    }
 }
 
 window.exportExcelNominatifMob = async function() {
     const harian = document.getElementById('harian_date_mob').value;
+    if (!mobCanExportDetail) return alert('Anda tidak memiliki izin untuk mengekspor detail MOB.');
     const btn = document.querySelector('#mobExportWrap button');
     const oldHtml = btn ? btn.innerHTML : '';
-    if (btn) { btn.innerHTML = `...`; btn.disabled = true; }
+    if (btn) { btn.innerHTML = '...'; btn.disabled = true; }
 
     try {
         const payload = {
-            type: "detail_mob_debitur",
+            type: 'detail_mob_debitur',
             harian_date: harian,
-            bulan_realisasi: "ALL",
-            bucket_label: "ALL",
-            page: 1,
-            limit: 50000,
+            bulan_realisasi: 'ALL',
+            bucket_label: 'ALL',
             export_all: true,
             hitung_berdasarkan: getTipeSaldoMob(),
             ...getActiveMobFilterPayload()
         };
+        const rows = await fetchAllMobDetailForExport(payload);
+        if (rows.length === 0) return alert('Tidak ada data nominatif untuk didownload.');
 
-        const res = await apiCall(API_URL, {
-            method: 'POST',
-            headers: {'Content-Type':'application/json'},
-            body: JSON.stringify(payload)
+        const headers = [
+            'No Rekening', 'Nama Nasabah', 'AO', 'Kankas', 'Bulan Realisasi', 'Bucket', 'Tgl Realisasi', 'Tgl Jatuh Tempo', 'Plafond',
+            getTipeSaldoLabelMob(), 'Kol', 'DPD', 'Total Tunggakan', 'Status Tabungan', 'Total Bayar'
+        ];
+
+        const exportRows = rows.map(row => {
+            const cells = [
+                `'${row.no_rekening || ''}`, row.nama_nasabah, row.nama_ao, row.nama_kankas,
+                row.bulan_realisasi || String(row.tgl_realisasi || '').substring(0, 7), row.bucket_label,
+                row.tgl_realisasi, row.tgl_jatuh_tempo, Math.round(Number(row.plafond || 0)), Math.round(Number(row.os || 0)),
+                row.kolektibilitas, Number(row.hari_menunggak || 0), Math.round(Number(row.totung || 0)),
+                row.status_tabungan || '', Math.round(Number(row.transaksi || 0))
+            ];
+            return cells;
         });
-        const json = await res.json();
-        if(json.status !== 200) throw new Error(json.message || 'Gagal mengambil data nominatif');
-
-        const rows = json.data?.data || [];
-        if(rows.length === 0) return alert("Tidak ada data nominatif untuk didownload.");
-
-        const saldoLabel = getTipeSaldoLabelMob();
-        let csv = `No Rekening\tNama Nasabah\tAO\tKankas\tBulan Realisasi\tBucket\tTgl Realisasi\tPlafond\t${saldoLabel}\tKol\tDPD\tTot Tunggakan\tTotal Bayar\tTabungan\tStatus Tabungan\n`;
-        rows.forEach(x => {
-            const bulan = x.bulan_realisasi || (x.tgl_realisasi ? String(x.tgl_realisasi).substring(0, 7) : '');
-            const bucket = x.bucket_label || '';
-            csv += `'${x.no_rekening}\t${x.nama_nasabah}\t${x.nama_ao||''}\t${x.nama_kankas||''}\t${bulan}\t${bucket}\t${x.tgl_realisasi}\t${Math.round(x.plafond)}\t${Math.round(x.os)}\t${x.kolektibilitas||''}\t${x.hari_menunggak||0}\t${Math.round(x.totung)}\t${Math.round(x.transaksi)}\t${Math.round(x.tabungan)}\t${x.status_tabungan||''}\n`;
-        });
-
-        const blob = new Blob([csv], { type: 'application/vnd.ms-excel' });
-        const a = document.createElement('a');
-        a.href = window.URL.createObjectURL(blob);
-        a.download = `Nominatif_MOB_FPD_${harian}.xls`;
-        a.click();
+        downloadMobTsv(headers, exportRows, `Nominatif_MOB_FPD_${harian}.xls`);
     } catch(e) {
-        alert(e.message || "Gagal export nominatif.");
+        alert(e.message || 'Gagal export nominatif.');
     } finally {
         if (btn) { btn.innerHTML = oldHtml; btn.disabled = false; }
     }

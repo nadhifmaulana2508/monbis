@@ -606,13 +606,13 @@ function rbacEmptyPermission(): array
 
 function rbacSavingsFeatureKeys(): array
 {
-    return ['page:migrasi_bucket_sc', 'page:rekap_rr', 'page:migrasi_kolek', 'page:search_debitur', 'page:cs_call', 'page:recom_pipelane'];
+    return ['page:migrasi_bucket_sc', 'page:rekap_rr', 'page:migrasi_kolek', 'page:mob', 'page:search_debitur', 'page:cs_call', 'page:recom_pipelane'];
 }
 
 function rbacApplyReportExportRollout(array &$permissionMap): void
 {
     // Rekap dan detail dibuka sementara bagi pengguna yang sudah punya akses menu.
-    foreach (['page:migrasi_bucket_sc', 'page:rekap_rr', 'page:migrasi_kolek'] as $featureKey) {
+    foreach (['page:migrasi_bucket_sc', 'page:rekap_rr', 'page:migrasi_kolek', 'page:mob'] as $featureKey) {
         if (!isset($permissionMap[$featureKey])) {
             continue;
         }
@@ -675,7 +675,7 @@ function rbacEffectivePermissions(PDO $pdo, array $user): array
             $divisionSavings = $pdo->prepare("SELECT m.feature_key, jp.can_view_savings
                 FROM rbac_jabatan_permission jp
                 INNER JOIN rbac_menu m ON m.id = jp.menu_id AND m.is_active = 1
-                WHERE jp.is_active = 1 AND m.feature_key IN ('page:migrasi_bucket_sc', 'page:rekap_rr', 'page:migrasi_kolek', 'page:search_debitur', 'page:cs_call', 'page:recom_pipelane')
+                WHERE jp.is_active = 1 AND m.feature_key IN ('page:migrasi_bucket_sc', 'page:rekap_rr', 'page:migrasi_kolek', 'page:mob', 'page:search_debitur', 'page:cs_call', 'page:recom_pipelane')
                   AND jp.unit_kerja = :unit AND jp.job_position = '' AND jp.group_jabatan = ''
                   AND (jp.kode_kantor = '*' OR jp.kode_kantor = :office)
                 ORDER BY (jp.kode_kantor = :office_exact) ASC");
@@ -686,7 +686,7 @@ function rbacEffectivePermissions(PDO $pdo, array $user): array
             $jobSavings = $pdo->prepare("SELECT m.feature_key, jp.can_view_savings
                 FROM rbac_jabatan_permission jp
                 INNER JOIN rbac_menu m ON m.id = jp.menu_id AND m.is_active = 1
-                WHERE jp.is_active = 1 AND m.feature_key IN ('page:migrasi_bucket_sc', 'page:rekap_rr', 'page:migrasi_kolek', 'page:search_debitur', 'page:cs_call', 'page:recom_pipelane')
+                WHERE jp.is_active = 1 AND m.feature_key IN ('page:migrasi_bucket_sc', 'page:rekap_rr', 'page:migrasi_kolek', 'page:mob', 'page:search_debitur', 'page:cs_call', 'page:recom_pipelane')
                   AND jp.unit_kerja = '' AND jp.job_position = :job
                   AND (jp.group_jabatan = :job_group OR jp.group_jabatan = '')
                   AND (jp.kode_kantor = '*' OR jp.kode_kantor = :office)
@@ -1132,7 +1132,7 @@ function rbacSaveRole(PDO $pdo, array $input, array $actor): void
     $savingsAllowed = array_fill_keys($savingsKeys, true);
     $savingsWritableKeys = $isDivision
         ? rbacSavingsFeatureKeys()
-        : ['page:migrasi_bucket_sc', 'page:rekap_rr', 'page:migrasi_kolek', 'page:recom_pipelane'];
+        : ['page:migrasi_bucket_sc', 'page:rekap_rr', 'page:migrasi_kolek', 'page:mob', 'page:recom_pipelane'];
     $actorId = rbacNormalizeEmployeeId($actor['employee_id'] ?? '');
 
     $pdo->beginTransaction();
@@ -1234,7 +1234,7 @@ function rbacSaveUsers(PDO $pdo, array $input, array $actor): void
     $exportAllowed = array_fill_keys($exportKeys, true);
     $detailExportAllowed = array_fill_keys($detailExportKeys, true);
     $savingsAllowed = array_fill_keys($savingsKeys, true);
-    $savingsWritableKeys = ['page:migrasi_bucket_sc', 'page:rekap_rr', 'page:migrasi_kolek', 'page:recom_pipelane'];
+    $savingsWritableKeys = ['page:migrasi_bucket_sc', 'page:rekap_rr', 'page:migrasi_kolek', 'page:mob', 'page:recom_pipelane'];
     $actorId = rbacNormalizeEmployeeId($actor['employee_id'] ?? '');
 
     $pdo->beginTransaction();

@@ -411,7 +411,7 @@ main:has(> #csCallPage){display:flex;flex-direction:column;min-height:0;padding:
   const API = './api/cs_call/';
   const KODE_API = './api/kode/';
   const DATE_API = './api/date/';
-  const state = { page: 1, pages: 1, total: 0, rows: [], view: 'detail', current: null, offices: [], canViewSavings: false, drillReturn: null, summaryTarget: false };
+  const state = { page: 1, pages: 1, total: 0, rows: [], view: 'detail', current: null, offices: [], drillReturn: null, summaryTarget: false };
   let callEvidenceFile = null;
   let callEvidenceUrl = '';
   const el = id => document.getElementById(id);
@@ -451,8 +451,8 @@ main:has(> #csCallPage){display:flex;flex-direction:column;min-height:0;padding:
   const paymentLabels = {PAID_ON_TIME:'Sudah bayar sesuai tanggal angsuran',PAID_LATE:'Bayar lewat tanggal angsuran',PARTIAL:'Bayar, masih kurang',UNPAID:'Belum bayar'};
   const prospectLabels = {CANDIDATE:'Pinjaman closing lunas; tidak ada kredit aktif pada CIF',OTHER_CREDIT_ACTIVE:'Pinjaman closing lunas; CIF masih memiliki kredit aktif',LOAN_NOT_PAID:'Pinjaman closing masih berjalan',LOAN_BALANCE_UNKNOWN:'Saldo actual belum tersedia',CIF_MISSING:'Belum bisa dinilai · CIF tidak tersedia',CLOSING_NO_BALANCE:'Saldo closing nol'};
   const contactLabels = {CONTACTABLE:'Aktif dan dapat dihubungi',INACTIVE:'Nomor tidak aktif',WRONG:'Nomor salah',NO_PHONE:'Tidak memiliki nomor',UNREACHABLE:'Tidak dapat dihubungi'};
-  async function post(type, payload={}) {
-    const response = await fetch(API,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({type,...payload})});
+  async function post(type, payload={}, options={}) {
+    const response = await fetch(API,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({type,...payload}),signal:options.signal});
     const result = await response.json().catch(()=>({}));
     if(!response.ok || Number(result.status)>=400) throw new Error(result.message || 'Permintaan gagal.');
     return result.data;
@@ -509,7 +509,7 @@ main:has(> #csCallPage){display:flex;flex-direction:column;min-height:0;padding:
   }
   function dueText(row){if(!row.monthly_due_date)return '-';const days=Number(row.days_to_due);let sub='';if(Number.isFinite(days)){if(days>0)sub=`${days} hari lagi`;else if(days<0){const months=Math.floor(Math.abs(days)/30);sub=`Lewat ${months?`${months} bulan`:`${Math.abs(days)} hari`}`;}else sub='Jatuh tempo hari ini';}return `<strong>${esc(dateText(row.monthly_due_date))}</strong><small class="cs-call-sub">${esc(sub)}</small>`}
   function savingsLabel(status){return ({SUFFICIENT:'Saldo cukup',INSUFFICIENT:'Saldo kurang',UNAVAILABLE:'Tabungan tidak terhubung'})[status]||'Saldo belum diketahui'}
-  function savingsCell(row){const status=row.saldo_tabungan_status||'UNAVAILABLE',tone=status==='SUFFICIENT'?'is-sufficient':status==='INSUFFICIENT'?'is-insufficient':'';return `${state.canViewSavings?`<strong class="cs-call-money">${actualMoney(row.saldo_tabungan)}</strong>`:''}<span class="cs-call-savings-status ${tone}">${savingsLabel(status)}</span>`}
+  function savingsCell(row){const status=row.saldo_tabungan_status||'UNAVAILABLE',tone=status==='SUFFICIENT'?'is-sufficient':status==='INSUFFICIENT'?'is-insufficient':'';return `<span class="cs-call-savings-status ${tone}">${savingsLabel(status)}</span>`}
   function statusCell(row){
     const paymentStatus=row.payment_status||'UNPAID';
     const followup=labels[row.followup_status]||row.followup_status||'Belum dicatat';
@@ -523,7 +523,7 @@ main:has(> #csCallPage){display:flex;flex-direction:column;min-height:0;padding:
   }
   function renderTable(){
     const head=el('csCallHead'),body=el('csCallBody');
-    if(head)head.innerHTML='<tr><th>Debitur / Rekening</th><th>Alamat</th><th>Kankas / AO</th><th>Produk</th><th>JT Aktual</th><th>Baki Debet</th><th>Hari Menunggak</th><th>Tunggakan P / B</th><th>Kolek</th><th>Kebutuhan bayar</th><th>Tabungan</th><th>Bayar sejak closing</th><th>Komitmen terakhir</th><th>Status Pembayaran / Follow-up</th><th>Aksi</th></tr>';
+    if(head)head.innerHTML='<tr><th>Debitur / Rekening</th><th>Alamat</th><th>Kankas / AO</th><th>Produk</th><th>JT Aktual</th><th>Baki Debet</th><th>Hari Menunggak</th><th>Tunggakan P / B</th><th>Kolek</th><th>Kebutuhan bayar</th><th>Status Tabungan</th><th>Bayar sejak closing</th><th>Komitmen terakhir</th><th>Status Pembayaran / Follow-up</th><th>Aksi</th></tr>';
     if(!body)return;
     if(!state.rows.length){body.innerHTML='<tr><td colspan="15" class="cs-call-empty">Tidak ada rekening untuk pilihan filter ini.</td></tr>';return;}
     body.innerHTML=state.rows.map((r,i)=>`<tr>
@@ -546,14 +546,15 @@ main:has(> #csCallPage){display:flex;flex-direction:column;min-height:0;padding:
   }
   async function loadList(){
     setLoading(true);el('csCallBody').innerHTML='<tr><td colspan="15" class="cs-call-empty">Memuat rekening...</td></tr>';
-    try{const data=await post('list',filters());state.canViewSavings=data.permissions?.can_view_savings===true||Number(data.permissions?.can_view_savings)===1;state.rows=data.rows||[];state.total=Number(data.total)||0;state.pages=Number(data.total_pages)||1;renderTable();el('csCallPageInfo').textContent=`Hal ${state.page} / ${state.pages} · ${nf(state.total)} rekening`;el('csCallPrev').disabled=state.page<=1;el('csCallNext').disabled=state.page>=state.pages;}
+    try{const data=await post('list',filters());state.rows=data.rows||[];state.total=Number(data.total)||0;state.pages=Number(data.total_pages)||1;renderTable();el('csCallPageInfo').textContent=`Hal ${state.page} / ${state.pages} · ${nf(state.total)} rekening`;el('csCallPrev').disabled=state.page<=1;el('csCallNext').disabled=state.page>=state.pages;}
     catch(error){state.rows=[];el('csCallBody').innerHTML=`<tr><td colspan="15" class="cs-call-empty">${esc(error.message)}</td></tr>`;el('csCallPageInfo').textContent='Data belum dapat dimuat';}
     finally{setLoading(false);}
   }
   async function loadSummary(){
     const summary=el('csCallSummary');summary.innerHTML='<div class="cs-call-recap-note">Memuat rekap...</div>';
+    const controller=new AbortController(),timeout=window.setTimeout(()=>controller.abort(),20000);
     try{
-      const data=await post('summary',{...filters(),status:''});
+      const data=await post('summary',{...filters(),status:''},{signal:controller.signal});
       const branches=data.rows||[];
       if(!branches.length){summary.innerHTML='<div class="cs-call-recap-note">Tidak ada rekening untuk pilihan filter ini.</div>';return;}
       const renderRow=(row,isTotal=false)=>{
@@ -574,7 +575,8 @@ main:has(> #csCallPage){display:flex;flex-direction:column;min-height:0;padding:
       const total=data.total||{};
       summary.insertAdjacentHTML('afterbegin',`<div class="cs-call-summary-strip"><article><span>Rekening target</span><strong>${nf(total.target_noa)}</strong></article><article><span>Target OS actual</span><strong>${money(total.target_os)}</strong></article><article><span>Sudah dihubungi</span><strong>${nf(total.called_noa)}</strong><small>${money(total.called_os)} OS</small></article><article><span>Rekening PTP</span><strong>${nf(total.ptp_noa)}</strong><small>${money(total.nominal_janji)} komitmen</small></article><article><span>Tagihan terpenuhi</span><strong>${nf(total.paid_billed_noa)}</strong><small>${money(total.paid_billed_os)} OS</small></article></div>`);
     }
-    catch(error){summary.innerHTML=`<div class="cs-call-recap-note">Rekap tidak tersedia: ${esc(error.message)}</div>`;}
+    catch(error){const message=error.name==='AbortError'?'Waktu muat rekap habis. Ubah filter atau buka ulang rekap untuk mencoba lagi.':error.message;summary.innerHTML=`<div class="cs-call-recap-note">Rekap tidak tersedia: ${esc(message)}</div>`;}
+    finally{window.clearTimeout(timeout);}
   }
   function refreshCurrentView(){
     const subtitle=el('csCallToolbarSubtitle');
@@ -641,8 +643,9 @@ main:has(> #csCallPage){display:flex;flex-direction:column;min-height:0;padding:
     const host=el('csCallHistoryList');
     if(!state.current||!host)return;
     host.innerHTML='<div class="cs-call-history__empty">Memuat riwayat kontak...</div>';
+    const controller=new AbortController(),timeout=window.setTimeout(()=>controller.abort(),20000);
     try{
-      const data=await post('history',{...filters(),no_rekening:state.current.no_rekening});
+      const data=await post('history',{...filters(),no_rekening:state.current.no_rekening},{signal:controller.signal});
       const rows=data.rows||[];
       if(!rows.length){host.innerHTML='<div class="cs-call-history__empty">Belum ada percobaan kontak pada siklus closing ini.</div>';return;}
       host.innerHTML=rows.map(row=>{
@@ -653,7 +656,8 @@ main:has(> #csCallPage){display:flex;flex-direction:column;min-height:0;padding:
         const evidence=Number(row.has_evidence)===1?`<button type="button" class="cs-call-evidence-link" data-evidence-attempt="${Number(row.id)}">Lihat bukti percakapan</button><div class="cs-call-history__evidence" hidden></div>`:'<small class="cs-call-history__no-evidence">Tidak ada bukti tersimpan.</small>';
         return `<article class="cs-call-history__item"><header><span>${esc(outcome)}</span><time>${esc(attempted)}</time></header><p>Petugas ${esc(row.employee_id||'-')}</p>${promise}${note}${evidence}</article>`;
       }).join('');
-    }catch(error){host.innerHTML=`<div class="cs-call-history__empty">Riwayat belum dapat dimuat: ${esc(error.message)}</div>`;}
+    }catch(error){const message=error.name==='AbortError'?'Waktu muat riwayat habis. Klik tab Riwayat kontak untuk mencoba lagi.':error.message;host.innerHTML=`<div class="cs-call-history__empty">Riwayat belum dapat dimuat: ${esc(message)}</div>`;}
+    finally{window.clearTimeout(timeout);}
   }
   async function toggleCallEvidence(button){
     const article=button.closest('.cs-call-history__item'),host=article?.querySelector('.cs-call-history__evidence');
@@ -673,7 +677,7 @@ main:has(> #csCallPage){display:flex;flex-direction:column;min-height:0;padding:
     el('csCallPhone').value=row.no_telp||'';el('csCallPhone').readOnly=!canUpdate;el('csCallContactStatus').value=row.contact_status||'CONTACTABLE';el('csCallContactStatus').disabled=!canUpdate;el('csCallSavePhone').hidden=!canUpdate;el('csCallOutcomeForm').hidden=!canCreate||!row.can_call;
     const contactHints={INACTIVE:'Nomor ditandai tidak aktif; rekening tidak masuk target call.',WRONG:'Nomor ditandai salah; rekening tidak masuk target call.',NO_PHONE:'Debitur ditandai tidak memiliki nomor; rekening tidak masuk target call.',UNREACHABLE:'Nomor ditandai tidak dapat dihubungi; rekening tidak masuk target call.'};
     el('csCallPhoneHint').textContent=contactHints[row.contact_status]||(row.phone_source==='UPDATED'?'Menggunakan nomor yang diperbarui CS. Perubahan disimpan di telpon_nasabah.':row.no_telp?'Menggunakan nomor dari nominatif.hp; perubahan akan disimpan di telpon_nasabah.':'Nomor nominatif.hp kosong. Masukkan nomor aktif atau pilih status kontak.');
-    const savingsFacts=state.canViewSavings?[['Saldo tabungan',actualMoney(row.saldo_tabungan)],['Status saldo tabungan',savingsLabel(row.saldo_tabungan_status)]]:[['Status saldo tabungan',savingsLabel(row.saldo_tabungan_status)]];
+    const savingsFacts=[['Status saldo tabungan',savingsLabel(row.saldo_tabungan_status)]];
     el('csCallModalFacts').innerHTML=[['JT aktual',dateText(row.monthly_due_date)],['Produk',row.nama_produk_actual||'-'],['Baki debet actual',actualMoney(row.baki_debet_actual)],['Baki debet closing',actualMoney(row.baki_debet_closing)],['Calon prospek',row.prospect_cohort?'Ya · closing L/DP, JT bulan ini':'Tidak'],['Status kontak',contactLabels[row.contact_status]||contactLabels.CONTACTABLE],['Frekuensi call',`${nf(row.call_count_month||0)} dari ${nf(row.call_limit_month||5)} bulan ini`],['Status pinjaman closing',prospectLabels[row.prospect_status]||'Belum dinilai'],['Hari menunggak',actualNumber(row.hari_menunggak_actual)],['Tunggakan pokok',actualMoney(row.tunggakan_pokok_actual)],['Tunggakan bunga',actualMoney(row.tunggakan_bunga_actual)],...savingsFacts,['Kolektibilitas',row.kolektibilitas_actual||'-'],['Alamat',row.alamat_actual||'-'],['Kebutuhan bayar',money(row.kebutuhan_bayar)],['Pembayaran sejak closing',money(row.total_bayar)],['Pokok dibayar',money(row.pokok_bayar)],['Bunga dibayar',money(row.bunga_bayar)],['Tanggal angsuran terakhir',dateText(row.last_payment_date)],['Status pembayaran',paymentLabels[row.payment_status]||row.payment_status],['Status follow-up',labels[row.followup_status]||row.followup_status],['Alasan status call',row.call_reason||'-']].map(([label,value])=>`<div><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`).join('');
     el('csCallPromiseDate').min=el('csCallActual').value;el('csCallPromiseDate').value=el('csCallActual').value;el('csCallPromiseDate').required=false;
     const promiseLimit=remainingPromiseLimit(row),promiseDefault=Math.floor(Math.min(Math.max(0,Number(row.sisa_kebutuhan)||0),promiseLimit));

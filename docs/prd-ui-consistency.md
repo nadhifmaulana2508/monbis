@@ -317,6 +317,8 @@ Gunakan breakpoint project yang sudah tersedia: 640px, 768px, 1024px, dan
 - Mencegah nested scrolling yang tidak perlu.
 - Area scroll vertikal memakai `overscroll-behavior: contain` jika mencegah scroll
   halaman yang tidak sengaja.
+- Scroll horizontal tabel berhenti di batas konten; saat sudah mentok, gestur tidak
+  memantul atau meneruskan scroll ke viewport/ancestor.
 - Scrollbar tipis, kontras secukupnya, dan tetap dapat digunakan.
 
 ## 15. State dan aksesibilitas
@@ -380,6 +382,8 @@ Gunakan breakpoint project yang sudah tersedia: 640px, 768px, 1024px, dan
 - [ ] Teks memakai skala yang sesuai; nilai utama tidak mengecil.
 - [ ] Layout diperiksa pada lebar 375px, 768px, 1024px, dan 1280px.
 - [ ] Tidak ada horizontal overflow di luar wrapper data yang memang perlu scroll.
+- [ ] Scroll horizontal pada wrapper data berhenti di batas awal/akhir tanpa
+      overscroll atau scroll chaining ke halaman.
 - [ ] Select sampai 10 pilihan tetap native; daftar lebih panjang hanya mencari
       setelah ada input dan dapat dipilih dengan keyboard.
 - [ ] Badge, ikon, dan tombol mengikuti aturan ukuran, warna, serta state dokumen.

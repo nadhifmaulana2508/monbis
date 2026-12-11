@@ -2111,6 +2111,47 @@ button.mb-potensi-metric:hover .mb-potensi-metric__value { text-decoration:under
 :root[data-monbis-theme="dark"] .mb-map-metric--cyan { border-color:#155e75; background:#083344; color:#67e8f9; }
 :root[data-monbis-theme="dark"] .mb-map-metric--amber { border-color:#92400e; background:#2a1b0d; color:#fbbf24; }
 :root[data-monbis-theme="dark"] .mb-map-metric--red { border-color:#991b1b; background:#2a1018; color:#fca5a5; }
+
+/* Detail modal: keep search first, then export beside close. */
+.mb-modal--actions-near-close.mb-modal--search-near-close .mb-detail-header {
+  grid-template-columns:minmax(220px,1fr) auto minmax(260px,320px);
+}
+.mb-modal--actions-near-close .mb-detail-close-tools .mb-search {
+  flex:1 1 auto;
+  width:auto;
+  min-width:110px;
+}
+.mb-modal--actions-near-close .mb-detail-close-tools .mb-icon-button {
+  flex:0 0 34px;
+  width:34px;
+  min-width:34px;
+  padding:0;
+}
+@media (min-width:768px) and (max-width:1100px) {
+  .mb-modal--actions-near-close.mb-modal--search-near-close .mb-detail-header {
+    grid-template-columns:minmax(0,1fr) minmax(260px,320px);
+    grid-template-areas:"heading close" "toolbar toolbar";
+  }
+  .mb-modal--actions-near-close .mb-modal__heading { grid-area:heading; }
+  .mb-modal--actions-near-close .mb-detail-toolbar { grid-area:toolbar; justify-content:flex-end; }
+  .mb-modal--actions-near-close .mb-detail-close-tools { grid-area:close; }
+}
+@media (max-width:767px) {
+  .mb-modal--actions-near-close.mb-modal--search-near-close .mb-detail-header {
+    grid-template-columns:minmax(68px,1fr) minmax(208px,260px);
+    grid-template-areas:"heading close" "toolbar toolbar";
+  }
+  .mb-modal--actions-near-close .mb-detail-close-tools { gap:3px; }
+  .mb-modal--actions-near-close .mb-detail-close-tools .mb-search { min-width:96px; }
+  .mb-modal--actions-near-close .mb-detail-close-tools .mb-icon-button,
+  .mb-modal--actions-near-close .mb-detail-filter-toggle,
+  .mb-modal--actions-near-close .mb-modal__close {
+    flex:0 0 28px;
+    width:28px;
+    min-width:28px;
+    height:28px;
+  }
+}
 @media (max-width:767px) {
   .mb-mapping-ao .mb-page-header { gap:6px; padding:8px; }
   .mb-mapping-ao .mb-page-header__title { font-size:11px; }

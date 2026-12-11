@@ -932,7 +932,6 @@
     .otp-mobile-metric-noa { font-size:7px; }
   }
 
-
   /* ========================================================
      VIEW SWITCH + HELP POPOVER V8
      ======================================================== */
@@ -2587,6 +2586,526 @@
     }
   }
 
+  /* Samakan header, total, dan modal dengan palet tabel report NPL. */
+  :root {
+    --otp-head-bg: #f4f4f5;
+    --otp-head-text: #52525b;
+    --otp-head-border: #d4d4d8;
+    --otp-head-rule: #e4e4e7;
+    --otp-total-bg: #f4f4f5;
+    --otp-modal-footer-bg: #fafafa;
+    --otp-row-even: #f8fafc;
+    --otp-row-hover: #f1f5f9;
+  }
+  :root[data-monbis-theme="dark"] {
+    --otp-head-bg: #1f2937;
+    --otp-head-text: #e2e8f0;
+    --otp-head-border: #475569;
+    --otp-head-rule: #475569;
+    --otp-total-bg: #1b2638;
+    --otp-modal-footer-bg: #111827;
+    --otp-row-even: #172033;
+    --otp-row-hover: #1e293b;
+  }
+
+  #tabelRekapRR > thead > tr > th,
+  #tabelRekapRR > thead > tr > th.otp-excel-head,
+  #tabelRekapRR > thead > tr > th.otp-excel-sub {
+    background: var(--otp-head-bg) !important;
+    color: var(--otp-head-text) !important;
+    border-right: 1px solid var(--otp-head-border) !important;
+    border-bottom: 1px solid var(--otp-head-border) !important;
+    box-shadow: inset 0 -1px 0 var(--otp-head-rule) !important;
+  }
+  #tabelRekapRR > thead > tr.sticky-total > th,
+  #tabelRekapRR > tbody > tr.sticky-total > th,
+  #tabelRekapRR > tbody > tr.sticky-total > td {
+    background: var(--otp-total-bg) !important;
+    color: var(--otp-ui-text) !important;
+    border-color: var(--otp-head-border) !important;
+    box-shadow: inset 0 -1px 0 var(--otp-head-rule), 0 3px 8px -6px rgba(15,23,42,.55) !important;
+  }
+  #tabelRekapRR > thead > tr.sticky-total > th.otp-report-tgl,
+  #tabelRekapRR > tbody > tr.sticky-total > th.otp-report-tgl,
+  #tabelRekapRR > tbody > tr.sticky-total > td.otp-report-tgl {
+    background: var(--otp-total-bg) !important;
+  }
+  #tabelRekapRR > tbody > tr:nth-child(even):not(.sticky-total):not(.otp-total-main-row) > td,
+  #tabelRekapRR > tbody > tr:nth-child(even):not(.sticky-total):not(.otp-total-main-row) > th { background: var(--otp-row-even) !important; }
+  #tabelRekapRR > tbody > tr:hover:not(.sticky-total):not(.otp-total-main-row) > td,
+  #tabelRekapRR > tbody > tr:hover:not(.sticky-total):not(.otp-total-main-row) > th { background: var(--otp-row-hover) !important; }
+  #tabelRekapRR > tbody > tr:not(.otp-total-main-row) > td.otp-report-tgl {
+    background: var(--otp-row-even) !important;
+  }
+  #tabelRekapRR > tbody > tr:nth-child(odd):not(.otp-total-main-row) > td.otp-report-tgl {
+    background: var(--otp-ui-surface) !important;
+  }
+  #tabelRekapRR > tbody > tr:hover > td.otp-report-tgl { background: var(--otp-row-hover) !important; }
+
+  #modalDetailRR > .relative,
+  #modalAreaRekapRR > .relative {
+    background: var(--otp-ui-surface) !important;
+    color: var(--otp-ui-text) !important;
+    border-color: var(--otp-ui-border) !important;
+    box-shadow: 0 24px 60px rgba(15,23,42,.18) !important;
+  }
+  #modalDetailRR .otp-modal-head,
+  #modalAreaRekapRR > .relative > div:first-of-type {
+    background: var(--otp-head-bg) !important;
+    border-color: var(--otp-ui-line) !important;
+    box-shadow: 0 1px 0 var(--otp-ui-line) !important;
+  }
+  #modalDetailRR .otp-modal-head h3,
+  #modalAreaRekapRR h3 { color: var(--otp-ui-text) !important; }
+  #modalDetailRR .otp-modal-head p,
+  #modalAreaRekapRR #areaRekapSubRR { color: var(--otp-ui-muted) !important; }
+  #modalDetailRR .flex-1.overflow-auto,
+  #modalAreaRekapRR .flex-1.overflow-auto { background: var(--otp-ui-surface) !important; }
+  #modalDetailRR #tableExportRR,
+  #modalAreaRekapRR table {
+    color: var(--otp-ui-text) !important;
+    border-color: var(--otp-ui-line) !important;
+  }
+  #modalDetailRR #tableExportRR thead th,
+  #modalAreaRekapRR table thead th {
+    background: var(--otp-head-bg) !important;
+    color: var(--otp-head-text) !important;
+    border-right: 1px solid var(--otp-head-border) !important;
+    border-bottom: 1px solid var(--otp-head-border) !important;
+    box-shadow: inset 0 -1px 0 var(--otp-head-rule) !important;
+  }
+  #modalDetailRR #tableExportRR tbody td,
+  #modalAreaRekapRR table tbody td {
+    background: var(--otp-ui-surface) !important;
+    color: var(--otp-ui-text) !important;
+    border-color: var(--otp-ui-line) !important;
+  }
+  #modalDetailRR #tableExportRR tbody tr:nth-child(even) td,
+  #modalAreaRekapRR table tbody tr:nth-child(even) td { background: var(--otp-row-even) !important; }
+  #modalDetailRR #tableExportRR tbody tr:hover td,
+  #modalAreaRekapRR table tbody tr:hover td { background: var(--otp-row-hover) !important; }
+  #modalDetailRR > .relative > div:last-child {
+    background: var(--otp-modal-footer-bg) !important;
+    border-color: var(--otp-ui-line) !important;
+  }
+  #modalDetailRR #pageInfoRR {
+    background: var(--otp-ui-surface) !important;
+    color: var(--otp-ui-muted) !important;
+    border-color: var(--otp-ui-border) !important;
+  }
+  #modalDetailRR button[onclick="downloadExcelFull(event)"] {
+    border: 0 !important;
+    border-radius: 10px !important;
+    background: #059669 !important;
+    color: #fff !important;
+  }
+  #modalDetailRR button[onclick="downloadExcelFull(event)"]:hover { background: #047857 !important; }
+  #modalDetailRR button[onclick="closeModalRR()"],
+  #modalAreaRekapRR button[onclick="closeAreaRekapRR()"] {
+    border: 1px solid #fee2e2 !important;
+    border-radius: 10px !important;
+    background: #fff1f2 !important;
+    color: #ef4444 !important;
+    transition: background-color .15s ease, color .15s ease;
+  }
+  #modalDetailRR button[onclick="closeModalRR()"]:hover,
+  #modalAreaRekapRR button[onclick="closeAreaRekapRR()"]:hover {
+    background: #ffe4e6 !important;
+    color: #dc2626 !important;
+  }
+  :root[data-monbis-theme="dark"] #modalDetailRR button[onclick="closeModalRR()"],
+  :root[data-monbis-theme="dark"] #modalAreaRekapRR button[onclick="closeAreaRekapRR()"] {
+    border-color: #7f1d1d !important;
+    background: #3f1d24 !important;
+    color: #fca5a5 !important;
+  }
+  :root[data-monbis-theme="dark"] #modalDetailRR button[onclick="closeModalRR()"]:hover,
+  :root[data-monbis-theme="dark"] #modalAreaRekapRR button[onclick="closeAreaRekapRR()"]:hover {
+    background: #7f1d1d !important;
+    color: #fff !important;
+  }
+
+  /* Keep grouped headers neutral in both themes; the collection class has legacy color rules. */
+  #otpPage #tabelRekapRR > thead > tr > th {
+    background: var(--otp-head-bg) !important;
+    color: var(--otp-head-text) !important;
+    border-color: var(--otp-head-border) !important;
+    border-top: 1px solid var(--otp-head-border) !important;
+    box-shadow: inset 0 -1px 0 var(--otp-head-rule) !important;
+  }
+  :root[data-monbis-theme="dark"] #otpPage #tabelRekapRR > tbody > tr:not(.otp-total-main-row) > td.otp-report-tgl {
+    background: var(--otp-ui-surface) !important;
+  }
+  :root[data-monbis-theme="dark"] #otpPage #tabelRekapRR > tbody > tr:nth-child(even):not(.otp-total-main-row) > td.otp-report-tgl {
+    background: var(--otp-row-even) !important;
+  }
+  :root[data-monbis-theme="dark"] #otpPage #tabelRekapRR > tbody > tr:hover > td.otp-report-tgl {
+    background: var(--otp-row-hover) !important;
+  }
+  :root[data-monbis-theme="dark"] #otpPage #tabelRekapRR .otp-report-cell,
+  :root[data-monbis-theme="dark"] #otpPage #tabelRekapRR .otp-report-total {
+    color: var(--otp-ui-text) !important;
+  }
+  :root[data-monbis-theme="dark"] #otpPage #tabelRekapRR .otp-report-cell a,
+  :root[data-monbis-theme="dark"] #otpPage #tabelRekapRR .otp-report-total a,
+  :root[data-monbis-theme="dark"] #otpPage #tabelRekapRR .otp-mini-detail > span {
+    color: var(--otp-ui-text) !important;
+  }
+  :root[data-monbis-theme="dark"] #otpPage #tabelRekapRR .otp-mini-detail small {
+    color: var(--otp-ui-muted) !important;
+  }
+  :root[data-monbis-theme="dark"] #otpPage #tabelRekapRR .otp-mobile-metric-main { color: var(--otp-ui-text) !important; }
+  :root[data-monbis-theme="dark"] #otpPage #tabelRekapRR .otp-mobile-metric-noa { color: var(--otp-ui-muted) !important; }
+
+  #modalDetailRR #detailCardsRR {
+    background: var(--otp-ui-surface-soft) !important;
+  }
+  #modalDetailRR .otp-detail-card--compact {
+    padding: 8px;
+    border-color: var(--otp-ui-border) !important;
+    background: var(--otp-ui-surface) !important;
+    color: var(--otp-ui-text) !important;
+    box-shadow: 0 1px 2px rgba(15,23,42,.04) !important;
+  }
+  #modalDetailRR .otp-detail-card--compact .otp-detail-title { color: var(--otp-ui-text) !important; }
+  #modalDetailRR .otp-detail-card--compact .otp-detail-sub { color: var(--otp-ui-muted) !important; }
+  #modalDetailRR .otp-detail-card--compact .otp-detail-grid { gap: 5px; margin-top: 7px; }
+  #modalDetailRR .otp-detail-card--compact .otp-detail-note {
+    margin-top: 2px;
+    color: var(--otp-ui-muted);
+    font-size: 8px;
+    line-height: 1.15;
+    font-weight: 750;
+  }
+  #modalDetailRR .otp-detail-card--compact .otp-detail-item {
+    padding: 6px 7px;
+    border-color: var(--otp-ui-line) !important;
+    background: var(--otp-ui-surface-soft) !important;
+  }
+  #modalDetailRR .otp-detail-card--compact .otp-detail-label { color: var(--otp-ui-muted) !important; }
+  #modalDetailRR .otp-detail-card--compact .otp-detail-value { color: var(--otp-ui-text) !important; }
+  #modalDetailRR .otp-detail-card--compact .otp-detail-more {
+    margin-top: 7px;
+    border-top: 1px solid var(--otp-ui-line);
+    color: var(--otp-ui-muted);
+  }
+  #modalDetailRR .otp-detail-more > summary {
+    padding: 7px 1px 1px;
+    color: var(--otp-ui-muted);
+    cursor: pointer;
+    font-size: 9px;
+    font-weight: 800;
+    list-style: none;
+  }
+  #modalDetailRR .otp-detail-more > summary::-webkit-details-marker { display: none; }
+  #modalDetailRR .otp-detail-more > summary::after { content: '+'; float: right; color: var(--otp-ui-text); }
+  #modalDetailRR .otp-detail-more[open] > summary::after { content: '−'; }
+  #modalDetailRR .otp-detail-more-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    padding-top: 7px;
+  }
+  #modalDetailRR .otp-detail-more-grid > div,
+  #modalDetailRR .otp-detail-more-block {
+    min-width: 0;
+    border: 1px solid var(--otp-ui-line);
+    border-radius: 7px;
+    background: var(--otp-ui-surface-soft);
+    padding: 6px;
+    font-size: 9px;
+    line-height: 1.35;
+    overflow-wrap: anywhere;
+  }
+  #modalDetailRR .otp-detail-more-grid small,
+  #modalDetailRR .otp-detail-more-block small {
+    display: block;
+    margin-bottom: 2px;
+    color: var(--otp-ui-muted);
+    font-size: 8px;
+    font-weight: 800;
+    text-transform: uppercase;
+  }
+  #modalDetailRR .otp-detail-more-grid b,
+  #modalDetailRR .otp-detail-more-block b { color: var(--otp-ui-text); font-weight: 700; }
+  #modalDetailRR .otp-detail-more-block { margin-top: 5px; color: var(--otp-ui-text); }
+  :root[data-monbis-theme="dark"] #modalDetailRR .otp-detail-badge.bg-emerald-50 {
+    border-color: #166534 !important; background: #123327 !important; color: #86efac !important;
+  }
+  :root[data-monbis-theme="dark"] #modalDetailRR .otp-detail-badge.bg-rose-50 {
+    border-color: #7f1d1d !important; background: #3f1d24 !important; color: #fda4af !important;
+  }
+  :root[data-monbis-theme="dark"] #modalDetailRR .otp-detail-badge.bg-slate-100 {
+    border-color: var(--otp-ui-border) !important; background: var(--otp-ui-surface-muted) !important; color: var(--otp-ui-muted) !important;
+  }
+  :root[data-monbis-theme="dark"] #modalDetailRR .otp-detail-badge.bg-blue-50 {
+    border-color: #1d4ed8 !important; background: #172b4d !important; color: #bfdbfe !important;
+  }
+  :root[data-monbis-theme="dark"] #modalDetailRR .otp-status-nc { background: #253244 !important; color: #cbd5e1 !important; }
+  :root[data-monbis-theme="dark"] #modalDetailRR .otp-status-ptp { background: #49330d !important; color: #fcd34d !important; }
+  :root[data-monbis-theme="dark"] #modalDetailRR .otp-status-po { background: #123327 !important; color: #86efac !important; }
+  :root[data-monbis-theme="dark"] #modalDetailRR .otp-detail-value.text-blue-700 { color: #93c5fd !important; }
+  :root[data-monbis-theme="dark"] #modalDetailRR .otp-detail-value.text-emerald-700 { color: #86efac !important; }
+  :root[data-monbis-theme="dark"] #modalDetailRR .otp-detail-value.text-rose-700 { color: #fda4af !important; }
+  :root[data-monbis-theme="dark"] #modalDetailRR .otp-detail-value.text-amber-700 { color: #fcd34d !important; }
+  :root[data-monbis-theme="dark"] #modalDetailRR .otp-detail-note.text-emerald-700 { color: #86efac !important; }
+  :root[data-monbis-theme="dark"] #modalDetailRR .otp-detail-note.text-rose-600 { color: #fda4af !important; }
+
+  #modalDetailRR #loadingModalRR {
+    background: var(--otp-ui-surface) !important;
+    color: var(--otp-ui-text) !important;
+  }
+  #modalDetailRR .otp-detail-skeleton-table { min-width: 100%; }
+  #modalDetailRR .otp-detail-skeleton-row {
+    display: grid;
+    grid-template-columns: repeat(var(--otp-skeleton-column-count, 10), minmax(72px, 1fr));
+    min-width: max(100%, calc(var(--otp-skeleton-column-count, 10) * 72px));
+    min-height: 48px;
+    border-bottom: 1px solid var(--otp-ui-line);
+  }
+  #modalDetailRR .otp-detail-skeleton-row--head {
+    min-height: 35px;
+    border-bottom: 2px solid var(--otp-ui-border);
+  }
+  #modalDetailRR .otp-detail-skeleton-cell {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+    padding: 7px 9px;
+    border-right: 1px solid var(--otp-ui-line);
+  }
+  #modalDetailRR .otp-skeleton-line {
+    display: block;
+    height: 8px;
+    max-width: 100%;
+    border-radius: 999px;
+    background: var(--otp-ui-border);
+    animation: otp-skeleton-pulse 1.25s ease-in-out infinite;
+  }
+  #modalDetailRR .otp-detail-skeleton-row--head .otp-skeleton-line { height: 7px; }
+  #modalDetailRR .otp-detail-skeleton-mobile { display: none; }
+  #modalDetailRR .otp-detail-skeleton-card {
+    padding: 9px;
+    border: 1px solid var(--otp-ui-border);
+    border-radius: 10px;
+    background: var(--otp-ui-surface);
+  }
+  #modalDetailRR .otp-detail-skeleton-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    margin-bottom: 7px;
+  }
+  #modalDetailRR .otp-detail-skeleton-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    margin-top: 8px;
+  }
+  #modalDetailRR .otp-detail-skeleton-metric {
+    display: grid;
+    gap: 6px;
+    min-height: 43px;
+    padding: 7px;
+    border: 1px solid var(--otp-ui-line);
+    border-radius: 8px;
+    background: var(--otp-ui-surface-soft);
+  }
+  @keyframes otp-skeleton-pulse { 50% { opacity: .45; } }
+  @media (max-width: 767px) {
+    #modalDetailRR #loadingModalRR { padding: 7px !important; }
+    #modalDetailRR .otp-detail-skeleton-table { display: none; }
+    #modalDetailRR .otp-detail-skeleton-mobile { display: grid; gap: 7px; }
+    #modalDetailRR .otp-detail-skeleton-card { padding: 8px; }
+    #modalDetailRR .otp-detail-skeleton-grid { gap: 5px; margin-top: 7px; }
+    #modalDetailRR .otp-detail-skeleton-metric { min-height: 38px; padding: 6px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #modalDetailRR .otp-skeleton-line { animation: none; }
+  }
+
+  #otpPage #loadingRR {
+    background: var(--otp-ui-surface) !important;
+    color: var(--otp-ui-text) !important;
+  }
+  #otpPage .otp-main-skeleton-head,
+  #otpPage .otp-main-skeleton-row {
+    display: grid;
+    grid-template-columns: repeat(var(--otp-main-skeleton-columns, 9), minmax(64px, 1fr));
+    min-width: max(100%, calc(var(--otp-main-skeleton-columns, 9) * 64px));
+  }
+  #otpPage .otp-main-skeleton-head {
+    min-height: 35px;
+    border-bottom: 2px solid var(--otp-ui-border);
+  }
+  #otpPage .otp-main-skeleton-row {
+    min-height: 44px;
+    border-bottom: 1px solid var(--otp-ui-line);
+  }
+  #otpPage .otp-main-skeleton-cell {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 5px;
+    min-width: 0;
+    padding: 6px 8px;
+    border-right: 1px solid var(--otp-ui-line);
+  }
+  #otpPage .otp-main-skeleton-line {
+    display: block;
+    height: 8px;
+    max-width: 100%;
+    border-radius: 999px;
+    background: var(--otp-ui-border);
+    animation: otp-skeleton-pulse 1.25s ease-in-out infinite;
+  }
+  #otpPage .otp-main-skeleton-mobile { display: none; }
+  #otpPage .otp-main-skeleton-card {
+    padding: 8px;
+    border: 1px solid var(--otp-ui-border);
+    border-radius: 10px;
+    background: var(--otp-ui-surface);
+  }
+  #otpPage .otp-main-skeleton-card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 7px;
+  }
+  #otpPage .otp-main-skeleton-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px;
+    margin-top: 7px;
+  }
+  #otpPage .otp-main-skeleton-metric {
+    display: grid;
+    gap: 5px;
+    min-height: 36px;
+    padding: 6px;
+    border: 1px solid var(--otp-ui-line);
+    border-radius: 7px;
+    background: var(--otp-ui-surface-soft);
+  }
+  @media (max-width: 767px) {
+    #otpPage #loadingRR { padding: 7px !important; }
+    #otpPage .otp-main-skeleton-table { display: none; }
+    #otpPage .otp-main-skeleton-mobile { display: grid; gap: 7px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    #otpPage .otp-main-skeleton-line { animation: none; }
+  }
+
+  /* Keep the CCL matrix readable while preserving a single sticky header model. */
+  #otpPage #tabelRekapRR.otp-collection-view {
+    table-layout: fixed !important;
+    max-width: none !important;
+  }
+  #otpPage #tabelRekapRR.otp-collection-view > thead > tr.collection-head-row > th {
+    position: sticky !important;
+    top: 0 !important;
+    z-index: 80 !important;
+  }
+  #otpPage #tabelRekapRR.otp-collection-view > thead > tr.collection-subhead-row > th {
+    position: sticky !important;
+    top: var(--otp-head-row-1-h, 36px) !important;
+    z-index: 75 !important;
+  }
+  #otpPage #tabelRekapRR.otp-collection-view > thead > tr.collection-total-row > td {
+    position: sticky !important;
+    top: var(--otp-head-total-top, 70px) !important;
+    z-index: 72 !important;
+    padding: 8px 5px !important;
+    font-size: 10px !important;
+    line-height: 1.15 !important;
+    background: var(--otp-total-bg) !important;
+    color: var(--otp-ui-text) !important;
+    border-color: var(--otp-head-border) !important;
+    font-weight: 800 !important;
+    box-shadow: inset 0 -1px 0 var(--otp-head-rule), 0 3px 8px -6px rgba(15, 23, 42, .55) !important;
+  }
+  #otpPage #tabelRekapRR.otp-collection-view > thead > tr.collection-total-row > td.collection-code-col,
+  #otpPage #tabelRekapRR.otp-collection-view > thead > tr.collection-total-row > td.collection-area-col {
+    background: var(--otp-total-bg) !important;
+    z-index: 82 !important;
+  }
+  #otpPage #tabelRekapRR.otp-collection-view .collection-group-title > small {
+    font-size: 8px !important;
+    line-height: 1.15 !important;
+  }
+
+  @media (min-width: 1280px) {
+    #otpPage #tabelRekapRR.otp-collection-view {
+      width: 100% !important;
+      min-width: 0 !important;
+      max-width: 100% !important;
+    }
+  }
+  @media (min-width: 768px) and (max-width: 1279px) {
+    #otpPage #tabelRekapRR.otp-collection-view {
+      width: 940px !important;
+      min-width: 940px !important;
+    }
+  }
+  @media (max-width: 767px) {
+    #otpPage #otpMainScroll {
+      overflow-x: auto !important;
+      overflow-y: auto !important;
+      -webkit-overflow-scrolling: touch;
+    }
+    #otpPage #tabelRekapRR.otp-collection-view {
+      width: 866px !important;
+      min-width: 866px !important;
+    }
+    #otpPage #tabelRekapRR.otp-collection-view col.collection-code-track,
+    #otpPage #tabelRekapRR.otp-collection-view .collection-code-col {
+      display: none !important;
+      width: 0 !important;
+      min-width: 0 !important;
+      max-width: 0 !important;
+      padding: 0 !important;
+      border: 0 !important;
+    }
+    #otpPage #tabelRekapRR.otp-collection-view .collection-area-col {
+      position: sticky !important;
+      left: 0 !important;
+      width: 96px !important;
+      min-width: 96px !important;
+      max-width: 96px !important;
+      z-index: 56 !important;
+      background: var(--otp-ui-surface) !important;
+    }
+    #otpPage #tabelRekapRR.otp-collection-view thead .collection-area-col {
+      background: var(--otp-head-bg) !important;
+      z-index: 90 !important;
+    }
+    #otpPage #tabelRekapRR.otp-collection-view > thead > tr.collection-total-row > td.collection-area-col {
+      background: var(--otp-total-bg) !important;
+      z-index: 86 !important;
+    }
+    #otpPage #tabelRekapRR.otp-collection-view > thead > tr.collection-total-row > td {
+      padding: 6px 4px !important;
+      font-size: 8.5px !important;
+    }
+    #otpPage #tabelRekapRR.otp-collection-view .collection-group-title > span {
+      font-size: 9px !important;
+    }
+    #otpPage #tabelRekapRR.otp-collection-view .collection-group-title > small {
+      display: none !important;
+    }
+    #otpPage #tabelRekapRR.otp-collection-view .collection-subhead-row th {
+      font-size: 8px !important;
+      white-space: nowrap;
+    }
+  }
+
+  #otpPage #tabelRekapRR .otp-ditagih-value { color:#dc2626 !important; }
+  :root[data-monbis-theme="dark"] #otpPage #tabelRekapRR .otp-ditagih-value { color:#f87171 !important; }
+
 </style>
 
 <div id="otpPage" class="otp-shell max-w-[1920px] w-full mx-auto flex flex-col overflow-hidden">
@@ -2708,9 +3227,13 @@
 
 
 <div id="otpMainPanel" class="flex-1 min-h-0 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-sm relative flex flex-col">
-    <div id="loadingRR" class="hidden absolute inset-0 bg-white/80 z-[100] flex flex-col items-center justify-center text-blue-600 font-bold uppercase tracking-widest text-xs backdrop-blur-[1px]">
-        <div class="animate-spin h-8 w-8 border-4 border-slate-200 border-t-blue-600 rounded-full mb-3"></div>
-        <span>Menyiapkan Matriks...</span>
+    <div id="loadingRR" class="hidden absolute inset-0 z-[100] overflow-auto p-3 md:p-4" role="status" aria-live="polite" aria-label="Memuat rekap OTP">
+        <span class="sr-only">Menyiapkan matriks...</span>
+        <div class="otp-main-skeleton-table" aria-hidden="true">
+            <div id="otpMainSkeletonHeadRR" class="otp-main-skeleton-head"></div>
+            <div id="otpMainSkeletonRowsRR"></div>
+        </div>
+        <div id="otpMainSkeletonMobileRR" class="otp-main-skeleton-mobile" aria-hidden="true"></div>
     </div>
     <div id="otpMobileMain" class="otp-mobile-main hidden custom-scrollbar"></div>
     <div id="otpMainScroll" class="flex-1 w-full h-full overflow-auto custom-scrollbar relative">
@@ -2880,9 +3403,13 @@
     </div>
 
     <div class="flex-1 overflow-auto bg-white relative p-0 custom-scrollbar">
-      <div id="loadingModalRR" class="hidden absolute inset-0 bg-white/90 z-[60] flex flex-col items-center justify-center text-blue-600 backdrop-blur-[1px]">
-         <div class="animate-spin h-8 w-8 border-4 border-slate-200 border-t-blue-600 rounded-full mb-2"></div>
-         <span class="text-xs font-bold uppercase tracking-widest">Memuat Detail...</span>
+      <div id="loadingModalRR" class="hidden absolute inset-0 z-[60] overflow-auto p-3 md:p-4" role="status" aria-live="polite" aria-label="Memuat detail">
+        <span class="sr-only">Memuat detail...</span>
+        <div class="otp-detail-skeleton-table" aria-hidden="true">
+          <div id="otpDetailSkeletonHeadRR" class="otp-detail-skeleton-row otp-detail-skeleton-row--head"></div>
+          <div id="otpDetailSkeletonRowsRR"></div>
+        </div>
+        <div id="otpDetailSkeletonMobileRR" class="otp-detail-skeleton-mobile" aria-hidden="true"></div>
       </div>
       
       <div id="detailSummaryRR" class="hidden otp-summary-panel"></div>
@@ -2974,6 +3501,12 @@
   let mainCollectionTotalPages = 1;
   let mainCollectionRows = [];
   let mainCollectionSummary = null;
+  let mainCollectionCacheRR = new Map();
+  let collectionRequestControllerRR = null;
+  let collectionRequestSequenceRR = 0;
+  let otpRequestSequenceRR = 0;
+  let otpDataReadyRR = false;
+  const mainCollectionCacheTtlRR = 300000;
 
   function syncOtpViewportRR() {
       const viewportHeight = window.visualViewport?.height || window.innerHeight;
@@ -3176,6 +3709,8 @@
   let currentMode = 'NORMAL'; 
   const detailLimit = 50;
   let detailSearchTimer = null;
+  let detailRequestControllerRR = null;
+  let detailRequestSequenceRR = 0;
 
   let sortMainCol = '', sortMainAsc = true;
   let sortDetailCol = '', sortDetailAsc = true;
@@ -3183,7 +3718,7 @@
 
   const isOtpMobile = () => window.innerWidth < 768;
   const getMainColspanRR = () => mainOtpView === 'collection' ? 12 : 9;
-  const getDetailColspanRR = () => currentMode === 'NORMAL' ? 22 : 10;
+  const getDetailColspanRR = () => currentMode === 'NORMAL' ? 21 : 10;
 
   function renderOtpColgroupRR() {
       const cg = document.getElementById('otpColgroup');
@@ -3255,19 +3790,19 @@
       }
   }
 
-  function mobileMetricRR(value, noa, action, tone = '') {
+  function mobileMetricRR(value, noa, action, tone = '', valueClass = '') {
       return `
           <a href="javascript:void(0)" onclick="${action}" class="otp-mobile-metric ${tone}">
-              <span class="otp-mobile-metric-main">${fmt(value)}</span>
+              <span class="otp-mobile-metric-main ${valueClass}">${fmt(value)}</span>
               <small class="otp-mobile-metric-noa">${fmt(noa)} NOA</small>
           </a>
       `;
   }
 
-  function compactMetricRR(value, noa, action, tone = '') {
+  function compactMetricRR(value, noa, action, tone = '', valueClass = '') {
       const tag = action ? 'button' : 'span';
       const attrs = action ? ` type="button" onclick="${action}"` : '';
-      return `<${tag}${attrs} class="otp-mini-detail ${tone}"><span>${fmt(value)}</span><small>${fmt(noa)} NOA</small></${tag}>`;
+      return `<${tag}${attrs} class="otp-mini-detail ${tone}"><span class="${valueClass}">${fmt(value)}</span><small>${fmt(noa)} NOA</small></${tag}>`;
   }
 
   const getSortIcon = (col, currentCol, asc) => {
@@ -3424,6 +3959,18 @@
           return;
       }
 
+      if (requestedView !== mainOtpView) {
+          if (requestedView === 'collection') {
+              otpRequestSequenceRR++;
+              abortRR?.abort();
+          } else {
+              collectionRequestSequenceRR++;
+              collectionRequestControllerRR?.abort();
+              collectionRequestControllerRR = null;
+              document.getElementById('loadingRR')?.classList.add('hidden');
+          }
+      }
+
       mainOtpView = requestedView;
       mainCollectionStatus = ['CALL', 'NC', 'PTP', 'PO', 'ALL'].includes(String(collectionStatus || '').toUpperCase())
           ? String(collectionStatus || 'ALL').toUpperCase()
@@ -3435,7 +3982,8 @@
 
       if (mainOtpView === 'otp') {
           renderMainHeaderRR();
-          renderTableRR(rekapDataRaw, rekapGtRaw);
+          if (otpDataReadyRR) renderTableRR(rekapDataRaw, rekapGtRaw);
+          else fetchRekapRR();
           return;
       }
       loadMainCollectionRR(1);
@@ -3901,14 +4449,8 @@
   }
 
   function updateCollectionStickyOffsetRR() {
-      const table = document.getElementById('tabelRekapRR');
-      if (!table || mainOtpView !== 'collection') return;
-
-      requestAnimationFrame(() => {
-          const thead = table.tHead;
-          const height = thead ? Math.ceil(thead.getBoundingClientRect().height) : 64;
-          table.style.setProperty('--collection-head-h', `${Math.max(height, 1)}px`);
-      });
+      if (mainOtpView !== 'collection') return;
+      updateOtpStickyOffsetsRR();
   }
 
   function renderMainHeaderRR() {
@@ -3946,9 +4488,9 @@
                 <th class="otp-excel-sub otp-group-paid">OS</th>
                 <th class="otp-excel-sub otp-group-paid">Bayar</th>
               </tr>
+              <tr class="rr-row-tot sticky-total collection-total-row hidden" id="collectionTotalRR"></tr>
           `;
           updateCollectionStickyOffsetRR();
-          updateOtpStickyOffsetsRR();
           return;
       }
 
@@ -4021,11 +4563,55 @@
       renderMainHeaderRR(); renderTableRR(rekapDataRaw, rekapGtRaw);
   }
 
+  function renderMainLoadingSkeletonRR() {
+      const head = document.getElementById('otpMainSkeletonHeadRR');
+      const rows = document.getElementById('otpMainSkeletonRowsRR');
+      const mobile = document.getElementById('otpMainSkeletonMobileRR');
+      const columnCount = Math.max(1, Number(getMainColspanRR()) || 9);
+      const widths = [42, 62, 75, 50, 68, 56, 72];
+      const makeCells = (isHead = false) => Array.from({ length: columnCount }, (_, index) => `
+          <div class="otp-main-skeleton-cell">
+            <span class="otp-main-skeleton-line" style="width:${widths[index % widths.length]}%"></span>
+            ${isHead ? '' : `<span class="otp-main-skeleton-line" style="width:${Math.max(26, widths[(index + 2) % widths.length] - 14)}%"></span>`}
+          </div>`).join('');
+
+      if (head) head.style.setProperty('--otp-main-skeleton-columns', columnCount);
+      if (rows) rows.style.setProperty('--otp-main-skeleton-columns', columnCount);
+      if (head) head.innerHTML = makeCells(true);
+      if (rows) rows.innerHTML = Array.from({ length: 7 }, () => `
+          <div class="otp-main-skeleton-row">${makeCells()}</div>`).join('');
+      if (mobile) {
+          mobile.innerHTML = Array.from({ length: 4 }, (_, index) => `
+              <article class="otp-main-skeleton-card">
+                <div class="otp-main-skeleton-card-head">
+                  <span class="otp-main-skeleton-line" style="width:${index === 0 ? 54 : 42}%;height:9px"></span>
+                  <span class="otp-main-skeleton-line" style="width:44px;height:16px"></span>
+                </div>
+                <span class="otp-main-skeleton-line" style="width:70%;height:7px"></span>
+                <div class="otp-main-skeleton-grid">
+                  ${Array.from({ length: 4 }, (_, metricIndex) => `
+                    <div class="otp-main-skeleton-metric">
+                      <span class="otp-main-skeleton-line" style="width:${metricIndex % 2 ? 44 : 58}%;height:6px"></span>
+                      <span class="otp-main-skeleton-line" style="width:${metricIndex % 2 ? 66 : 78}%;height:8px"></span>
+                    </div>`).join('')}
+                </div>
+              </article>`).join('');
+      }
+  }
+
   async function fetchRekapRR(){
+    if (mainOtpView === 'collection') {
+      otpDataReadyRR = false;
+      return loadMainCollectionRR(1);
+    }
+
+    otpDataReadyRR = false;
+
     const l = document.getElementById('loadingRR');
     const tb = document.getElementById('bodyRR');
     let trTotal = document.getElementById('rowTotalRRAtas');
     const colspan = getMainColspanRR();
+    const requestId = ++otpRequestSequenceRR;
 
     if(abortRR) abortRR.abort();
     abortRR = new AbortController();
@@ -4038,6 +4624,7 @@
     dueSummaryRaw = null;
     mainOtpView = 'otp';
     syncMainViewButtonRR();
+    renderMainLoadingSkeletonRR();
     sortMainCol = '';
     sortMainAsc = true;
     renderDueSummaryRR(null);
@@ -4074,11 +4661,13 @@
             body:JSON.stringify(payload),
             signal:abortRR.signal
         });
+        if (requestId !== otpRequestSequenceRR || mainOtpView !== 'otp') return;
         if(!res.ok || res.json.status !== 200) throw new Error(res.json.message || 'Gagal memuat data');
 
         rekapDataRaw = res.json.data.data || [];
         rekapGtRaw = res.json.data.grand_total;
         dueSummaryRaw = res.json.data.due_summary || null;
+        otpDataReadyRR = true;
         renderDueSummaryRR(dueSummaryRaw);
         renderMainHeaderRR();
         renderTableRR(rekapDataRaw, rekapGtRaw);
@@ -4090,37 +4679,67 @@
             applyFilterState();
         }
     } catch(err) {
-        if(err.name !== 'AbortError') {
+        if(err.name !== 'AbortError' && requestId === otpRequestSequenceRR && mainOtpView === 'otp') {
             tb.innerHTML = `<tr><td colspan="${getMainColspanRR()}" class="py-16 text-center text-rose-500 font-bold uppercase tracking-widest text-[10px] md:text-sm">Error: ${escRR(err.message)}</td></tr>`;
             if (isOtpMobile() && mobileMain) mobileMain.innerHTML = `<div class="otp-mobile-card-empty text-rose-600">Error: ${escRR(err.message)}</div>`;
         }
     } finally {
-        l.classList.add('hidden');
+        if (requestId === otpRequestSequenceRR && mainOtpView === 'otp') l.classList.add('hidden');
     }
   }
 
   async function loadMainCollectionRR(page = 1) {
       const l = document.getElementById('loadingRR');
       const tb = document.getElementById('bodyRR');
-      if (!tb) return;
+      if (!tb || mainOtpView !== 'collection') return;
+      const requestId = ++collectionRequestSequenceRR;
+      collectionRequestControllerRR?.abort();
+      collectionRequestControllerRR = null;
       l?.classList.remove('hidden');
       mainCollectionPage = page;
       renderMainHeaderRR();
+      const payload = getCurrentOtpFilterPayloadRR('rekap_rr_collection_area');
+      const cacheKey = JSON.stringify(payload);
+      const cached = mainCollectionCacheRR.get(cacheKey);
+      if (cached && Date.now() - cached.cachedAt < mainCollectionCacheTtlRR) {
+          mainCollectionRows = cached.rows;
+          mainCollectionSummary = cached.summary;
+          mainCollectionTotalPages = 1;
+          renderMainCollectionRR();
+          l?.classList.add('hidden');
+          return;
+      }
+
+      renderMainLoadingSkeletonRR();
       tb.innerHTML = `<tr><td colspan="12" class="py-20 text-center text-slate-400 italic text-sm">Sedang mengambil rekap collection...</td></tr>`;
+      const requestController = new AbortController();
+      collectionRequestControllerRR = requestController;
 
       try {
-          const payload = getCurrentOtpFilterPayloadRR('rekap_rr_collection_area');
-          const res = await apiCall(API_RR_URL, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload) });
+          const res = await apiCall(API_RR_URL, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload), signal:requestController.signal });
+          if (requestId !== collectionRequestSequenceRR || mainOtpView !== 'collection') return;
           if (!res.ok || res.json.status !== 200) throw new Error(res.json.message || 'Gagal memuat rekap collection');
           mainCollectionRows = res.json.data?.data || [];
           mainCollectionSummary = res.json.data?.summary || null;
           mainCollectionTotalPages = 1;
+          mainCollectionCacheRR.set(cacheKey, {
+              rows: mainCollectionRows,
+              summary: mainCollectionSummary,
+              cachedAt: Date.now()
+          });
+          while (mainCollectionCacheRR.size > 8) {
+              mainCollectionCacheRR.delete(mainCollectionCacheRR.keys().next().value);
+          }
           renderMainCollectionRR();
       } catch (err) {
+          if (requestController.signal.aborted || err?.name === 'AbortError' || requestId !== collectionRequestSequenceRR || mainOtpView !== 'collection') return;
           console.error(err);
           tb.innerHTML = `<tr><td colspan="12" class="py-16 text-center text-rose-600 font-bold">${escRR(err.message || 'Gagal memuat rekap collection')}</td></tr>`;
       } finally {
-          l?.classList.add('hidden');
+          if (requestId === collectionRequestSequenceRR) {
+              l?.classList.add('hidden');
+              collectionRequestControllerRR = null;
+          }
       }
   }
 
@@ -4180,15 +4799,13 @@
       if (!tb) return;
       renderOtpTemplateSummaryRR(mainCollectionSummary, 'collection');
       setOtpMainSurfaceRR(false);
-      const renderRow = (r, isTotal = false) => {
-          const rowClass = isTotal ? 'bg-blue-50 font-black text-blue-900' : 'hover:bg-slate-50';
+      const renderCells = (r) => {
           const areaCodeRaw = String(r.kode_area || '-');
           const areaCode = escRR(areaCodeRaw);
           const areaCodeJs = JSON.stringify(areaCodeRaw);
           return `
-            <tr class="${rowClass} ${isTotal ? 'collection-total-row' : ''}">
-              <td class="collection-code-col px-3 py-2 border-r border-slate-100 font-mono sticky left-0 z-20 ${isTotal ? 'bg-blue-50' : 'bg-white'}">${areaCode}</td>
-              <td title="${escRR(r.nama_area || '-')}" class="collection-area-col px-3 py-2 border-r border-slate-100 text-left ${isTotal ? 'bg-blue-50' : 'bg-white'}">${escRR(r.nama_area || '-')}</td>
+              <td class="collection-code-col px-3 py-2 border-r border-slate-100 font-mono sticky left-0 z-20">${areaCode}</td>
+              <td title="${escRR(r.nama_area || '-')}" class="collection-area-col px-3 py-2 border-r border-slate-100 text-left">${escRR(r.nama_area || '-')}</td>
               <td class="px-3 py-2 border-r border-slate-100 text-center font-mono text-blue-700"><button class="font-black hover:underline" onclick='openCollectionAreaDetailRR(${areaCodeJs}, "ALL")'>${fmt(r.target_noa)}</button></td>
               <td class="px-3 py-2 border-r border-slate-100 text-center font-mono text-cyan-700"><button class="font-black hover:underline" onclick='openCollectionAreaDetailRR(${areaCodeJs}, "CALL")'>${fmt(r.call_noa)}</button></td>
               <td class="px-3 py-2 border-r border-slate-100 text-center font-mono ${Number(r.call_percent || 0) >= 80 ? 'text-emerald-700' : (Number(r.call_percent || 0) >= 50 ? 'text-amber-700' : 'text-rose-700')}">${fmtPct(r.call_percent)}</td>
@@ -4198,14 +4815,16 @@
               <td class="px-3 py-2 border-r border-slate-100 text-right font-mono">${fmt(r.ptp_os)}</td>
               <td class="px-3 py-2 border-r border-slate-100 text-center font-mono text-emerald-700"><button class="font-black hover:underline" onclick='openCollectionAreaDetailRR(${areaCodeJs}, "PO")'>${fmt(r.po_noa)}</button></td>
               <td class="px-3 py-2 border-r border-slate-100 text-right font-mono">${fmt(r.po_os)}</td>
-              <td class="px-3 py-2 text-right font-mono">${fmt(r.po_bayar)}</td>
-            </tr>`;
+              <td class="px-3 py-2 text-right font-mono">${fmt(r.po_bayar)}</td>`;
       };
 
-      tb.innerHTML = `
-        ${mainCollectionSummary ? renderRow(mainCollectionSummary, true) : ''}
-        ${mainCollectionRows.map(r => renderRow(r)).join('') || `<tr><td colspan="12" class="py-16 text-center text-slate-400 font-bold">Tidak ada data collection.</td></tr>`}
-      `;
+      const totalRow = document.getElementById('collectionTotalRR');
+      if (totalRow) {
+          totalRow.innerHTML = mainCollectionSummary ? renderCells(mainCollectionSummary) : '';
+          totalRow.classList.toggle('hidden', !mainCollectionSummary);
+      }
+      tb.innerHTML = mainCollectionRows.map(r => `<tr class="hover:bg-slate-50">${renderCells(r)}</tr>`).join('')
+          || `<tr><td colspan="12" class="py-16 text-center text-slate-400 font-bold">Tidak ada data collection.</td></tr>`;
       updateCollectionStickyOffsetRR();
   }
 
@@ -4236,7 +4855,7 @@
                   <th class="otp-report-total">${mobileMetricRR(gt.target_os, gt.target_noa, "initModalDetail('ALL','ALL')")}</th>
                   <th class="otp-report-total">${mobileMetricRR(gt.lancar_sesuai_os, gt.lancar_sesuai_noa, "initModalDetail('ALL','LANCAR_SESUAI')", 'text-emerald-700')}</th>
                   <th class="otp-report-total">${mobileMetricRR(gt.lancar_lewat_os, gt.lancar_lewat_noa, "initModalDetail('ALL','LANCAR_LEWAT')", 'text-rose-700')}</th>
-                  <th class="otp-report-total">${mobileMetricRR(gt.macet_os, gt.macet_noa, "initModalDetail('ALL','MENUNGGAK')", 'text-rose-700')}</th>
+                  <th class="otp-report-total">${mobileMetricRR(gt.macet_os, gt.macet_noa, "initModalDetail('ALL','MENUNGGAK')", 'text-rose-700', 'otp-ditagih-value')}</th>
                   <th class="otp-report-total">${mobileMetricRR(gt.lunas_os, gt.lunas_noa, "initModalLunas('ALL')", 'text-emerald-700')}</th>
                   <th class="otp-report-total">${mobileMetricRR(gt.angsuran, getDueTotalNoaRR(gt, true), "initModalDetail('ALL','ANGSURAN')", 'text-amber-700')}</th>
                   <th class="otp-report-total text-right">${fmt(gt.total_bayar)}</th>
@@ -4252,7 +4871,7 @@
                       <td class="otp-report-cell">${mobileMetricRR(r.target_os, r.target_noa, `initModalDetail('${escRR(r.tgl)}','ALL')`)}</td>
                       <td class="otp-report-cell">${mobileMetricRR(r.lancar_sesuai_os, r.lancar_sesuai_noa, `initModalDetail('${escRR(r.tgl)}','LANCAR_SESUAI')`, 'text-emerald-700')}</td>
                       <td class="otp-report-cell">${mobileMetricRR(r.lancar_lewat_os, r.lancar_lewat_noa, `initModalDetail('${escRR(r.tgl)}','LANCAR_LEWAT')`, 'text-rose-700')}</td>
-                      <td class="otp-report-cell">${mobileMetricRR(r.macet_os, r.macet_noa, `initModalDetail('${escRR(r.tgl)}','MENUNGGAK')`, 'text-rose-700')}</td>
+                      <td class="otp-report-cell">${mobileMetricRR(r.macet_os, r.macet_noa, `initModalDetail('${escRR(r.tgl)}','MENUNGGAK')`, 'text-rose-700', 'otp-ditagih-value')}</td>
                       <td class="otp-report-cell">${mobileMetricRR(r.lunas_os, r.lunas_noa, `initModalLunas('${escRR(r.tgl)}')`, 'text-emerald-700')}</td>
                       <td class="otp-report-cell">${mobileMetricRR(r.angsuran, getDueTotalNoaRR(r), `initModalDetail('${escRR(r.tgl)}','ANGSURAN')`, 'text-amber-700')}</td>
                       <td class="otp-report-cell text-right">${fmt(r.total_bayar)}</td>
@@ -4270,7 +4889,7 @@
             <th class="otp-report-total">${compactMetricRR(gt.target_os, gt.target_noa, "initModalDetail('ALL','ALL')")}</th>
             <th class="otp-report-total">${compactMetricRR(gt.lancar_sesuai_os, gt.lancar_sesuai_noa, "initModalDetail('ALL','LANCAR_SESUAI')", 'text-emerald-700')}</th>
             <th class="otp-report-total">${compactMetricRR(gt.lancar_lewat_os, gt.lancar_lewat_noa, "initModalDetail('ALL','LANCAR_LEWAT')", 'text-rose-700')}</th>
-            <th class="otp-report-total">${compactMetricRR(gt.macet_os, gt.macet_noa, "initModalDetail('ALL','MENUNGGAK')", 'text-rose-700')}</th>
+            <th class="otp-report-total">${compactMetricRR(gt.macet_os, gt.macet_noa, "initModalDetail('ALL','MENUNGGAK')", 'text-rose-700', 'otp-ditagih-value')}</th>
             <th class="otp-report-total">${compactMetricRR(gt.lunas_os, gt.lunas_noa, "initModalLunas('ALL')", 'text-indigo-700')}</th>
             <th class="otp-report-total">${compactMetricRR(gt.angsuran, getDueTotalNoaRR(gt, true), "initModalDetail('ALL','ANGSURAN')", 'text-amber-700')}</th>
             <th class="otp-report-total text-right">${fmt(gt.total_bayar)}</th>
@@ -4286,7 +4905,7 @@
                 <td class="otp-report-cell">${compactMetricRR(r.target_os, r.target_noa, `initModalDetail('${escRR(r.tgl)}','ALL')`)}</td>
                 <td class="otp-report-cell">${compactMetricRR(r.lancar_sesuai_os, r.lancar_sesuai_noa, `initModalDetail('${escRR(r.tgl)}','LANCAR_SESUAI')`, 'text-emerald-700')}</td>
                 <td class="otp-report-cell">${compactMetricRR(r.lancar_lewat_os, r.lancar_lewat_noa, `initModalDetail('${escRR(r.tgl)}','LANCAR_LEWAT')`, 'text-rose-700')}</td>
-                <td class="otp-report-cell">${compactMetricRR(r.macet_os, r.macet_noa, `initModalDetail('${escRR(r.tgl)}','MENUNGGAK')`, 'text-rose-700')}</td>
+                <td class="otp-report-cell">${compactMetricRR(r.macet_os, r.macet_noa, `initModalDetail('${escRR(r.tgl)}','MENUNGGAK')`, 'text-rose-700', 'otp-ditagih-value')}</td>
                 <td class="otp-report-cell">${compactMetricRR(r.lunas_os, r.lunas_noa, `initModalLunas('${escRR(r.tgl)}')`, 'text-indigo-700')}</td>
                 <td class="otp-report-cell">${compactMetricRR(r.angsuran, getDueTotalNoaRR(r), `initModalDetail('${escRR(r.tgl)}','ANGSURAN')`, 'text-amber-700')}</td>
                 <td class="otp-report-cell text-right">${fmt(r.total_bayar)}</td>
@@ -4460,9 +5079,6 @@
                   </th>
                   <th class="px-2 md:px-3 py-2 border-b border-r border-slate-200 w-[70px] md:w-[100px] text-center cursor-pointer hover:bg-slate-200 transition select-none" onclick="sortDetailRR('kolek_curr', 'string')">
                       <div class="flex items-center justify-center">KOLEKTIBILITAS ${getSortIcon('kolek_curr', sortDetailCol, sortDetailAsc)}</div>
-                  </th>
-                  <th class="px-2 md:px-4 py-2 border-b border-r border-slate-200 w-[100px] md:w-[140px] text-right cursor-pointer hover:bg-slate-200 transition select-none" onclick="sortDetailRR('tabungan', 'number')">
-                      <div class="flex items-center justify-end">TABUNGAN ${getSortIcon('tabungan', sortDetailCol, sortDetailAsc)}</div>
                   </th>
                   <th class="px-2 md:px-3 py-2 border-b border-r border-slate-200 w-[70px] md:w-[100px] text-center cursor-pointer hover:bg-slate-200 transition select-none" onclick="sortDetailRR('status_tabungan', 'string')">
                       <div class="flex items-center justify-center">STAT TAB ${getSortIcon('status_tabungan', sortDetailCol, sortDetailAsc)}</div>
@@ -4703,20 +5319,65 @@
 
       detailActiveTab = 'matrix';
       currentDetailParams.search = value;
+      detailRequestSequenceRR++;
+      detailRequestControllerRR?.abort();
+      detailRequestControllerRR = null;
       clearTimeout(detailSearchTimer);
       detailSearchTimer = setTimeout(() => {
           loadDetailPage(1);
       }, 450);
   }
 
+  function renderDetailSkeletonRR() {
+      const head = document.getElementById('otpDetailSkeletonHeadRR');
+      const rows = document.getElementById('otpDetailSkeletonRowsRR');
+      const mobile = document.getElementById('otpDetailSkeletonMobileRR');
+      const columnCount = Math.max(1, Number(getDetailColspanRR()) || 10);
+      const widths = [38, 56, 68, 44, 60, 50, 72, 46];
+      const makeCells = (isHead = false) => Array.from({ length: columnCount }, (_, index) => `
+          <div class="otp-detail-skeleton-cell">
+            <span class="otp-skeleton-line" style="width:${widths[index % widths.length]}%"></span>
+            ${isHead ? '' : `<span class="otp-skeleton-line" style="width:${Math.max(24, widths[(index + 3) % widths.length] - 12)}%"></span>`}
+          </div>`).join('');
+
+      if (head) head.style.setProperty('--otp-skeleton-column-count', columnCount);
+      if (rows) rows.style.setProperty('--otp-skeleton-column-count', columnCount);
+      if (head) head.innerHTML = makeCells(true);
+      if (rows) rows.innerHTML = Array.from({ length: 7 }, () => `
+          <div class="otp-detail-skeleton-row">${makeCells()}</div>`).join('');
+      if (mobile) {
+          mobile.innerHTML = Array.from({ length: 5 }, (_, index) => `
+              <article class="otp-detail-skeleton-card">
+                <div class="otp-detail-skeleton-card-head">
+                  <span class="otp-skeleton-line" style="width:${index % 2 ? 48 : 62}%;height:9px"></span>
+                  <span class="otp-skeleton-line" style="width:48px;height:16px"></span>
+                </div>
+                <span class="otp-skeleton-line" style="width:74%;height:7px"></span>
+                <div class="otp-detail-skeleton-grid">
+                  ${Array.from({ length: 4 }, (_, metricIndex) => `
+                    <div class="otp-detail-skeleton-metric">
+                      <span class="otp-skeleton-line" style="width:${metricIndex % 2 ? 42 : 55}%;height:6px"></span>
+                      <span class="otp-skeleton-line" style="width:${metricIndex % 2 ? 68 : 78}%;height:8px"></span>
+                    </div>`).join('')}
+                </div>
+              </article>`).join('');
+      }
+  }
+
   async function loadDetailPage(page) {
       const l = document.getElementById('loadingModalRR'), tb = document.getElementById('bodyModalRR'), info = document.getElementById('pageInfoRR');
+      const requestId = ++detailRequestSequenceRR;
+      detailRequestControllerRR?.abort();
+      const requestController = new AbortController();
+      detailRequestControllerRR = requestController;
+      renderDetailSkeletonRR();
       l.classList.remove('hidden'); tb.innerHTML = '';
 
       try {
           const searchValue = (currentDetailParams.search || '').trim();
           const payload = { ...currentDetailParams, search: searchValue, page: page };
-          const res = await apiCall(API_RR_URL, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
+          const res = await apiCall(API_RR_URL, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload), signal: requestController.signal });
+          if (requestId !== detailRequestSequenceRR) return;
           
           if(!res.ok || res.json.status !== 200) throw new Error(res.json.message || "Gagal memuat detail");
           
@@ -4744,12 +5405,18 @@
 
           document.getElementById('btnPrevRR').disabled = page <= 1;
           document.getElementById('btnNextRR').disabled = page >= meta.total_pages;
-      } catch(err){ 
+      } catch(err){
+          if (requestController.signal.aborted || err?.name === 'AbortError' || requestId !== detailRequestSequenceRR) return;
           console.error(err); 
           tb.innerHTML = `<tr><td colspan="${getDetailColspanRR()}" class="py-16 text-center text-rose-500 font-bold uppercase tracking-widest text-[10px] md:text-sm">Gagal memuat detail</td></tr>`;
           const cards = document.getElementById('detailCardsRR');
           if (cards) cards.innerHTML = `<div class="py-16 text-center text-rose-500 text-xs font-bold">Gagal memuat detail.</div>`;
-      } finally { l.classList.add('hidden'); }
+      } finally {
+          if (requestId === detailRequestSequenceRR) {
+              l.classList.add('hidden');
+              detailRequestControllerRR = null;
+          }
+      }
   }
 
   function renderTableDetailBodyRR(list) {
@@ -4798,7 +5465,6 @@
                     <td class="px-2 md:px-4 py-1.5 border-r border-slate-100 text-right text-slate-700 bg-slate-50/50">${fmt(r.totung)}</td>
                     <td class="px-2 md:px-3 py-1.5 border-r border-slate-100 text-center text-slate-600">${escRR(r.dpd_curr)}</td>
                     <td class="px-2 md:px-3 py-1.5 border-r border-slate-100 text-center">${kolekBadge}</td>
-                    <td class="px-2 md:px-4 py-1.5 border-r border-slate-100 text-right text-slate-600">${fmt(r.tabungan)}</td>
                     <td class="px-2 md:px-3 py-1.5 border-r border-slate-100 text-center"><span class="font-semibold ${tabClass}">${escRR(r.status_tabungan || '-')}</span></td>
                     <td class="px-2 md:px-4 py-1.5 border-r border-slate-100 text-right text-slate-600"><div>${fmt(r.trx_bulan_lalu)}</div><div class="text-[9px] text-slate-400 font-mono">${Number(r.trx_bulan_lalu || 0) > 0 ? fmtDateID(r.tgl_bayar_lalu) : ''}</div></td>
                     <td class="px-2 md:px-4 py-1.5 border-r border-slate-100 text-right text-slate-600"><div>${fmt(r.trx_bulan_ini)}</div><div class="text-[9px] text-slate-400 font-mono">${Number(r.trx_bulan_ini || 0) > 0 ? fmtDateID(r.tgl_bayar_ini) : ''}</div></td>
@@ -4809,39 +5475,39 @@
                 </tr>`;
 
               mobileHtml += `
-                <article class="otp-detail-card">
+                <article class="otp-detail-card otp-detail-card--compact">
                   <div class="flex items-start justify-between gap-2">
                     <div class="min-w-0">
                       <div class="otp-detail-title">${safeName}</div>
-                      <div class="otp-detail-sub">${escRR(r.no_rekening || '-')}</div>
+                      <div class="otp-detail-sub">${escRR(r.no_rekening || '-')} · ${escRR(aoName)}</div>
                     </div>
                     <span class="otp-detail-badge ${statusClass}">${escRR(status)}</span>
                   </div>
-                  <div class="otp-detail-meta">
-                    <span class="otp-detail-chip">Produk ${escRR(r.kode_produk || '-')}</span>
-                    <span class="otp-detail-chip">DPD ${escRR(r.dpd_curr ?? '-')}</span>
-                    <span class="otp-detail-chip">Kolektibilitas ${escRR(kolek)}</span>
-                    <span class="otp-detail-chip">JT ${escRR(r.tgl_jatuh_tempo || '-')}</span>
-                    <span class="otp-detail-chip">AO ${escRR(aoName)}</span>
-                    <span class="otp-detail-chip">Kankas ${escRR(r.kankas || '-')}</span>
-                    <span class="otp-detail-chip">Coll ${escRR(collStatus)}</span>
-                  </div>
                   <div class="otp-detail-grid">
-                    ${moneyItem('Plafond', r.jml_pinjaman)}
+                    ${moneyItem(getOtpNominalLabelRR(), r.os_curr)}
+                    ${moneyItem('Tunggakan', r.totung)}
                     ${moneyItem('Target M-1', r.os_m1)}
-                    ${moneyItem(getOtpNominalLabelRR(), r.os_curr, 'text-blue-700')}
-                    ${moneyItem('Tunggakan', r.totung, 'text-rose-700')}
-                    ${moneyItem('Tabungan', r.tabungan, tabClass)}
-                    ${moneyItem('Trx Bulan Ini', r.trx_bulan_ini, 'text-emerald-700')}
-                    ${moneyItem('Janji Bayar', r.nominal_janji, 'text-amber-700')}
-                    <div class="otp-detail-item"><div class="otp-detail-label">Status Collection</div><div class="otp-detail-value">${collBadge}</div></div>
+                    <div class="otp-detail-item">
+                      <div class="otp-detail-label">Status Tabungan</div>
+                      <div class="otp-detail-value ${tabClass}">${escRR(r.status_tabungan || '-')}</div>
+                    </div>
                   </div>
-                  <div class="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-2 text-[9px] leading-relaxed text-slate-600">
-                    <div><b>Alamat:</b> ${safeAddress}</div>
-                    <div class="mt-1"><b>No. HP:</b> ${escRR(r.no_hp || '-')} &nbsp; <b>Status Tab:</b> <span class="${tabClass}">${escRR(r.status_tabungan || '-')}</span></div>
-                    <div class="mt-1"><b>Trx lalu:</b> ${fmt(r.trx_bulan_lalu)} ${Number(r.trx_bulan_lalu || 0) > 0 ? `(${fmtDateID(r.tgl_bayar_lalu)})` : ''}</div>
-                    <div class="mt-1"><b>Komitmen:</b> ${fmtDateID(r.tgl_komitmen)} ${r.komit_keterangan ? `- ${escRR(r.komit_keterangan)}` : ''}</div>
-                  </div>
+                  <details class="otp-detail-more">
+                    <summary>Info tambahan</summary>
+                    <div class="otp-detail-more-grid">
+                      <div><small>Produk</small><b>${escRR(r.kode_produk || '-')}</b></div>
+                      <div><small>DPD / Kolektibilitas</small><b>${escRR(r.dpd_curr ?? '-')} hari · ${escRR(kolek)}</b></div>
+                      <div><small>Tanggal jatuh tempo</small><b>${escRR(r.tgl_jatuh_tempo || '-')}</b></div>
+                      <div><small>Kankas / Collection</small><b>${escRR(r.kankas || '-')} · ${collBadge}</b></div>
+                      <div><small>Plafond</small><b>${fmt(r.jml_pinjaman)}</b></div>
+                      <div><small>Transaksi bulan lalu</small><b>${fmt(r.trx_bulan_lalu)} ${Number(r.trx_bulan_lalu || 0) > 0 ? `· ${fmtDateID(r.tgl_bayar_lalu)}` : ''}</b></div>
+                      <div><small>Transaksi bulan ini</small><b>${fmt(r.trx_bulan_ini)} ${Number(r.trx_bulan_ini || 0) > 0 ? `· ${fmtDateID(r.tgl_bayar_ini)}` : ''}</b></div>
+                      <div><small>Janji bayar</small><b>${fmt(r.nominal_janji)} · ${fmtDateID(r.tgl_komitmen)}</b></div>
+                    </div>
+                    <div class="otp-detail-more-block"><small>Alamat</small>${safeAddress}</div>
+                    <div class="otp-detail-more-block"><small>No. HP</small>${escRR(r.no_hp || '-')}</div>
+                    ${r.komit_keterangan ? `<div class="otp-detail-more-block"><small>Keterangan komitmen</small>${escRR(r.komit_keterangan)}</div>` : ''}
+                  </details>
                 </article>`;
           } else {
               const alamatLengkap = r.alamat || '-';
@@ -4866,18 +5532,13 @@
                 </tr>`;
 
               mobileHtml += `
-                <article class="otp-detail-card">
+                <article class="otp-detail-card otp-detail-card--compact">
                   <div class="flex items-start justify-between gap-2">
                     <div class="min-w-0">
                       <div class="otp-detail-title">${safeName}</div>
-                      <div class="otp-detail-sub">ID ${escRR(r.nasabah_id || '-')}</div>
+                      <div class="otp-detail-sub">ID ${escRR(r.nasabah_id || '-')} · ${escRR(aoName)}</div>
                     </div>
                     <span class="otp-detail-badge ${badgeClass}">${statusLabel}</span>
-                  </div>
-                  <div class="otp-detail-meta">
-                    <span class="otp-detail-chip">AO ${escRR(aoName)}</span>
-                    <span class="otp-detail-chip">Rek lama ${escRR(r.no_rekening || '-')}</span>
-                    <span class="otp-detail-chip">Tgl baru ${escRR(r.tgl_baru || '-')}</span>
                   </div>
                   <div class="otp-detail-grid">
                     ${moneyItem('Plafond Lama', r.plafon_lama)}
@@ -4885,7 +5546,14 @@
                     <div class="otp-detail-item"><div class="otp-detail-label">Rekening Baru</div><div class="otp-detail-value text-emerald-700">${escRR(r.rek_baru || '-')}</div></div>
                     ${moneyItem('Plafond Baru', r.plafond_baru, 'text-emerald-700')}
                   </div>
-                  <div class="mt-2 rounded-lg border border-slate-200 bg-slate-50 p-2 text-[9px] leading-relaxed text-slate-600"><b>Alamat:</b> ${safeAddress}</div>
+                  <details class="otp-detail-more">
+                    <summary>Info tambahan</summary>
+                    <div class="otp-detail-more-grid">
+                      <div><small>Rekening lama</small><b>${escRR(r.no_rekening || '-')}</b></div>
+                      <div><small>Tanggal realisasi baru</small><b>${escRR(r.tgl_baru || '-')}</b></div>
+                    </div>
+                    <div class="otp-detail-more-block"><small>Alamat</small>${safeAddress}</div>
+                  </details>
                 </article>`;
           }
       });
@@ -4925,13 +5593,13 @@
 
           const isNormal = currentMode === 'NORMAL';
           const headers = isNormal
-              ? ['No Rekening', 'Nama Nasabah', 'Kode Produk', 'Alamat', 'No HP', 'Kankas', 'Nama AO', 'Tgl JT', 'Plafond', 'Target (M-1)', `${getOtpNominalLabelRR()} Actual`, 'Tot Tunggakan', 'DPD', 'Kolektibilitas Harian', 'Saldo Tabungan', 'Status Tabungan', 'Trx Bulan Lalu', 'Tgl Bayar Lalu', 'Trx Bulan Ini', 'Tgl Bayar Ini', 'Janji Pokok', 'Janji Bunga', 'Janji Bayar', 'Tgl Komitmen', 'Keterangan Komitmen', 'Status Collection', 'Status Tagih']
+              ? ['No Rekening', 'Nama Nasabah', 'Kode Produk', 'Alamat', 'No HP', 'Kankas', 'Nama AO', 'Tgl JT', 'Plafond', 'Target (M-1)', `${getOtpNominalLabelRR()} Actual`, 'Tot Tunggakan', 'DPD', 'Kolektibilitas Harian', 'Status Tabungan', 'Trx Bulan Lalu', 'Tgl Bayar Lalu', 'Trx Bulan Ini', 'Tgl Bayar Ini', 'Janji Pokok', 'Janji Bunga', 'Janji Bayar', 'Tgl Komitmen', 'Keterangan Komitmen', 'Status Collection', 'Status Tagih']
               : ['Nama Nasabah', 'ID Nasabah', 'Alamat', 'Nama AO', 'Rek Lama', 'Plafond Lama', 'OS Lunas (M-1)', 'Status', 'Rek Baru', 'Plafond Baru', 'Tgl Realisasi Baru'];
           const textColumns = isNormal
-              ? new Set([0, 1, 2, 3, 4, 5, 6, 7, 13, 15, 17, 19, 23, 24, 25, 26])
+              ? new Set([0, 1, 2, 3, 4, 5, 6, 7, 13, 14, 16, 18, 22, 23, 24, 25])
               : new Set([0, 1, 2, 3, 4, 7, 8, 10]);
           const valuesForRow = r => isNormal
-              ? [r.no_rekening, r.nama_nasabah, r.kode_produk, r.alamat, r.no_hp, r.kankas, r.nama_ao, r.tgl_jatuh_tempo, r.jml_pinjaman, r.os_m1, r.os_curr, r.totung, r.dpd_curr, r.kolek_curr, r.tabungan, r.status_tabungan, r.trx_bulan_lalu, fmtDateID(r.tgl_bayar_lalu), r.trx_bulan_ini, fmtDateID(r.tgl_bayar_ini), r.janji_pokok, r.janji_bunga, r.nominal_janji, fmtDateID(r.tgl_komitmen), r.komit_keterangan, r.collection_status || 'NC', r.status_ket]
+              ? [r.no_rekening, r.nama_nasabah, r.kode_produk, r.alamat, r.no_hp, r.kankas, r.nama_ao, r.tgl_jatuh_tempo, r.jml_pinjaman, r.os_m1, r.os_curr, r.totung, r.dpd_curr, r.kolek_curr, r.status_tabungan, r.trx_bulan_lalu, fmtDateID(r.tgl_bayar_lalu), r.trx_bulan_ini, fmtDateID(r.tgl_bayar_ini), r.janji_pokok, r.janji_bunga, r.nominal_janji, fmtDateID(r.tgl_komitmen), r.komit_keterangan, r.collection_status || 'NC', r.status_ket]
               : [r.nama_nasabah, r.nasabah_id, r.alamat, r.nama_ao, r.no_rekening, r.plafon_lama, r.os_lunas, r.status_lunas, r.rek_baru, r.plafond_baru, r.tgl_baru];
           const escapeHtml = value => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
           const escapeSpreadsheetText = value => {
@@ -4957,6 +5625,10 @@
 
   window.changePageDetail = (step) => { const n = currentDetailPage + step; if (n > 0 && n <= currentDetailTotalPages) loadDetailPage(n); }
   window.closeModalRR = () => {
+      clearTimeout(detailSearchTimer);
+      detailRequestSequenceRR++;
+      detailRequestControllerRR?.abort();
+      detailRequestControllerRR = null;
       document.getElementById('modalDetailRR')?.classList.add('hidden');
       document.body.classList.remove('otp-modal-open');
   };

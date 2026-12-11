@@ -222,7 +222,14 @@ mb_render_detail_modal([
   #reportMutasiPage { flex:1 1 auto; height:100% !important; min-height:0; padding:0 !important; gap:0 !important; box-sizing:border-box; overflow:hidden; }
   #reportMutasiPage .mb-report-card--grow { flex:1 1 0%; height:auto !important; min-height:0 !important; border-radius:0 !important; }
   #reportMutasiPage .mb-table-region { min-height:0; overflow:hidden; }
-  #reportMutasiPage .mb-table-wrap { height:100%; min-height:0; overflow:auto; border-radius:0 !important; }
+  #reportMutasiPage .mb-table-wrap { height:100%; min-height:0; overflow:auto; overscroll-behavior-x:none; border-radius:0 !important; }
+  #reportMutasiPage,
+  #reportMutasiPage .mb-report-card--grow,
+  #reportMutasiPage .mb-table-region,
+  #reportMutasiPage .mb-table-wrap { min-width:0; max-width:100%; }
+  main:has(> #reportMutasiPage) { overscroll-behavior-x:none; }
+  html:has(#reportMutasiPage),
+  body:has(#reportMutasiPage) { overflow-x:clip !important; overscroll-behavior-x:none; }
   #reportMutasiPage .mb-report-toolbar__tools { display:grid; grid-template-columns:repeat(2,34px); gap:5px; }
   #reportMutasiPage .mb-report-toolbar__tools.has-search-open { grid-template-columns:minmax(180px,1fr) 34px; }
   #reportMutasiPage .report-mutasi__search-control { display:flex; align-items:center; justify-content:flex-end; gap:4px; min-width:0; }
@@ -296,6 +303,28 @@ mb_render_detail_modal([
   function previousEnd(value) {
     const parts = String(value || '').split('-').map(Number);
     return parts[0] && parts[1] ? new Date(parts[0], parts[1] - 1, 0).toISOString().slice(0, 10) : '';
+  }
+  function containTableHorizontalEdge() {
+    const wrap = el('reportMutasiTableWrap');
+    if (!wrap) return;
+    let start = null;
+    wrap.addEventListener('touchstart', event => {
+      if (event.touches.length !== 1) { start = null; return; }
+      start = { x:event.touches[0].clientX, y:event.touches[0].clientY };
+    }, { passive:true });
+    wrap.addEventListener('touchmove', event => {
+      if (!start || event.touches.length !== 1) return;
+      const dx = event.touches[0].clientX - start.x;
+      const dy = event.touches[0].clientY - start.y;
+      if (Math.abs(dx) <= Math.abs(dy)) return;
+      const maxScroll = Math.max(0, wrap.scrollWidth - wrap.clientWidth);
+      const atStart = wrap.scrollLeft <= 1;
+      const atEnd = wrap.scrollLeft >= maxScroll - 1;
+      if ((atStart && dx > 0) || (atEnd && dx < 0)) event.preventDefault();
+    }, { passive:false });
+    const reset = () => { start = null; };
+    wrap.addEventListener('touchend', reset, { passive:true });
+    wrap.addEventListener('touchcancel', reset, { passive:true });
   }
   function officeName(row) {
     return row.nama_kantor || state.offices.find(item => String(item.kode_kantor).padStart(3, '0') === String(row.kode_kantor).padStart(3, '0'))?.nama_kantor || '-';
@@ -685,6 +714,7 @@ mb_render_detail_modal([
   }
 
   document.addEventListener('DOMContentLoaded', () => {
+    containTableHorizontalEdge();
     const areaSearch = el('reportMutasiAreaSearch');
     const areaCombo = el('reportMutasiAreaCombo');
     const areaOptions = el('reportMutasiAreaOptions');

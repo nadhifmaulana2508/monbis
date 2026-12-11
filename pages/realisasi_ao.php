@@ -1,7 +1,14 @@
 <style>
   #realisasiAoPage,
   #realisasiAoPage * { font-family:Roboto, Arial, sans-serif; }
-  #realisasiAoPage { min-height:100%; }
+  main:has(> #realisasiAoPage) {
+    min-height:0;
+    overflow:hidden;
+    padding-top:8px;
+    padding-bottom:8px;
+  }
+  #realisasiAoPage { height:100%; min-height:0; }
+  #realisasiAoPage > div { height:100%; min-height:0; }
   #realisasiAoPage .rao-scroll,
   #modalDetail .rao-scroll { scrollbar-width:thin; scrollbar-color:#cbd5e1 transparent; }
   #realisasiAoPage .rao-scroll::-webkit-scrollbar,
@@ -24,14 +31,100 @@
   :root[data-monbis-theme="dark"] #realisasiAoPage .border-slate-200,
   :root[data-monbis-theme="dark"] #realisasiAoPage .border-slate-100,
   :root[data-monbis-theme="dark"] #modalDetail .border-slate-200 { border-color:#334155 !important; }
+  #realisasiAoPage thead th,
+  #modalDetail thead th {
+    background:#f4f4f5 !important;
+    color:#52525b !important;
+    border-color:#d4d4d8 !important;
+    border-right:1.5px solid #d4d4d8 !important;
+    border-bottom:2px solid #d4d4d8 !important;
+    box-shadow:0 1px 0 #e4e4e7;
+    padding-top:6px !important;
+    padding-bottom:6px !important;
+    line-height:1.2;
+  }
+  #realisasiAoPage #totalRow th {
+    top:26px !important;
+    background:#f4f4f5 !important;
+    color:#18181b !important;
+    border-top:1px solid #e4e4e7 !important;
+    border-bottom:1px solid #e4e4e7 !important;
+    box-shadow:0 4px 8px rgba(15,23,42,.05);
+  }
+  #realisasiAoPage .rao-sort {
+    display:flex;
+    align-items:center;
+    gap:4px;
+    width:100%;
+    border:0;
+    background:transparent;
+    padding:0;
+    color:inherit;
+    font:inherit;
+    line-height:inherit;
+    text-align:inherit;
+    cursor:pointer;
+  }
+  #realisasiAoPage .rao-sort:hover { color:#1d4ed8; }
+  #realisasiAoPage .rao-sort:focus-visible,
+  #realisasiAoPage .rao-detail-trigger:focus-visible {
+    outline:2px solid #3b82f6;
+    outline-offset:2px;
+    border-radius:3px;
+  }
+  #realisasiAoPage .rao-sort-icon { color:#a1a1aa; font-size:9px; }
+  #realisasiAoPage .rao-sort-icon.is-active { color:#4f46e5; }
+  #realisasiAoPage .rao-detail-trigger {
+    display:block;
+    width:100%;
+    border:0;
+    background:transparent;
+    padding:0;
+    cursor:pointer;
+  }
+  #realisasiAoPage .rao-detail-trigger:hover { text-decoration:underline; }
+  .rao-skeleton-bar {
+    display:block;
+    height:8px;
+    border-radius:4px;
+    background:#e4e4e7;
+    animation:rao-skeleton-pulse 1.35s ease-in-out infinite;
+  }
+  @keyframes rao-skeleton-pulse {
+    0%, 100% { opacity:.45; }
+    50% { opacity:.9; }
+  }
+  :root[data-monbis-theme="dark"] .rao-skeleton-bar { background:#334155; }
+  @media (prefers-reduced-motion:reduce) {
+    .rao-skeleton-bar { animation:none; }
+  }
+  :root[data-monbis-theme="dark"] #realisasiAoPage .rao-sort:hover { color:#bfdbfe; }
+  :root[data-monbis-theme="dark"] #realisasiAoPage .rao-sort-icon.is-active { color:#a5b4fc; }
+  :root[data-monbis-theme="dark"] #realisasiAoPage .rao-detail-trigger { color:#93c5fd; }
+  :root[data-monbis-theme="dark"] #realisasiAoPage thead th.bg-sky-50,
+  :root[data-monbis-theme="dark"] #modalDetail thead th.bg-sky-50 {
+    background:#1f2937 !important;
+    color:#e2e8f0 !important;
+    border-right-color:#475569 !important;
+    border-bottom-color:#475569 !important;
+    box-shadow:0 1px 0 #475569;
+  }
+  :root[data-monbis-theme="dark"] #realisasiAoPage #totalRow th.bg-blue-100 {
+    background:#1b2638 !important;
+    color:#f4f4f5 !important;
+    border-right-color:#475569 !important;
+    border-top:1px solid #334155 !important;
+    border-bottom:1px solid #475569 !important;
+    box-shadow:0 4px 8px rgba(0,0,0,.18);
+  }
   @media (max-width:640px) {
-    #realisasiAoPage { padding:10px !important; }
-    #realisasiAoPage > div { height:calc(100vh - 84px) !important; min-height:430px; }
+    #realisasiAoPage { padding:6px !important; }
+    #realisasiAoPage > div { height:100% !important; min-height:0; }
   }
 </style>
 
-<div id="realisasiAoPage" class="w-full min-h-screen bg-slate-50 p-3 md:p-5 font-sans text-slate-900">
-  <div class="mx-auto flex h-[calc(100vh-32px)] w-full max-w-7xl flex-col gap-3 md:h-[calc(100vh-40px)] md:gap-4">
+<div id="realisasiAoPage" class="h-full min-h-0 w-full bg-slate-50 p-2 md:p-3 font-sans text-slate-900">
+  <div class="mx-auto flex h-full min-h-0 w-full max-w-7xl flex-col gap-3 md:gap-4">
 
     <!-- HEADER -->
     <div class="rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -239,7 +332,7 @@
 
         <p>
           <b class="text-slate-800">Nama AO:</b>
-          klik nama AO untuk membuka detail rekening realisasi AO tersebut.
+          nama hanya sebagai identitas. Klik NOA atau Nominal untuk membuka detail rekening realisasi.
         </p>
 
         <div class="rounded-lg border border-blue-200 bg-blue-50 p-3 text-blue-900">
@@ -254,14 +347,6 @@
     <!-- TABLE CARD -->
     <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
 
-      <!-- LOADING -->
-      <div id="loadingAO" class="absolute inset-0 z-50 hidden items-center justify-center bg-white/80 backdrop-blur-sm">
-        <div class="flex flex-col items-center gap-2 text-blue-600">
-          <div class="h-8 w-8 animate-spin rounded-full border-4 border-blue-200 border-t-blue-600"></div>
-          <span class="text-[10px] font-black uppercase tracking-widest">Memproses...</span>
-        </div>
-      </div>
-
       <!-- MAIN TABLE -->
       <div class="rao-scroll min-h-0 flex-1 overflow-auto">
         <table class="w-full min-w-[430px] border-separate border-spacing-0 text-[11px] md:min-w-[760px]">
@@ -272,20 +357,28 @@
                 NO
               </th>
 
-              <th class="hidden md:table-cell sticky top-0 z-30 border-b border-r border-slate-200 bg-sky-50 px-3 py-3 text-left text-[10px] font-black uppercase tracking-wider text-blue-950">
-                KANTOR CABANG
+              <th class="hidden md:table-cell sticky top-0 z-30 border-b border-r border-slate-200 bg-sky-50 px-3 py-3 text-left text-[10px] font-black uppercase tracking-wider text-blue-950" aria-sort="none">
+                <button type="button" class="rao-sort justify-start" data-sort-key="nama_kantor" aria-label="Urutkan berdasarkan kantor cabang">
+                  <span>KANTOR CABANG</span><span class="rao-sort-icon" aria-hidden="true">↕</span>
+                </button>
               </th>
 
-              <th class="sticky left-0 top-0 z-40 w-[190px] max-w-[190px] border-b border-r border-slate-200 bg-sky-50 px-3 py-3 text-left text-[10px] font-black uppercase tracking-wider text-blue-950 md:left-auto md:w-auto md:max-w-none">
-                NAMA AO
+              <th class="sticky left-0 top-0 z-40 w-[190px] max-w-[190px] border-b border-r border-slate-200 bg-sky-50 px-3 py-3 text-left text-[10px] font-black uppercase tracking-wider text-blue-950 md:left-auto md:w-auto md:max-w-none" aria-sort="none">
+                <button type="button" class="rao-sort justify-start" data-sort-key="nama_ao" aria-label="Urutkan berdasarkan nama AO">
+                  <span>NAMA AO</span><span class="rao-sort-icon" aria-hidden="true">↕</span>
+                </button>
               </th>
 
-              <th class="sticky right-[112px] top-0 z-40 w-[58px] border-b border-r border-slate-200 bg-sky-50 px-2 py-3 text-center text-[10px] font-black uppercase tracking-wider text-blue-950 md:right-auto md:w-auto md:px-3">
-                NOA
+              <th class="sticky right-[112px] top-0 z-40 w-[58px] border-b border-r border-slate-200 bg-sky-50 px-2 py-3 text-center text-[10px] font-black uppercase tracking-wider text-blue-950 md:right-auto md:w-auto md:px-3" aria-sort="none">
+                <button type="button" class="rao-sort justify-center" data-sort-key="total_noa" aria-label="Urutkan berdasarkan NOA">
+                  <span>NOA</span><span class="rao-sort-icon" aria-hidden="true">↕</span>
+                </button>
               </th>
 
-              <th class="sticky right-0 top-0 z-40 w-[112px] border-b border-slate-200 bg-sky-50 px-2 py-3 text-right text-[10px] font-black uppercase tracking-wider text-blue-950 md:right-auto md:w-auto md:px-3">
-                NOMINAL
+              <th class="sticky right-0 top-0 z-40 w-[112px] border-b border-slate-200 bg-sky-50 px-2 py-3 text-right text-[10px] font-black uppercase tracking-wider text-blue-950 md:right-auto md:w-auto md:px-3" aria-sort="descending">
+                <button type="button" class="rao-sort justify-end" data-sort-key="total_realisasi" aria-label="Urutkan berdasarkan nominal">
+                  <span>NOMINAL</span><span class="rao-sort-icon is-active" aria-hidden="true">↓</span>
+                </button>
               </th>
             </tr>
 
@@ -313,7 +406,7 @@
             </tr>
           </thead>
 
-          <tbody id="tbodyAO" class="divide-y divide-slate-100"></tbody>
+          <tbody id="tbodyAO" class="divide-y divide-slate-100" aria-busy="false"></tbody>
         </table>
       </div>
 
@@ -382,7 +475,7 @@
           </tr>
         </thead>
 
-        <tbody id="modalBody" class="divide-y divide-slate-100"></tbody>
+        <tbody id="modalBody" class="divide-y divide-slate-100" aria-busy="false"></tbody>
       </table>
     </div>
   </div>
@@ -391,6 +484,7 @@
 <script>
   let currentPage = 1;
   let totalPage = 1;
+  let aoSort = { key: "total_realisasi", direction: "desc" };
   let lastTopData = [];
   let infoCloseTimer = null;
   let activeTopRequest = null;
@@ -406,10 +500,12 @@
   };
 
   window.addEventListener("DOMContentLoaded", async () => {
+    renderRaoSkeletonRows(id("tbodyAO"), 7);
     const latestDates = await fetchLatestDates();
     setDefaultDates(latestDates);
     await populateKantor();
     bindNavbarFilters();
+    bindAoSorting();
     await fetchTopData(1);
   });
 
@@ -618,13 +714,45 @@
     return true;
   }
 
+  function syncAoSortUI() {
+    document.querySelectorAll("#realisasiAoPage .rao-sort").forEach(button => {
+      const active = button.dataset.sortKey === aoSort.key;
+      const icon = button.querySelector(".rao-sort-icon");
+      const header = button.closest("th");
+
+      if (icon) {
+        icon.textContent = active ? (aoSort.direction === "asc" ? "↑" : "↓") : "↕";
+        icon.classList.toggle("is-active", active);
+      }
+      header?.setAttribute("aria-sort", active ? (aoSort.direction === "asc" ? "ascending" : "descending") : "none");
+    });
+  }
+
+  function bindAoSorting() {
+    document.querySelectorAll("#realisasiAoPage .rao-sort").forEach(button => {
+      button.addEventListener("click", () => {
+        const key = button.dataset.sortKey;
+        if (aoSort.key === key) {
+          aoSort.direction = aoSort.direction === "asc" ? "desc" : "asc";
+        } else {
+          aoSort = { key, direction: key.startsWith("total_") ? "desc" : "asc" };
+        }
+        syncAoSortUI();
+        fetchTopData(1);
+      });
+    });
+    syncAoSortUI();
+  }
+
   function buildPayload(page = 1, customLimit = null) {
     const payload = {
       type: "top realisasi",
       closing_date: id("tgl_awal").value,
       harian_date: id("tgl_akhir").value,
       page: page,
-      limit: customLimit || 10
+      limit: customLimit || 10,
+      sort_by: aoSort.key,
+      sort_direction: aoSort.direction
     };
 
     const kodeKantor = getCurrentKantor();
@@ -636,6 +764,28 @@
     return payload;
   }
 
+  function renderRaoSkeletonRows(tbody, count = 6, detail = false) {
+    const mainRow = `
+      <tr aria-hidden="true">
+        <td class="hidden md:table-cell border-r border-slate-100 bg-white px-3 py-3"><span class="rao-skeleton-bar mx-auto w-4"></span></td>
+        <td class="hidden md:table-cell border-r border-slate-100 bg-white px-3 py-3"><span class="rao-skeleton-bar w-24"></span><span class="rao-skeleton-bar mt-2 w-8"></span></td>
+        <td class="sticky left-0 z-10 w-[190px] max-w-[190px] border-r border-slate-100 bg-white px-3 py-3 md:static md:z-auto md:w-auto md:max-w-none"><span class="rao-skeleton-bar h-3 w-3/4"></span><span class="rao-skeleton-bar mt-2 w-1/3"></span></td>
+        <td class="sticky right-[112px] z-10 w-[58px] border-r border-slate-100 bg-white px-2 py-3 md:static md:z-auto md:w-auto md:px-3"><span class="rao-skeleton-bar mx-auto w-5"></span></td>
+        <td class="sticky right-0 z-10 w-[112px] bg-white px-2 py-3 md:static md:z-auto md:w-auto md:px-3"><span class="rao-skeleton-bar ml-auto w-20"></span></td>
+      </tr>`;
+    const detailRow = `
+      <tr aria-hidden="true">
+        <td class="hidden md:table-cell px-4 py-3"><span class="rao-skeleton-bar mx-auto w-4"></span></td>
+        <td class="sticky left-0 z-10 w-[170px] max-w-[170px] border-r border-slate-100 bg-white px-3 py-3 md:static md:z-auto md:w-auto md:max-w-none md:px-4"><span class="rao-skeleton-bar h-3 w-3/4"></span><span class="rao-skeleton-bar mt-2 w-1/2 md:hidden"></span></td>
+        <td class="hidden md:table-cell px-4 py-3"><span class="rao-skeleton-bar mx-auto w-28"></span></td>
+        <td class="sticky right-[105px] z-10 w-[95px] border-r border-slate-100 bg-white px-2 py-3 md:static md:z-auto md:w-auto md:px-4"><span class="rao-skeleton-bar mx-auto w-16"></span></td>
+        <td class="sticky right-0 z-10 w-[105px] bg-white px-2 py-3 md:static md:z-auto md:w-auto md:px-4"><span class="rao-skeleton-bar ml-auto w-20"></span></td>
+      </tr>`;
+
+    tbody.setAttribute("aria-busy", "true");
+    tbody.innerHTML = (detail ? detailRow : mainRow).repeat(count);
+  }
+
   async function fetchTopData(page) {
     currentPage = page;
     syncMobileFiltersFromDesktop();
@@ -644,16 +794,8 @@
     if (activeTopRequest) activeTopRequest.abort();
     activeTopRequest = new AbortController();
 
-    id("loadingAO").classList.remove("hidden");
-    id("loadingAO").classList.add("flex");
-
-    id("tbodyAO").innerHTML = `
-      <tr>
-        <td colspan="5" class="py-16 text-center text-xs font-bold text-slate-400">
-          Loading data...
-        </td>
-      </tr>
-    `;
+    renderRaoSkeletonRows(id("tbodyAO"), 7);
+    updateTotalRow([]);
 
     try {
       const r = await fetch("./api/kredit/", {
@@ -693,8 +835,7 @@
       updateTotalRow([]);
     } finally {
       if (requestId === topRequestSequence) {
-        id("loadingAO").classList.add("hidden");
-        id("loadingAO").classList.remove("flex");
+        id("tbodyAO").setAttribute("aria-busy", "false");
       }
     }
   }
@@ -730,6 +871,7 @@
       const namaAO = aoTerdaftar && namaAOMaster && !namaAOIsCode ? namaAOMaster : (kodeAO || "TANPA AO");
       const aoIdentifier = idPegValid ? idPeg : kodeAO;
       const aoIdentifierInline = aoIdentifier ? `<span>${escapeExcel(aoIdentifier)}</span>` : "";
+      const detailAction = `openDetailAO('${escapeAttr(kodeAO)}', '${escapeAttr(namaAO)}')`;
 
       tbody.insertAdjacentHTML("beforeend", `
         <tr class="transition hover:bg-blue-50/40">
@@ -748,14 +890,9 @@
           </td>
 
           <td class="sticky left-0 z-10 w-[190px] max-w-[190px] border-r border-slate-100 bg-white px-3 py-3 md:static md:z-auto md:w-auto md:max-w-none">
-            <button
-              type="button"
-              onclick="openDetailAO('${escapeAttr(kodeAO)}', '${escapeAttr(namaAO)}')"
-              class="block max-w-[165px] truncate text-left text-[11px] font-black uppercase text-blue-700 hover:text-blue-900 md:max-w-[360px] lg:max-w-none"
-              title="${escapeAttr(namaAO)}"
-            >
-              ${namaAO}
-            </button>
+            <span class="block max-w-[165px] truncate text-left text-[11px] font-black uppercase text-slate-800 md:max-w-[360px] lg:max-w-none" title="${escapeAttr(namaAO)}">
+              ${escapeExcel(namaAO)}
+            </span>
 
             <div class="mt-0.5 flex items-center gap-1 font-mono text-[9px] font-bold text-slate-400">
               ${aoIdentifierInline}
@@ -765,11 +902,15 @@
           </td>
 
           <td class="sticky right-[112px] z-10 w-[58px] border-r border-slate-100 bg-white px-2 py-3 text-center font-mono text-[11px] font-black text-blue-700 md:static md:z-auto md:w-auto md:px-3">
-            ${fmt(row.total_noa || 0)}
+            <button type="button" onclick="${detailAction}" class="rao-detail-trigger text-blue-700" aria-label="Lihat detail ${escapeAttr(namaAO)} berdasarkan NOA" title="Klik untuk melihat detail rekening">
+              ${fmt(row.total_noa || 0)}
+            </button>
           </td>
 
           <td class="sticky right-0 z-10 w-[112px] bg-white px-2 py-3 text-right font-mono text-[11px] font-black text-blue-700 md:static md:z-auto md:w-auto md:px-3">
-            ${fmt(row.total_realisasi || 0)}
+            <button type="button" onclick="${detailAction}" class="rao-detail-trigger text-blue-700 text-right" aria-label="Lihat detail ${escapeAttr(namaAO)} berdasarkan nominal" title="Klik untuk melihat detail rekening">
+              ${fmt(row.total_realisasi || 0)}
+            </button>
           </td>
         </tr>
       `);
@@ -799,14 +940,7 @@
     id("modalSummary").innerText = `Kode AO: ${kodeAO}`;
 
     const body = id("modalBody");
-
-    body.innerHTML = `
-      <tr>
-        <td colspan="5" class="py-12 text-center text-xs font-bold italic text-slate-400">
-          Loading detail...
-        </td>
-      </tr>
-    `;
+    renderRaoSkeletonRows(body, 5, true);
 
     try {
       const payload = {
@@ -889,6 +1023,8 @@
           </td>
         </tr>
       `;
+    } finally {
+      body.setAttribute("aria-busy", "false");
     }
   }
 

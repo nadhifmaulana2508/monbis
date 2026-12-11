@@ -14,6 +14,7 @@ if (!function_exists('mb_render_detail_modal')) {
         $footerId = $cfg['footer_id'] ?? ($id . 'Footer');
         $size = $cfg['size'] ?? 'lg';
         $searchNearClose = !empty($cfg['search_near_close']);
+        $actionsNearClose = !empty($cfg['actions_near_close']) && !empty($cfg['actions']);
         $collapsibleFilters = !empty($cfg['collapsible_filters']) && !empty($cfg['filters']);
         $toolbarId = $cfg['toolbar_id'] ?? ($id . 'Filters');
         $cardClass = trim('mb-modal__card mb-modal__card--' . $size . ' ' . ($cfg['card_class'] ?? ''));
@@ -21,12 +22,23 @@ if (!function_exists('mb_render_detail_modal')) {
         $modalClass = 'mb-modal mb-modal--detail'
             . ($mobileBodyId !== '' ? ' mb-modal--responsive-detail' : '')
             . ($searchNearClose ? ' mb-modal--search-near-close' : '')
+            . ($actionsNearClose ? ' mb-modal--actions-near-close' : '')
             . ($collapsibleFilters ? ' mb-modal--collapsible-filters' : '');
         $renderSearch = static function () use ($cfg, $id): void {
             if (empty($cfg['search'])) return;
             $search = is_array($cfg['search']) ? $cfg['search'] : [];
             $searchId = $search['id'] ?? ($id . 'Search');
             echo '<label class="mb-search">' . mb_svg('search') . '<input type="search" id="' . mb_e($searchId) . '" class="mb-field-control" placeholder="' . mb_e($search['placeholder'] ?? 'Cari nama / rekening...') . '" autocomplete="off"></label>';
+        };
+        $renderActions = static function () use ($cfg): void {
+            foreach (($cfg['actions'] ?? []) as $action) {
+                $attrs = $action['attrs'] ?? [];
+                $attrs['type'] = 'button';
+                $attrs['class'] = 'mb-icon-button mb-icon-button--' . ($action['tone'] ?? 'success');
+                if (!empty($action['title'])) $attrs['title'] = $action['title'];
+                if (!empty($action['aria_label'])) $attrs['aria-label'] = $action['aria_label'];
+                echo '<button' . mb_attrs($attrs) . '>' . mb_svg($action['icon'] ?? 'download') . '</button>';
+            }
         };
         echo '<div id="' . mb_e($id) . '" class="' . mb_e($modalClass) . '" role="dialog" aria-modal="true" aria-hidden="true">';
         echo '  <div class="mb-modal__backdrop" data-mb-close-modal="' . mb_e($id) . '"></div>';
@@ -41,14 +53,7 @@ if (!function_exists('mb_render_detail_modal')) {
         echo '      <div id="' . mb_e($toolbarId) . '" class="mb-detail-toolbar">';
         if (!$searchNearClose) $renderSearch();
         foreach (($cfg['filters'] ?? []) as $field) mb_render_field($field);
-        foreach (($cfg['actions'] ?? []) as $action) {
-            $attrs = $action['attrs'] ?? [];
-            $attrs['type'] = 'button';
-            $attrs['class'] = 'mb-icon-button mb-icon-button--' . ($action['tone'] ?? 'success');
-            if (!empty($action['title'])) $attrs['title'] = $action['title'];
-            if (!empty($action['aria_label'])) $attrs['aria-label'] = $action['aria_label'];
-            echo '<button' . mb_attrs($attrs) . '>' . mb_svg($action['icon'] ?? 'download') . '</button>';
-        }
+        if (!$actionsNearClose) $renderActions();
         echo '      </div>';
         echo '      <div class="mb-detail-close-tools">';
         if ($searchNearClose) $renderSearch();
@@ -63,6 +68,7 @@ if (!function_exists('mb_render_detail_modal')) {
             if (!empty($cfg['filter_toggle_id'])) $toggleAttrs['id'] = $cfg['filter_toggle_id'];
             echo '        <button' . mb_attrs($toggleAttrs) . '>' . mb_svg('filter') . '</button>';
         }
+        if ($actionsNearClose) $renderActions();
         echo '        <button type="button" class="mb-modal__close" data-mb-close-modal="' . mb_e($id) . '" aria-label="Tutup">' . mb_svg('close') . '</button>';
         echo '      </div>';
         echo '    </header>';

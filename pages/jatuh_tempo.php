@@ -113,7 +113,6 @@ $jtCanExportDetail = !empty($jtPermissions['can_export_detail']);
   #jtHeaderCard h1 { color:#172033; letter-spacing:-.015em; }
   #jtHeaderCard p { color:#64748b; font-style:normal; }
   .jt-title-copy { min-width:0; }
-  .jt-title-subtitle { margin:2px 0 0; color:#64748b; font-size:9px; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .jt-info-btn {
       display:inline-flex;
       align-items:center;
@@ -238,7 +237,6 @@ $jtCanExportDetail = !empty($jtPermissions['can_export_detail']);
       #jtHeaderCard { padding:9px 10px; border-radius:10px; gap:9px; }
       #jtHeaderCard h1 { font-size:15px; }
       #jtHeaderCard p { font-size:9px; margin-left:0; }
-      .jt-title-subtitle { max-width:220px; font-size:8px; }
       #jtHeaderCard .bg-blue-600 { padding:6px; border-radius:8px; }
       #jtModalHeader { padding:10px; }
       #jtModalHeader > div:first-child { min-width:0; width:100%; }
@@ -708,11 +706,11 @@ $jtCanExportDetail = !empty($jtPermissions['can_export_detail']);
   @media (max-width:767px) {
       #tabelJT {
           --jt-code-width:0px;
-          --jt-office-width:clamp(92px,27vw,105px);
-          --jt-noa-width:clamp(30px,9vw,36px);
-          --jt-nominal-width:clamp(96px,29vw,112px);
-          --jt-saldo-width:clamp(80px,23vw,96px);
-          --jt-pct-width:clamp(42px,12vw,48px);
+          --jt-office-width:clamp(118px,34vw,136px);
+          --jt-noa-width:clamp(34px,9vw,38px);
+          --jt-nominal-width:clamp(112px,31vw,124px);
+          --jt-saldo-width:clamp(105px,29vw,116px);
+          --jt-pct-width:clamp(44px,12vw,50px);
           width:max-content !important;
           min-width:100% !important;
       }
@@ -725,21 +723,264 @@ $jtCanExportDetail = !empty($jtPermissions['can_export_detail']);
       #tabelJT thead#headJT tr:first-child th { height:26px; }
       #tabelJT thead#headJT tr:nth-child(2) th { height:26px; }
       #tabelJT .sticky-left-1 { display:none !important; }
-      #tabelJT .sticky-left-2 { left:0; }
+      #tabelJT .jt-code-col { display:none !important; }
+      #tabelJT .sticky-left-2 { left:0 !important; }
       #tabelJT .jt-office-name,
-      #tabelJT .jt-grouped-name { width:var(--jt-office-width) !important; min-width:var(--jt-office-width) !important; max-width:var(--jt-office-width) !important; }
+      #tabelJT .jt-grouped-name,
+      #tabelJT .jt-office-name { width:var(--jt-office-width) !important; min-width:var(--jt-office-width) !important; max-width:var(--jt-office-width) !important; }
       #tabelJT .jt-noa-col { width:var(--jt-noa-width) !important; min-width:var(--jt-noa-width) !important; max-width:var(--jt-noa-width) !important; padding-left:2px !important; padding-right:2px !important; }
-      #tabelJT .jt-nominal-col { width:var(--jt-nominal-width) !important; min-width:var(--jt-nominal-width) !important; max-width:var(--jt-nominal-width) !important; padding-left:3px !important; padding-right:3px !important; font-size:8px !important; }
+      #tabelJT .jt-nominal-col { width:var(--jt-nominal-width) !important; min-width:var(--jt-nominal-width) !important; max-width:var(--jt-nominal-width) !important; padding-left:5px !important; padding-right:5px !important; font-size:9px !important; }
       #tabelJT .jt-saldo-col { width:var(--jt-saldo-width) !important; min-width:var(--jt-saldo-width) !important; max-width:var(--jt-saldo-width) !important; }
       #tabelJT .jt-pct-col { width:var(--jt-pct-width) !important; min-width:var(--jt-pct-width) !important; max-width:var(--jt-pct-width) !important; padding-left:2px !important; padding-right:2px !important; }
-      #tabelJT.jt-breakdown-grouped {
-          --jt-code-width:clamp(72px,20vw,84px);
-          --jt-office-width:clamp(88px,25vw,96px);
-      }
-      #tabelJT.jt-breakdown-grouped col.jt-col-code { display:table-column; width:var(--jt-code-width); }
-      #tabelJT.jt-breakdown-grouped .sticky-left-1 { display:table-cell !important; }
-      #tabelJT.jt-breakdown-grouped .sticky-left-2 { left:var(--jt-code-width); }
-      #tabelJT.jt-breakdown-grouped .jt-code-col { width:var(--jt-code-width) !important; min-width:var(--jt-code-width) !important; max-width:var(--jt-code-width) !important; }
+  }
+
+  /* Dark mode mengikuti palet slate Report NPL. */
+  :root[data-monbis-theme="dark"] #jtPage {
+      color:#e2e8f0;
+      background:#0b1220;
+  }
+  :root[data-monbis-theme="dark"] #jtHeaderCard,
+  :root[data-monbis-theme="dark"] #jtScroller {
+      background:#111827 !important;
+      border-color:#334155 !important;
+      color:#e2e8f0;
+      box-shadow:0 1px 3px rgba(0,0,0,.22);
+  }
+  :root[data-monbis-theme="dark"] #jtHeaderCard h1,
+  :root[data-monbis-theme="dark"] #jtHeaderCard .jt-title-text { color:#f4f4f5 !important; }
+  :root[data-monbis-theme="dark"] #jtHeaderCard p { color:#a1a1aa !important; }
+  :root[data-monbis-theme="dark"] #jtHeaderCard .inp,
+  :root[data-monbis-theme="dark"] #jtModalHeader .inp {
+      background:#0f172a !important;
+      border-color:#334155 !important;
+      color:#e2e8f0 !important;
+  }
+  :root[data-monbis-theme="dark"] #jtHeaderCard .inp option,
+  :root[data-monbis-theme="dark"] #jtModalHeader .inp option { background:#111827; color:#e2e8f0; }
+  :root[data-monbis-theme="dark"] .jt-info-popover,
+  :root[data-monbis-theme="dark"] .jt-kolek-menu {
+      background:#111827;
+      border-color:#334155;
+      color:#e2e8f0;
+      box-shadow:0 12px 28px rgba(0,0,0,.38);
+  }
+  :root[data-monbis-theme="dark"] .jt-info-popover__title,
+  :root[data-monbis-theme="dark"] .jt-info-popover__list b,
+  :root[data-monbis-theme="dark"] .jt-kolek-menu__title { color:#f4f4f5; }
+  :root[data-monbis-theme="dark"] .jt-info-popover__text,
+  :root[data-monbis-theme="dark"] .jt-info-popover__list,
+  :root[data-monbis-theme="dark"] .jt-kolek-menu__option { color:#cbd5e1; }
+  :root[data-monbis-theme="dark"] .jt-info-popover__list li,
+  :root[data-monbis-theme="dark"] .jt-kolek-menu__option:hover { background:#1f2937; }
+  :root[data-monbis-theme="dark"] #jtPage > .flex-1 { border-color:#334155 !important; }
+  :root[data-monbis-theme="dark"] #tabelJT thead th,
+  :root[data-monbis-theme="dark"] #tabelJT thead th.jt-head-neutral,
+  :root[data-monbis-theme="dark"] #tabelJT thead th.jt-head-blue,
+  :root[data-monbis-theme="dark"] #tabelJT thead th.jt-head-green,
+  :root[data-monbis-theme="dark"] #tabelJT thead th.jt-head-sky,
+  :root[data-monbis-theme="dark"] #tabelJT thead th.jt-head-orange {
+      background:#1f2937 !important;
+      color:#e2e8f0 !important;
+      border-color:#475569 !important;
+      box-shadow:inset 0 -1px 0 #475569 !important;
+  }
+  :root[data-monbis-theme="dark"] #tabelJT tbody td,
+  :root[data-monbis-theme="dark"] #tabelJT tbody td.sticky-left-1,
+  :root[data-monbis-theme="dark"] #tabelJT tbody td.sticky-left-2 {
+      background:#111827 !important;
+      color:#cbd5e1 !important;
+      border-color:#29384d !important;
+  }
+  :root[data-monbis-theme="dark"] #tabelJT tbody tr:nth-child(even) td,
+  :root[data-monbis-theme="dark"] #tabelJT tbody tr:nth-child(even) td.sticky-left-1,
+  :root[data-monbis-theme="dark"] #tabelJT tbody tr:nth-child(even) td.sticky-left-2 { background:#172236 !important; }
+  :root[data-monbis-theme="dark"] #tabelJT tbody tr:hover td,
+  :root[data-monbis-theme="dark"] #tabelJT tbody tr:hover td.sticky-left-1,
+  :root[data-monbis-theme="dark"] #tabelJT tbody tr:hover td.sticky-left-2 { background:#223149 !important; }
+  :root[data-monbis-theme="dark"] #tabelJT thead#headJT tr#rowTotalJTAtas td,
+  :root[data-monbis-theme="dark"] #rowTotalJTAtas td.sticky-left-1,
+  :root[data-monbis-theme="dark"] #rowTotalJTAtas td.sticky-left-2 {
+      background:#1b2638 !important;
+      color:#f4f4f5 !important;
+      border-color:#475569 !important;
+      box-shadow:0 4px 8px rgba(0,0,0,.18) !important;
+  }
+  :root[data-monbis-theme="dark"] #tabelJT .text-blue-900,
+  :root[data-monbis-theme="dark"] #tabelJT .text-blue-800 { color:#93c5fd !important; }
+  :root[data-monbis-theme="dark"] #tabelJT .text-emerald-900,
+  :root[data-monbis-theme="dark"] #tabelJT .text-emerald-800,
+  :root[data-monbis-theme="dark"] #tabelJT .text-emerald-700 { color:#6ee7b7 !important; }
+  :root[data-monbis-theme="dark"] #tabelJT .text-sky-900,
+  :root[data-monbis-theme="dark"] #tabelJT .text-sky-800,
+  :root[data-monbis-theme="dark"] #tabelJT .text-sky-700 { color:#7dd3fc !important; }
+  :root[data-monbis-theme="dark"] #tabelJT .text-orange-900,
+  :root[data-monbis-theme="dark"] #tabelJT .text-orange-800,
+  :root[data-monbis-theme="dark"] #tabelJT .text-orange-700,
+  :root[data-monbis-theme="dark"] #tabelJT .text-orange-600 { color:#fdba74 !important; }
+  :root[data-monbis-theme="dark"] #jtScroller,
+  :root[data-monbis-theme="dark"] #jtModalContent { scrollbar-color:#475569 #111827; }
+  :root[data-monbis-theme="dark"] #loadingJT,
+  :root[data-monbis-theme="dark"] #loadingModalJT {
+      background:rgba(11,18,32,.9) !important;
+      color:#93c5fd !important;
+  }
+
+  :root[data-monbis-theme="dark"] #modalDetailJT > .relative,
+  :root[data-monbis-theme="dark"] #jtModalHeader,
+  :root[data-monbis-theme="dark"] #modalDetailJT > .relative > .border-t {
+      background:#111827 !important;
+      border-color:#334155 !important;
+      color:#e2e8f0;
+  }
+  :root[data-monbis-theme="dark"] #modalTitleJT { color:#f4f4f5 !important; }
+  :root[data-monbis-theme="dark"] #modalSubTitleJT { color:#a1a1aa !important; }
+  :root[data-monbis-theme="dark"] #jtModalContent { background:#0b1220 !important; }
+  :root[data-monbis-theme="dark"] #tableDetailJT,
+  :root[data-monbis-theme="dark"] #bodyModalJT { background:#111827 !important; border-color:#334155 !important; }
+  :root[data-monbis-theme="dark"] #tableDetailJT thead th,
+  :root[data-monbis-theme="dark"] #tableDetailJT thead th.mod-sticky-1,
+  :root[data-monbis-theme="dark"] #tableDetailJT thead th.mod-sticky-2,
+  :root[data-monbis-theme="dark"] #tableDetailJT thead th.jt-mobile-identity,
+  :root[data-monbis-theme="dark"] #rowTotalDetailAtas th {
+      background:#1f2937 !important;
+      color:#e2e8f0 !important;
+      border-color:#475569 !important;
+      box-shadow:inset 0 -1px 0 #475569 !important;
+  }
+  :root[data-monbis-theme="dark"] #bodyModalJT td,
+  :root[data-monbis-theme="dark"] #bodyModalJT td.mod-sticky-1,
+  :root[data-monbis-theme="dark"] #bodyModalJT td.mod-sticky-2,
+  :root[data-monbis-theme="dark"] #bodyModalJT td.jt-mobile-identity {
+      background:#111827 !important;
+      color:#cbd5e1 !important;
+      border-color:#29384d !important;
+  }
+  :root[data-monbis-theme="dark"] #bodyModalJT tr:nth-child(even) td,
+  :root[data-monbis-theme="dark"] #bodyModalJT tr:nth-child(even) td.mod-sticky-1,
+  :root[data-monbis-theme="dark"] #bodyModalJT tr:nth-child(even) td.mod-sticky-2,
+  :root[data-monbis-theme="dark"] #bodyModalJT tr:nth-child(even) td.jt-mobile-identity { background:#172236 !important; }
+  :root[data-monbis-theme="dark"] #bodyModalJT tr:hover td,
+  :root[data-monbis-theme="dark"] #bodyModalJT tr:hover td.mod-sticky-1,
+  :root[data-monbis-theme="dark"] #bodyModalJT tr:hover td.mod-sticky-2,
+  :root[data-monbis-theme="dark"] #bodyModalJT tr:hover td.jt-mobile-identity { background:#223149 !important; }
+  :root[data-monbis-theme="dark"] #bodyModalJT .jt-mobile-account { color:#94a3b8 !important; }
+  :root[data-monbis-theme="dark"] #bodyModalJT .jt-mobile-name { color:#e2e8f0 !important; }
+  :root[data-monbis-theme="dark"] #rowTotalDetailAtas th { color:#f4f4f5 !important; }
+  :root[data-monbis-theme="dark"] #bodyModalJT .badge-clean { background:#1f2937 !important; border-color:#475569 !important; color:#cbd5e1 !important; }
+  :root[data-monbis-theme="dark"] #bodyModalJT .badge-clean.text-emerald-700 { background:#052e2b !important; border-color:#047857 !important; color:#6ee7b7 !important; }
+  :root[data-monbis-theme="dark"] #bodyModalJT .badge-clean.text-blue-700 { background:#172554 !important; border-color:#1d4ed8 !important; color:#bfdbfe !important; }
+  :root[data-monbis-theme="dark"] #bodyModalJT .badge-clean.text-purple-700 { background:#2e1065 !important; border-color:#7e22ce !important; color:#d8b4fe !important; }
+  :root[data-monbis-theme="dark"] #bodyModalJT .badge-clean.text-rose-700 { background:#4c0519 !important; border-color:#be123c !important; color:#fda4af !important; }
+  :root[data-monbis-theme="dark"] #pageInfoJT { background:#1f2937 !important; color:#cbd5e1 !important; }
+  :root[data-monbis-theme="dark"] #modalDetailJT .modal-detail-footer button {
+      background:#111827 !important;
+      border-color:#475569 !important;
+      color:#cbd5e1 !important;
+  }
+
+  /* Header rekap dan detail memakai treatment netral seperti Report NPL. */
+  #tabelJT thead#headJT th,
+  #tableDetailJT thead th,
+  #tableDetailJT thead th.mod-sticky-1,
+  #tableDetailJT thead th.mod-sticky-2,
+  #tableDetailJT thead th.jt-mobile-identity {
+      background:#f4f4f5 !important;
+      color:#52525b !important;
+      text-align:center !important;
+      vertical-align:middle !important;
+      padding-top:6px !important;
+      padding-bottom:6px !important;
+      border-right:1.5px solid #d4d4d8 !important;
+      border-bottom:2px solid #d4d4d8 !important;
+      box-shadow:0 1px 0 #e4e4e7 !important;
+  }
+  #tabelJT thead#headJT tr#rowTotalJTAtas td,
+  #tableDetailJT thead #rowTotalDetailAtas th {
+      background:#f4f4f5 !important;
+      color:#18181b !important;
+      border-bottom:1px solid #e4e4e7 !important;
+      box-shadow:0 4px 8px rgba(15,23,42,.05) !important;
+  }
+  :root[data-monbis-theme="dark"] #tabelJT thead#headJT th,
+  :root[data-monbis-theme="dark"] #tableDetailJT thead th,
+  :root[data-monbis-theme="dark"] #tableDetailJT thead th.mod-sticky-1,
+  :root[data-monbis-theme="dark"] #tableDetailJT thead th.mod-sticky-2,
+  :root[data-monbis-theme="dark"] #tableDetailJT thead th.jt-mobile-identity {
+      background:#1f2937 !important;
+      color:#e2e8f0 !important;
+      border-right-color:#475569 !important;
+      border-bottom-color:#475569 !important;
+      box-shadow:0 1px 0 #475569 !important;
+  }
+  :root[data-monbis-theme="dark"] #tabelJT thead#headJT tr#rowTotalJTAtas td,
+  :root[data-monbis-theme="dark"] #tabelJT thead#headJT tr#rowTotalJTAtas td.sticky-left-1,
+  :root[data-monbis-theme="dark"] #tabelJT thead#headJT tr#rowTotalJTAtas td.sticky-left-2,
+  :root[data-monbis-theme="dark"] #tableDetailJT thead #rowTotalDetailAtas th {
+      background:#1f2937 !important;
+      color:#f4f4f5 !important;
+      border-top:1px solid #334155 !important;
+      border-bottom:1px solid #475569 !important;
+      box-shadow:0 4px 8px rgba(0,0,0,.18) !important;
+  }
+
+  #tabelJT thead#headJT th,
+  #tabelJT tbody#bodyJT td,
+  #tabelJT thead#headJT tr#rowTotalJTAtas td {
+      border-right:1px solid #d4d4d8 !important;
+  }
+  #tabelJT thead#headJT th.jt-office-name,
+  #tabelJT thead#headJT th.jt-grouped-name { text-align:center !important; }
+  #tabelJT tbody#bodyJT td.sticky-left-1,
+  #tabelJT tbody#bodyJT td.sticky-left-2 {
+      border-right:1px solid #d4d4d8 !important;
+      box-shadow:none !important;
+  }
+  :root[data-monbis-theme="dark"] #tabelJT thead#headJT th,
+  :root[data-monbis-theme="dark"] #tabelJT tbody#bodyJT td,
+  :root[data-monbis-theme="dark"] #tabelJT thead#headJT tr#rowTotalJTAtas td,
+  :root[data-monbis-theme="dark"] #tabelJT tbody#bodyJT td.sticky-left-1,
+  :root[data-monbis-theme="dark"] #tabelJT tbody#bodyJT td.sticky-left-2 {
+      border-right-color:#475569 !important;
+  }
+  /* Total dan garis sel tetap rata, termasuk sticky cells. */
+  #tabelJT thead#headJT tr#rowTotalJTAtas td.sticky-left-1,
+  #tabelJT thead#headJT tr#rowTotalJTAtas td.sticky-left-2 {
+      background:#f4f4f5 !important;
+      color:#18181b !important;
+  }
+  #tabelJT thead#headJT tr#rowTotalJTAtas.jt-total-clickable:hover td,
+  #tabelJT thead#headJT tr#rowTotalJTAtas.jt-total-clickable:hover td.sticky-left-1,
+  #tabelJT thead#headJT tr#rowTotalJTAtas.jt-total-clickable:hover td.sticky-left-2 {
+      background:#f4f4f5 !important;
+      filter:none !important;
+  }
+  #tabelJT tbody#bodyJT td,
+  #tableDetailJT tbody#bodyModalJT td {
+      border-right:1px solid #e8eef5 !important;
+      border-bottom:1px solid #e4e4e7 !important;
+  }
+  #tabelJT tbody#bodyJT td.sticky-left-1,
+  #tabelJT tbody#bodyJT td.sticky-left-2,
+  #tableDetailJT tbody#bodyModalJT td.mod-sticky-1,
+  #tableDetailJT tbody#bodyModalJT td.mod-sticky-2,
+  #tableDetailJT tbody#bodyModalJT td.jt-mobile-identity {
+      box-shadow:none !important;
+  }
+  :root[data-monbis-theme="dark"] #tabelJT thead#headJT tr#rowTotalJTAtas td.sticky-left-1,
+  :root[data-monbis-theme="dark"] #tabelJT thead#headJT tr#rowTotalJTAtas td.sticky-left-2 {
+      background:#1f2937 !important;
+      color:#f4f4f5 !important;
+  }
+  :root[data-monbis-theme="dark"] #tabelJT thead#headJT tr#rowTotalJTAtas.jt-total-clickable:hover td,
+  :root[data-monbis-theme="dark"] #tabelJT thead#headJT tr#rowTotalJTAtas.jt-total-clickable:hover td.sticky-left-1,
+  :root[data-monbis-theme="dark"] #tabelJT thead#headJT tr#rowTotalJTAtas.jt-total-clickable:hover td.sticky-left-2 {
+      background:#1f2937 !important;
+      filter:none !important;
+  }
+  :root[data-monbis-theme="dark"] #tabelJT tbody#bodyJT td,
+  :root[data-monbis-theme="dark"] #tableDetailJT tbody#bodyModalJT td {
+      border-right-color:#243044 !important;
+      border-bottom-color:#334155 !important;
   }
 </style>
 
@@ -759,7 +1000,6 @@ $jtCanExportDetail = !empty($jtPermissions['can_export_detail']);
               <span class="jt-title-text">Jatuh Tempo Kredit</span>
               <button type="button" id="jtInfoButton" class="jt-info-btn" onclick="toggleJTInfo(event)" title="Informasi Jatuh Tempo Kredit" aria-label="Buka informasi Jatuh Tempo Kredit" aria-expanded="false">i</button>
           </h1>
-          <p class="jt-title-subtitle">Rekap kredit jatuh tempo, refinancing, dan potensi penyelesaian berdasarkan periode terpilih.</p>
       </div>
 
       <div class="flex items-center gap-2 shrink-0 xl:ml-auto">
@@ -1163,7 +1403,7 @@ $jtCanExportDetail = !empty($jtPermissions['can_export_detail']);
       const grouped = breakdown === 'KANKAS' || breakdown === 'AO';
       table?.classList.toggle('jt-breakdown-grouped', grouped);
       const nominalLabel = jtNominalLabel();
-      const identityClass = 'border-r border-slate-300 align-middle text-left bg-slate-50';
+      const identityClass = 'border-r border-slate-300 align-middle text-center bg-slate-50';
       const metricClass = 'border-r border-slate-300 align-middle text-center bg-slate-50';
       const nominalClass = 'border-r border-slate-300 align-middle text-right bg-slate-50';
       const kankasLabel = 'Nama Kankas';
@@ -1173,7 +1413,7 @@ $jtCanExportDetail = !empty($jtPermissions['can_export_detail']);
 
       identity = `
           <th rowspan="2" class="sticky-left-1 jt-code-col jt-head-neutral ${identityClass} uppercase text-center text-slate-700 rounded-tl-lg">${codeLabel}</th>
-          <th rowspan="2" class="sticky-left-2 ${grouped ? 'jt-grouped-name' : 'jt-office-name'} jt-head-neutral ${identityClass} uppercase pl-3 md:pl-4 text-slate-700">${grouped ? (breakdown === 'AO' ? 'Nama AO' : kankasLabel) : 'Nama Kantor'}</th>
+          <th rowspan="2" class="sticky-left-2 ${grouped ? 'jt-grouped-name' : 'jt-office-name'} jt-head-neutral ${identityClass} uppercase px-2 md:px-3 text-slate-700">${grouped ? (breakdown === 'AO' ? 'Nama AO' : kankasLabel) : 'Nama Kantor'}</th>
       `;
 
       const thContent = `

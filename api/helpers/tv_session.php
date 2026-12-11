@@ -148,7 +148,7 @@ function monbisTvPayloadTypeAllowed(string $endpoint, array $input): bool
             'tren_portofolio_kredit', 'tren_runoff_realisasi',
         ],
         'lapkeu' => [
-            'tv_makro_summary', 'tren_makro_mingguan', 'distribusi_makro_kantor',
+            'tv_makro_summary', 'dashboard_acc_history_kpi', 'tren_makro_mingguan', 'distribusi_makro_kantor',
             'financial_kpi', 'summary_perbandingan',
         ],
     ];

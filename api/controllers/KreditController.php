@@ -1537,6 +1537,17 @@ class KreditController {
         $page  = isset($b['page']) ? max(1, (int)$b['page']) : 1;
         $limit = isset($b['limit']) ? max(1, (int)$b['limit']) : 10;
         $offset = ($page - 1) * $limit;
+        $sortByInput = $b['sort_by'] ?? 'total_realisasi';
+        $sortBy = is_string($sortByInput) ? strtolower(trim($sortByInput)) : 'total_realisasi';
+        $sortColumns = [
+            'nama_kantor' => 'nama_kantor',
+            'nama_ao' => 'nama_ao',
+            'total_noa' => 'total_noa',
+            'total_realisasi' => 'total_realisasi',
+        ];
+        $sortColumn = $sortColumns[$sortBy] ?? 'total_realisasi';
+        $sortDirectionInput = $b['sort_direction'] ?? 'DESC';
+        $sortDirection = is_string($sortDirectionInput) && strtoupper(trim($sortDirectionInput)) === 'ASC' ? 'ASC' : 'DESC';
 
         $kode_kantor = $b['kode_kantor'] ?? null;
         $kode_ao     = $b['kode_ao'] ?? null;
@@ -1639,9 +1650,9 @@ class KreditController {
             * =========================
             * DATA REKAP AO + TRANSAKSI
             * =========================
-            * AO master tetap ditampilkan meski belum punya realisasi, sementara
-            * kode AO dari transaksi juga dimasukkan meski belum terdaftar di
-            * ao_kredit. Dengan begitu grand total mengikuti seluruh transaksi.
+            * AO aktif dari master tetap tampil meski belum punya realisasi.
+            * AO nonaktif atau belum terdaftar hanya tampil jika realisasinya
+            * positif, agar total tetap mengikuti transaksi yang benar-benar ada.
             */
             $sqlCte = "
                 WITH ao_master AS (
@@ -1649,7 +1660,8 @@ class KreditController {
                         LPAD(CAST(ao.kode_kantor AS CHAR), 3, '0') AS kode_kantor,
                         ao.kode_group2 AS kode_ao,
                         MAX(NULLIF(TRIM(ao.id_peg), '')) AS id_peg,
-                        MAX(NULLIF(TRIM(ao.nama_ao), '')) AS nama_ao
+                        MAX(NULLIF(TRIM(ao.nama_ao), '')) AS nama_ao,
+                        MAX(CASE WHEN ao.status = 1 THEN 1 ELSE 0 END) AS is_active
                     FROM ao_kredit ao
                     {$aoWhereSql}
                     GROUP BY LPAD(CAST(ao.kode_kantor AS CHAR), 3, '0'), ao.kode_group2
@@ -1683,9 +1695,9 @@ class KreditController {
                         ),
                         COALESCE(a.kode_ao, COALESCE(NULLIF(TRIM(n.kode_group2), ''), NULLIF(TRIM(t1.kode_group2), '')))
                 ), daftar_ao AS (
-                    SELECT kode_kantor, kode_ao FROM ao_master
+                    SELECT kode_kantor, kode_ao FROM ao_master WHERE is_active = 1
                     UNION
-                    SELECT kode_kantor, kode_ao FROM realisasi_ao
+                    SELECT kode_kantor, kode_ao FROM realisasi_ao WHERE total_realisasi > 0
                 )
             ";
 
@@ -1744,11 +1756,8 @@ class KreditController {
                 'total_realisasi' => (float)($summaryRow['total_realisasi'] ?? 0),
             ];
 
-            $sql = $sqlBase . "
-                ORDER BY
-                    total_realisasi DESC,
-                    nama_ao ASC
-            ";
+            $tieBreakers = $sortColumn === 'nama_ao' ? 'kode_kantor ASC' : 'nama_ao ASC, kode_kantor ASC';
+            $sql = $sqlBase . " ORDER BY {$sortColumn} {$sortDirection}, {$tieBreakers}";
 
             if ($is_konsolidasi && !$korwilRange) {
                 $sql .= " LIMIT " . (int)$limit . " OFFSET " . (int)$offset;
@@ -2248,7 +2257,7 @@ class KreditController {
         }
     }
 
-    public function getRekapMob6Bulan($input = null) {
+    public function getRekapMob6Bulan($input = null, bool $canViewSavings = false, bool $canExportDetail = false) {
         set_time_limit(300); 
         ini_set('memory_limit', '512M');
         
@@ -2292,15 +2301,30 @@ class KreditController {
                     n.kode_cabang, 
                     n.kode_group1,
                     n.kode_group2,
-                    ak.nama_ao,
-                    kk.deskripsi_group1 as nama_kankas,
+                    (SELECT ao.nama_ao
+                     FROM ao_kredit ao
+                     WHERE NULLIF(TRIM(CAST(ao.kode_kantor AS CHAR)), '') IS NOT NULL
+                       AND NULLIF(TRIM(CAST(n.kode_cabang AS CHAR)), '') IS NOT NULL
+                       AND TRIM(LEADING '0' FROM TRIM(CAST(ao.kode_kantor AS CHAR))) =
+                           TRIM(LEADING '0' FROM TRIM(CAST(n.kode_cabang AS CHAR)))
+                       AND NULLIF(TRIM(CAST(n.kode_group2 AS CHAR)), '') IS NOT NULL
+                       AND (TRIM(CAST(ao.kode_group2 AS CHAR)) = TRIM(CAST(n.kode_group2 AS CHAR))
+                            OR TRIM(CAST(ao.id_peg AS CHAR)) = TRIM(CAST(n.kode_group2 AS CHAR)))
+                     ORDER BY CASE WHEN TRIM(CAST(ao.kode_group2 AS CHAR)) = TRIM(CAST(n.kode_group2 AS CHAR)) THEN 0 ELSE 1 END,
+                              ao.nama_ao ASC, ao.id_peg ASC
+                     LIMIT 1) as nama_ao,
+                    (SELECT kk.deskripsi_group1
+                     FROM kankas kk
+                     WHERE TRIM(CAST(kk.kode_group1 AS CHAR)) = TRIM(CAST(n.kode_group1 AS CHAR))
+                       AND TRIM(LEADING '0' FROM TRIM(CAST(kk.kode_kantor AS CHAR))) =
+                           TRIM(LEADING '0' FROM TRIM(CAST(n.kode_cabang AS CHAR)))
+                     ORDER BY kk.deskripsi_group1 ASC
+                     LIMIT 1) as nama_kankas,
                     n.tgl_realisasi,
                     n.jml_pinjaman as plafond, 
                     n.{$colValue} as os,            
                     n.hari_menunggak
                 FROM nominatif n
-                LEFT JOIN ao_kredit ak ON n.kode_group2 = ak.kode_group2 AND n.kode_cabang = ak.kode_kantor
-                LEFT JOIN kankas kk ON n.kode_group1 = kk.kode_group1 AND n.kode_cabang = kk.kode_kantor
                 WHERE DATE(n.created) = :harian_date
                 AND n.tgl_realisasi BETWEEN :start_date AND :end_date
                 {$jatuhTempoSql}
@@ -2340,7 +2364,7 @@ class KreditController {
                 // --- TENTUKAN KEY GROUPING ---
                 if ($rekap_by === 'ao') {
                     $group_key  = $row['kode_group2'] ?: 'UNKNOWN_AO';
-                    $group_name = $row['nama_ao'] ? $row['nama_ao'] : ($row['kode_group2'] ?: 'TANPA AO');
+                    $group_name = $row['nama_ao'] ? $row['nama_ao'] : 'AO belum terpetakan';
                 } elseif ($rekap_by === 'kankas') {
                     $group_key  = $row['kode_group1'] ?: 'UNKNOWN_KANKAS';
                     $group_name = $row['nama_kankas'] ? $row['nama_kankas'] : ($row['kode_group1'] ?: 'TANPA KANKAS');
@@ -2406,6 +2430,10 @@ class KreditController {
                 ],
                 'dropdown_lists'  => $dropdownData, 
                 'buckets_order'   => ['0', '1 - 7', '8 - 14', '15 - 21', '22 - 30', '31 - 60', '61 - 90', '> 90'],
+                'permissions' => [
+                    'can_view_savings' => $canViewSavings,
+                    'can_export_detail' => $canExportDetail,
+                ],
                 'data'            => $final_data
             ]);
 
@@ -2414,7 +2442,7 @@ class KreditController {
         }
     }
 
-    public function getDetailMobDebitur($input = null, bool $canViewSavings = false) {
+    public function getDetailMobDebitur($input = null, bool $canViewSavings = false, bool $canExportDetail = false) {
         $b = is_array($input) ? $input : (json_decode(file_get_contents('php://input'), true) ?: []);
 
         // --- REQUEST BODY ---
@@ -2422,6 +2450,10 @@ class KreditController {
         // korwil, kode_kantor, kode_kankas, kode_ao
 
         $harian_date   = $b['harian_date'] ?? date('Y-m-d');
+        $closingDateInput = trim((string)($b['closing_date'] ?? ''));
+        $closing_date = $closingDateInput !== '' && strtotime($closingDateInput) !== false
+            ? date('Y-m-d', strtotime($closingDateInput))
+            : date('Y-m-d', strtotime('last day of previous month', strtotime($harian_date)));
         $modeHitung = strtolower(trim((string)($b['hitung_berdasarkan'] ?? $b['tipe_saldo'] ?? 'saldo_bank')));
         $colValue = ($modeHitung === 'saldo_bank') ? 'saldo_bank' : 'baki_debet';
         $bln_realisasi = $b['bulan_realisasi'] ?? null; 
@@ -2526,8 +2558,13 @@ class KreditController {
                     n.alamat,
                     n.hp as no_hp,
                     
-                    -- Tampilkan nama master, fallback ke kode jika tidak ditemukan di master
-                    COALESCE(kk.deskripsi_group1, n.kode_group1) as nama_kankas,
+                    COALESCE((SELECT kk.deskripsi_group1
+                        FROM kankas kk
+                        WHERE TRIM(CAST(kk.kode_group1 AS CHAR)) = TRIM(CAST(n.kode_group1 AS CHAR))
+                          AND TRIM(LEADING '0' FROM TRIM(CAST(kk.kode_kantor AS CHAR))) =
+                              TRIM(LEADING '0' FROM TRIM(CAST(n.kode_cabang AS CHAR)))
+                        ORDER BY kk.deskripsi_group1 ASC
+                        LIMIT 1), n.kode_group1) as nama_kankas,
                     COALESCE((SELECT ao.nama_ao
                         FROM ao_kredit ao
                         WHERE NULLIF(TRIM(CAST(ao.kode_kantor AS CHAR)), '') IS NOT NULL
@@ -2538,10 +2575,10 @@ class KreditController {
                           AND (TRIM(CAST(ao.kode_group2 AS CHAR)) = TRIM(CAST(n.kode_group2 AS CHAR))
                                OR TRIM(CAST(ao.id_peg AS CHAR)) = TRIM(CAST(n.kode_group2 AS CHAR)))
                         ORDER BY CASE WHEN TRIM(CAST(ao.kode_group2 AS CHAR)) = TRIM(CAST(n.kode_group2 AS CHAR)) THEN 0 ELSE 1 END,
-                                 ao.id_peg ASC
+                                 ao.nama_ao ASC, ao.id_peg ASC
                         LIMIT 1), 'AO belum terpetakan') as nama_ao,
                     
-                    tb.saldo_akhir as tabungan,
+                    tb.saldo_akhir as __saldo_tabungan,
                     n.tgl_realisasi, 
                     n.tgl_jatuh_tempo,
                     n.jml_pinjaman as plafond, 
@@ -2564,8 +2601,7 @@ class KreditController {
                     COALESCE(t.total_bunga, 0) as total_bunga
                 FROM nominatif n
                 
-                -- JOIN ke tabel master
-                LEFT JOIN kankas kk ON n.kode_group1 = kk.kode_group1 AND n.kode_cabang = kk.kode_kantor
+                -- Rekening transaksi dikumpulkan per nomor agar join tidak menggandakan baris nominatif.
                 LEFT JOIN (
                     SELECT 
                         no_rekening,
@@ -2579,7 +2615,11 @@ class KreditController {
                     GROUP BY no_rekening
                 ) t ON n.no_rekening = t.no_rekening
                 
-                LEFT JOIN tabungan tb ON n.norek_tabungan = tb.no_rekening
+                LEFT JOIN nominatif c ON c.no_rekening = n.no_rekening AND c.created = :closing_date
+                LEFT JOIN tabungan tb ON COALESCE(
+                    NULLIF(TRIM(CAST(n.norek_tabungan AS CHAR)), ''),
+                    NULLIF(TRIM(CAST(c.norek_tabungan AS CHAR)), '')
+                ) = tb.no_rekening
                 
                 WHERE DATE(n.created) = :harian_date
                 AND n.tgl_realisasi BETWEEN :start AND :end
@@ -2594,6 +2634,7 @@ class KreditController {
             $stmt->bindValue(':harian_date', $harian_date);
             $stmt->bindValue(':trans_date_1', $harian_date); 
             $stmt->bindValue(':trans_date_2', $harian_date); 
+            $stmt->bindValue(':closing_date', $closing_date);
             $stmt->bindValue(':start', $tgl_awal_bulan);
             $stmt->bindValue(':end', $tgl_akhir_bulan);
             if ($jatuhTempoSql !== '') {
@@ -2641,15 +2682,17 @@ class KreditController {
                 $row['kewajiban_angsuran_bunga'] = $bill['bunga'];
                 $row['kewajiban_angsuran'] = $bill['total'];
                 $row['status_tabungan'] = LoanInstallmentHelper::calculateSavingsStatus(
-                    $row['tabungan'] ?? null,
+                    $row['__saldo_tabungan'] ?? 0,
                     (float)$row['tunggakan_pokok'],
                     (float)$row['tunggakan_bunga'],
                     $bill['total'],
                     $row['tgl_jatuh_tempo'] ?? null,
                     $harian_date
                 );
-                if ($row['tabungan'] !== null) $row['tabungan'] = (float)$row['tabungan'];
-                if (!$canViewSavings) unset($row['tabungan']);
+                if ($canViewSavings && $row['__saldo_tabungan'] !== null) {
+                    $row['saldo_tabungan'] = (float)$row['__saldo_tabungan'];
+                }
+                unset($row['__saldo_tabungan']);
 
                 $dpd = $row['hari_menunggak'];
                 if ($dpd <= 0) $row['bucket_label'] = '0';
@@ -2668,6 +2711,10 @@ class KreditController {
                 'total_pages'   => ceil($total_records / $limit),
                 'current_page'  => $page,
                 'migration_state' => $migrationState ?: 'ALL',
+                'permissions' => [
+                    'can_view_savings' => $canViewSavings,
+                    'can_export_detail' => $canExportDetail,
+                ],
                 'data'          => $data
             ]);
 

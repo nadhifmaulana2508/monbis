@@ -609,7 +609,13 @@ final class CsCallController
                 AND COALESCE(NULLIF(TRIM(t.no_telp), ''), NULLIF(TRIM(a.hp), ''), NULLIF(TRIM(c.hp), '')) IS NOT NULL";
         }
         $where .= ' AND c.no_rekening = :history_account';
-        $scope = $this->pdo->prepare('SELECT 1 ' . $this->fromSql() . " WHERE {$where} LIMIT 1");
+        // Riwayat hanya perlu memvalidasi cohort; join kasus dan call terakhir
+        // dari fromSql() tidak dipakai di filter dan memperlambat pembukaan modal.
+        $scopeFrom = "FROM nominatif c
+            LEFT JOIN nominatif a ON a.no_rekening = c.no_rekening AND a.created = :actual_created
+            LEFT JOIN telpon_nasabah t ON t.no_rekening = c.no_rekening
+            LEFT JOIN cs_call_phone_status ps ON ps.no_rekening = c.no_rekening";
+        $scope = $this->pdo->prepare("SELECT 1 {$scopeFrom} WHERE {$where} LIMIT 1");
         $scope->execute($params + [':history_account' => $account]);
         if (!$scope->fetchColumn()) throw new InvalidArgumentException('Rekening tidak termasuk cohort CS Call pada filter ini.');
 
@@ -651,6 +657,17 @@ final class CsCallController
         $where .= " AND COALESCE(ps.contact_status, 'CONTACTABLE') = 'CONTACTABLE'
             AND COALESCE(NULLIF(TRIM(t.no_telp), ''), NULLIF(TRIM(a.hp), ''), NULLIF(TRIM(c.hp), '')) IS NOT NULL";
         $from = $this->fromSql();
+        $paymentTargetWhere = $where;
+        $paymentTargetParams = [];
+        foreach ($params as $key => $value) {
+            $targetKey = ':payment_target_' . ltrim($key, ':');
+            $paymentTargetWhere = str_replace($key, $targetKey, $paymentTargetWhere);
+            $paymentTargetParams[$targetKey] = $value;
+        }
+        $paymentTargetFrom = "FROM nominatif c
+            LEFT JOIN nominatif a ON a.no_rekening = c.no_rekening AND a.created = :payment_target_actual_created
+            LEFT JOIN telpon_nasabah t ON t.no_rekening = c.no_rekening
+            LEFT JOIN cs_call_phone_status ps ON ps.no_rekening = c.no_rekening";
         $branchCode = "LPAD(CAST(COALESCE(NULLIF(a.kode_cabang, ''), c.kode_cabang) AS CHAR), 3, '0')";
         $sql = "SELECT
                     {$branchCode} AS kode_kantor,
@@ -678,20 +695,25 @@ final class CsCallController
                 {$from}
                 LEFT JOIN kode_kantor k ON LPAD(CAST(k.kode_kantor AS CHAR), 3, '0') = {$branchCode}
                 LEFT JOIN (
-                    SELECT no_rekening,
+                    SELECT tx.no_rekening,
                         SUM(COALESCE(angsuran_pokok, 0) + COALESCE(angsuran_bunga, 0) - COALESCE(diskon_bunga, 0)) AS total_bayar,
                         SUM(COALESCE(angsuran_pokok, 0)) AS pokok_bayar,
                         SUM(COALESCE(angsuran_bunga, 0) - COALESCE(diskon_bunga, 0)) AS bunga_bayar
-                    FROM transaksi_kredit
-                    WHERE tgl_trans > :summary_closing
-                      AND tgl_trans < DATE_ADD(:summary_actual, INTERVAL 1 DAY)
-                    GROUP BY no_rekening
+                    FROM transaksi_kredit tx
+                    INNER JOIN (
+                        SELECT DISTINCT c.no_rekening
+                        {$paymentTargetFrom}
+                        WHERE {$paymentTargetWhere}
+                    ) summary_accounts ON summary_accounts.no_rekening = tx.no_rekening
+                    WHERE tx.tgl_trans > :summary_closing
+                      AND tx.tgl_trans < DATE_ADD(:summary_actual, INTERVAL 1 DAY)
+                    GROUP BY tx.no_rekening
                 ) pay ON pay.no_rekening = c.no_rekening
                 WHERE {$where}
                 GROUP BY {$branchCode}
                 ORDER BY {$branchCode}";
         $stmt = $this->pdo->prepare($sql);
-        $stmt->execute($params + [':summary_closing' => $dates['closing'], ':summary_actual' => $dates['actual']]);
+        $stmt->execute($params + $paymentTargetParams + [':summary_closing' => $dates['closing'], ':summary_actual' => $dates['actual']]);
         $branches = $stmt->fetchAll(PDO::FETCH_ASSOC);
 
         $promiseParams = $params;

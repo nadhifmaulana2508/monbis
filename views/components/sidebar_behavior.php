@@ -1296,6 +1296,18 @@ define('MONBIS_SIDEBAR_BEHAVIOR_LOADED', true);
     font-size:10px !important;
     font-weight:500 !important;
   }
+  html.monbis-fullscreen-sidebar .monbis-app-shell > #sidebar {
+    position:fixed !important;
+    inset:0 auto 0 0 !important;
+    z-index:200 !important;
+    transform:translateX(-100%) !important;
+    transition:transform .18s ease-out !important;
+    will-change:transform;
+  }
+  html.monbis-fullscreen-sidebar.monbis-fullscreen-sidebar-visible .monbis-app-shell > #sidebar {
+    transform:translateX(0) !important;
+  }
+  html.monbis-fullscreen-sidebar #sidebarOverlay { display:none !important; }
   #reportNplNavbarFilterToggle[hidden] { display:none !important; }
 </style>
-<script src="./assets/js/sidebar.js?v=7" defer></script>
+<script src="./assets/js/sidebar.js?v=8" defer></script>

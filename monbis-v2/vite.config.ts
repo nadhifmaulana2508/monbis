@@ -8,7 +8,7 @@ const localApiPath = (process.env.MONBIS_LOCAL_API_PATH || '/report-dpk/api').re
 const apiProxy = {
   '/api': {
     target: 'http://localhost',
-    changeOrigin: true,
+    changeOrigin: false,
     cookiePathRewrite: '/',
     rewrite: (requestPath: string) => requestPath.replace(/^\/api/, localApiPath),
   },
@@ -17,22 +17,23 @@ const apiProxy = {
 const localApiProxy = {
   [localApiPath]: {
     target: 'http://localhost',
-    changeOrigin: true,
+    changeOrigin: false,
     cookiePathRewrite: '/',
   },
 }
 
 // https://vite.dev/config/
 export default defineConfig(({ command, mode }) => ({
-  base: command !== 'build'
-    ? '/'
-    : mode === 'xampp'
-      ? '/report-dpk/v2-react/'
-      : '/v2-react/',
+  base: command !== 'build' ? '/' : './',
   plugins: [react(), tailwindcss()],
   build: {
-    outDir: '../v2-react',
+    outDir: mode === 'tv' ? '../tv-react' : '../v2-react',
     emptyOutDir: true,
+    ...(mode === 'tv' ? {
+      rollupOptions: {
+        input: { index: path.resolve(process.cwd(), 'tv.html') },
+      },
+    } : {}),
   },
   server: { proxy: { ...apiProxy, ...localApiProxy } },
   preview: { host: 'localhost', port: 4173, strictPort: true, proxy: { ...apiProxy, ...localApiProxy } },

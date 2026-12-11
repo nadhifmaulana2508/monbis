@@ -1054,6 +1054,17 @@ class RepaymentRateController {
 
             if (!$closing || !$harian) return $this->send(400, "Tanggal wajib diisi.");
 
+            $reportCacheKey = 'rekap_rr_collection_area|' . json_encode([
+                'closing' => $closing, 'harian' => $harian, 'kantor' => $kc,
+                'korwil' => $korwil, 'kankas' => $kankas, 'ao' => $ao,
+                'dpd' => $dpdBucket, 'include_127' => $include127, 'saldo' => $saldoCol,
+            ]);
+            $cachedReport = $this->getReportCache(
+                $reportCacheKey,
+                filter_var($b['refresh'] ?? false, FILTER_VALIDATE_BOOLEAN)
+            );
+            if ($cachedReport !== null) $this->send(200, "Rekap Collection RR (cache)", $cachedReport);
+
             [$s1, $e1] = $this->getDayRange($closing);
             [$s2, $e2] = $this->getDayRange($harian);
             $txStart = date('Y-m-01 00:00:00', strtotime($harian));
@@ -1090,7 +1101,6 @@ class RepaymentRateController {
             elseif ($korwil && $kw_start && $kw_end) $sqlTarget .= " AND t1.kode_cabang BETWEEN :kw_start AND :kw_end";
             if ($kankas) $sqlTarget .= " AND t1.kode_group1 = :kankas";
             if ($ao) $sqlTarget .= " AND t1.kode_group2 = :ao";
-            $sqlTarget .= " ORDER BY kode_area ASC";
             $timingStart = microtime(true);
             $timing = [];
 
@@ -1154,56 +1164,38 @@ class RepaymentRateController {
                 }
             }
 
+            $commitmentStarted = microtime(true);
             foreach (array_chunk($rekeningList, $chunkSize) as $chunkIndex => $rekeningChunk) {
                 $placeholders = [];
                 foreach ($rekeningChunk as $rekeningIndex => $rekening) {
-                    $placeholders[] = ':freq_rek_' . $chunkIndex . '_' . $rekeningIndex;
+                    $placeholders[] = ':commit_rek_' . $chunkIndex . '_' . $rekeningIndex;
                 }
-                $stmtFreqGlobal = $this->pdo->prepare("SELECT rekening, COUNT(1) AS frekuensi_monitoring
-                    FROM report_komitmen
-                    WHERE tanggal BETWEEN :ks AND :ke
-                      AND rekening IN (" . implode(',', $placeholders) . ")
-                    GROUP BY rekening");
-                $stmtFreqGlobal->bindValue(':ks', $komitStart);
-                $stmtFreqGlobal->bindValue(':ke', $komitEnd);
-                foreach ($rekeningChunk as $rekeningIndex => $rekening) {
-                    $stmtFreqGlobal->bindValue($placeholders[$rekeningIndex], $rekening);
-                }
-                $stmtFreqGlobal->execute();
-                foreach ($stmtFreqGlobal->fetchAll(PDO::FETCH_ASSOC) as $freqRow) {
-                    $komitFreqMap[$freqRow['rekening']] = (int)($freqRow['frekuensi_monitoring'] ?? 0);
-                }
-            }
-            $timing['komit_freq_ms'] = round((microtime(true) - $timingStart) * 1000) - array_sum($timing);
-
-            $latestStart = microtime(true);
-            foreach (array_chunk($rekeningList, $chunkSize) as $chunkIndex => $rekeningChunk) {
-                $placeholders = [];
-                foreach ($rekeningChunk as $rekeningIndex => $rekening) {
-                    $placeholders[] = ':latest_rek_' . $chunkIndex . '_' . $rekeningIndex;
-                }
-                $stmtKomitGlobal = $this->pdo->prepare("SELECT rk.rekening,
-                           SUM(COALESCE(rk.nom_pok, 0) + COALESCE(rk.nom_bung, 0)) AS nominal_janji
-                    FROM report_komitmen rk
-                    JOIN (
-                        SELECT rekening, MAX(tanggal) AS latest_created
+                $stmtCommitment = $this->pdo->prepare("SELECT activity.rekening,
+                           activity.frekuensi_monitoring,
+                           COALESCE(SUM(COALESCE(rk.nom_pok, 0) + COALESCE(rk.nom_bung, 0)), 0) AS nominal_janji
+                    FROM (
+                        SELECT rekening, COUNT(1) AS frekuensi_monitoring, MAX(tanggal) AS latest_created
                         FROM report_komitmen
-                        WHERE tanggal BETWEEN :ks_latest AND :ke_latest
+                        WHERE tanggal BETWEEN :commit_start AND :commit_end
                           AND rekening IN (" . implode(',', $placeholders) . ")
                         GROUP BY rekening
-                    ) latest ON latest.rekening = rk.rekening AND latest.latest_created = rk.tanggal
-                    GROUP BY rk.rekening");
-                $stmtKomitGlobal->bindValue(':ks_latest', $komitStart);
-                $stmtKomitGlobal->bindValue(':ke_latest', $komitEnd);
+                    ) activity
+                    LEFT JOIN report_komitmen rk
+                      ON rk.rekening = activity.rekening
+                     AND rk.tanggal = activity.latest_created
+                    GROUP BY activity.rekening, activity.frekuensi_monitoring");
+                $stmtCommitment->bindValue(':commit_start', $komitStart);
+                $stmtCommitment->bindValue(':commit_end', $komitEnd);
                 foreach ($rekeningChunk as $rekeningIndex => $rekening) {
-                    $stmtKomitGlobal->bindValue($placeholders[$rekeningIndex], $rekening);
+                    $stmtCommitment->bindValue($placeholders[$rekeningIndex], $rekening);
                 }
-                $stmtKomitGlobal->execute();
-                foreach ($stmtKomitGlobal->fetchAll(PDO::FETCH_ASSOC) as $komitRow) {
+                $stmtCommitment->execute();
+                foreach ($stmtCommitment->fetchAll(PDO::FETCH_ASSOC) as $komitRow) {
+                    $komitFreqMap[$komitRow['rekening']] = (int)($komitRow['frekuensi_monitoring'] ?? 0);
                     $komitMap[$komitRow['rekening']] = (float)($komitRow['nominal_janji'] ?? 0);
                 }
             }
-            $timing['komit_latest_ms'] = round((microtime(true) - $latestStart) * 1000);
+            $timing['komit_lookup_ms'] = round((microtime(true) - $commitmentStarted) * 1000);
 
             $rowsByArea = [];
             foreach ($targetRows as $targetRow) {
@@ -1250,6 +1242,9 @@ class RepaymentRateController {
             }
 
             $rows = array_values($rowsByArea);
+            usort($rows, static function ($left, $right) {
+                return strcmp((string)($left['kode_area'] ?? ''), (string)($right['kode_area'] ?? ''));
+            });
             $total = ['kode_area'=>'TOTAL','nama_area'=>'TOTAL','target_noa'=>0,'call_noa'=>0,'call_frekuensi'=>0,'nc_noa'=>0,'nc_os'=>0,'nc_bayar'=>0,'ptp_noa'=>0,'ptp_os'=>0,'ptp_bayar'=>0,'po_noa'=>0,'po_os'=>0,'po_bayar'=>0,'call_percent'=>0];
             foreach ($rows as &$r) {
                 foreach (['target_noa','call_noa','call_frekuensi','nc_noa','ptp_noa','po_noa'] as $k) $r[$k] = (int)($r[$k] ?? 0);
@@ -1261,7 +1256,9 @@ class RepaymentRateController {
             $total['call_percent'] = $total['target_noa'] > 0 ? round(($total['call_noa'] / $total['target_noa']) * 100, 2) : 0;
             $timing['total_ms'] = round((microtime(true) - $timingStart) * 1000);
 
-            $this->send(200, "Rekap Collection RR", ['summary' => $total, 'data' => $rows, 'meta' => ['timing' => $timing]]);
+            $response = ['summary' => $total, 'data' => $rows, 'meta' => ['timing' => $timing]];
+            $this->putReportCache($reportCacheKey, $response);
+            $this->send(200, "Rekap Collection RR", $response);
         } catch (Exception $e) {
             $this->send(500, "Error Rekap Collection RR: " . $e->getMessage());
         }
@@ -1454,27 +1451,52 @@ class RepaymentRateController {
             }
 
             $komitMap = [];
-            $stmtKomitFast = $this->pdo->prepare("SELECT rk.rekening,
-                       SUM(COALESCE(rk.nom_pok, 0)) AS nominal_pokok,
-                       SUM(COALESCE(rk.nom_bung, 0)) AS nominal_bunga,
-                       SUM(COALESCE(rk.nom_pok, 0) + COALESCE(rk.nom_bung, 0)) AS nominal_janji,
-                       COUNT(1) AS frekuensi_monitoring,
-                       MAX(rk.tgl_komit) AS tgl_komitmen,
-                       MAX(rk.tanggal) AS created,
-                       MAX(rk.kendala) AS keterangan
-                FROM report_komitmen rk
-                JOIN (
-                    SELECT rekening, MAX(tanggal) AS latest_created
-                    FROM report_komitmen
-                    WHERE tanggal BETWEEN :komit_start_fast_detail AND :komit_end_fast_detail
-                    GROUP BY rekening
-                ) latest ON latest.rekening = rk.rekening AND latest.latest_created = rk.tanggal
-                GROUP BY rk.rekening");
-            $stmtKomitFast->bindValue(':komit_start_fast_detail', $komitStart);
-            $stmtKomitFast->bindValue(':komit_end_fast_detail', $komitEnd);
-            $stmtKomitFast->execute();
-            foreach ($stmtKomitFast->fetchAll(PDO::FETCH_ASSOC) as $komitRow) {
-                $komitMap[$komitRow['rekening']] = $komitRow;
+            // The fast path already paginates when no collection post-filter is active, so hydrate only visible accounts.
+            $pageKomitReks = $isPrePagedFast
+                ? array_values(array_unique(array_filter(array_column($targetRowsFast, 'no_rekening'))))
+                : [];
+            if (!$isPrePagedFast || $pageKomitReks) {
+                $latestRekPh = [];
+                $outerRekPh = [];
+                $komitParams = [
+                    ':komit_start_fast_detail' => $komitStart,
+                    ':komit_end_fast_detail' => $komitEnd,
+                ];
+                if ($isPrePagedFast) {
+                    foreach ($pageKomitReks as $idx => $rek) {
+                        $latestKey = ':komit_latest_rek_fast_detail_' . $idx;
+                        $outerKey = ':komit_outer_rek_fast_detail_' . $idx;
+                        $latestRekPh[] = $latestKey;
+                        $outerRekPh[] = $outerKey;
+                        $komitParams[$latestKey] = $rek;
+                        $komitParams[$outerKey] = $rek;
+                    }
+                }
+                $latestScope = $latestRekPh ? ' AND rekening IN (' . implode(',', $latestRekPh) . ')' : '';
+                $outerScope = $outerRekPh ? 'WHERE rk.rekening IN (' . implode(',', $outerRekPh) . ')' : '';
+                $stmtKomitFast = $this->pdo->prepare("SELECT rk.rekening,
+                           SUM(COALESCE(rk.nom_pok, 0)) AS nominal_pokok,
+                           SUM(COALESCE(rk.nom_bung, 0)) AS nominal_bunga,
+                           SUM(COALESCE(rk.nom_pok, 0) + COALESCE(rk.nom_bung, 0)) AS nominal_janji,
+                           COUNT(1) AS frekuensi_monitoring,
+                           MAX(rk.tgl_komit) AS tgl_komitmen,
+                           MAX(rk.tanggal) AS created,
+                           MAX(rk.kendala) AS keterangan
+                    FROM report_komitmen rk
+                    JOIN (
+                        SELECT rekening, MAX(tanggal) AS latest_created
+                        FROM report_komitmen
+                        WHERE tanggal BETWEEN :komit_start_fast_detail AND :komit_end_fast_detail
+                          $latestScope
+                        GROUP BY rekening
+                    ) latest ON latest.rekening = rk.rekening AND latest.latest_created = rk.tanggal
+                    $outerScope
+                    GROUP BY rk.rekening");
+                foreach ($komitParams as $key => $value) $stmtKomitFast->bindValue($key, $value);
+                $stmtKomitFast->execute();
+                foreach ($stmtKomitFast->fetchAll(PDO::FETCH_ASSOC) as $komitRow) {
+                    $komitMap[$komitRow['rekening']] = $komitRow;
+                }
             }
 
             $filteredFast = [];
@@ -1508,11 +1530,37 @@ class RepaymentRateController {
             $aoMap = [];
             $kankasMap = [];
 
-            foreach ($this->pdo->query("SELECT kode_group2, nama_ao FROM ao_kredit")->fetchAll(PDO::FETCH_ASSOC) as $aoRow) {
-                $aoMap[$aoRow['kode_group2']] = $aoRow['nama_ao'];
+            $aoCodes = array_values(array_unique(array_filter(array_column($pageRows, 'kode_ao'))));
+            if ($aoCodes) {
+                $aoPh = [];
+                $aoParams = [];
+                foreach ($aoCodes as $idx => $code) {
+                    $key = ':ao_fast_detail_' . $idx;
+                    $aoPh[] = $key;
+                    $aoParams[$key] = $code;
+                }
+                $stmtAoFast = $this->pdo->prepare("SELECT kode_group2, nama_ao FROM ao_kredit WHERE kode_group2 IN (" . implode(',', $aoPh) . ")");
+                foreach ($aoParams as $key => $value) $stmtAoFast->bindValue($key, $value);
+                $stmtAoFast->execute();
+                foreach ($stmtAoFast->fetchAll(PDO::FETCH_ASSOC) as $aoRow) {
+                    $aoMap[$aoRow['kode_group2']] = $aoRow['nama_ao'];
+                }
             }
-            foreach ($this->pdo->query("SELECT kode_group1, deskripsi_group1 FROM kankas")->fetchAll(PDO::FETCH_ASSOC) as $kankasRow) {
-                $kankasMap[$kankasRow['kode_group1']] = $kankasRow['deskripsi_group1'];
+            $kankasCodes = array_values(array_unique(array_filter(array_column($pageRows, 'kode_kankas'))));
+            if ($kankasCodes) {
+                $kankasPh = [];
+                $kankasParams = [];
+                foreach ($kankasCodes as $idx => $code) {
+                    $key = ':kankas_fast_detail_' . $idx;
+                    $kankasPh[] = $key;
+                    $kankasParams[$key] = $code;
+                }
+                $stmtKankasFast = $this->pdo->prepare("SELECT kode_group1, deskripsi_group1 FROM kankas WHERE kode_group1 IN (" . implode(',', $kankasPh) . ")");
+                foreach ($kankasParams as $key => $value) $stmtKankasFast->bindValue($key, $value);
+                $stmtKankasFast->execute();
+                foreach ($stmtKankasFast->fetchAll(PDO::FETCH_ASSOC) as $kankasRow) {
+                    $kankasMap[$kankasRow['kode_group1']] = $kankasRow['deskripsi_group1'];
+                }
             }
 
             if (!empty($pageReks)) {
@@ -2457,26 +2505,45 @@ class RepaymentRateController {
 
         $closingDateStr = date('Y-m-d', strtotime($closing));
         $harianDateStr  = date('Y-m-d', strtotime($harian));
-
-        $sqlCheck = "SELECT no_rekening, jml_pinjaman, tgl_realisasi 
-                     FROM nominatif 
-                     WHERE created BETWEEN :s2 AND :e2
-                     AND nasabah_id = :nid
-                     AND no_rekening != :old_rek
-                     AND tgl_realisasi > :closing_date 
-                     AND tgl_realisasi <= :harian_date
-                     LIMIT 1";
-        $stmtCheck = $this->pdo->prepare($sqlCheck);
+        $newLoanByNasabah = [];
+        $nasabahIds = array_values(array_unique(array_filter(array_column($rows, 'nasabah_id'), function($id) {
+            return $id !== null && $id !== '';
+        })));
+        if ($nasabahIds) {
+            $nasabahPlaceholders = [];
+            $nasabahParams = [
+                ':s2_new_loan' => $s2,
+                ':e2_new_loan' => $e2,
+                ':closing_date_new_loan' => $closingDateStr,
+                ':harian_date_new_loan' => $harianDateStr,
+            ];
+            foreach ($nasabahIds as $idx => $nasabahId) {
+                $key = ':nasabah_new_loan_' . $idx;
+                $nasabahPlaceholders[] = $key;
+                $nasabahParams[$key] = $nasabahId;
+            }
+            $sqlCheck = "SELECT nasabah_id, no_rekening, jml_pinjaman, tgl_realisasi
+                         FROM nominatif
+                         WHERE created BETWEEN :s2_new_loan AND :e2_new_loan
+                           AND nasabah_id IN (" . implode(',', $nasabahPlaceholders) . ")
+                           AND tgl_realisasi > :closing_date_new_loan
+                           AND tgl_realisasi <= :harian_date_new_loan";
+            $stmtCheck = $this->pdo->prepare($sqlCheck);
+            foreach ($nasabahParams as $key => $value) $stmtCheck->bindValue($key, $value);
+            $stmtCheck->execute();
+            foreach ($stmtCheck->fetchAll(PDO::FETCH_ASSOC) as $newLoan) {
+                $newLoanByNasabah[$newLoan['nasabah_id']][] = $newLoan;
+            }
+        }
 
         foreach ($rows as &$r) {
-            $stmtCheck->bindValue(':s2', $s2);
-            $stmtCheck->bindValue(':e2', $e2);
-            $stmtCheck->bindValue(':nid', $r['nasabah_id']);
-            $stmtCheck->bindValue(':old_rek', $r['no_rekening']);
-            $stmtCheck->bindValue(':closing_date', $closingDateStr);
-            $stmtCheck->bindValue(':harian_date', $harianDateStr);
-            $stmtCheck->execute();
-            $newLoan = $stmtCheck->fetch(PDO::FETCH_ASSOC);
+            $newLoan = null;
+            foreach ($newLoanByNasabah[$r['nasabah_id']] ?? [] as $candidate) {
+                if ((string)$candidate['no_rekening'] !== (string)$r['no_rekening']) {
+                    $newLoan = $candidate;
+                    break;
+                }
+            }
 
             if ($newLoan) {
                 $r['status_lunas'] = 'REFINANCING / Top Up';

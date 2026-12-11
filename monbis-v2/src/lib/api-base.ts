@@ -13,6 +13,9 @@ export function getApiBaseUrl() {
   const isLocalHost = hostname === "localhost" || hostname === "127.0.0.1" || hostname === "::1"
   if (import.meta.env.DEV || (isLocalHost && window.location.port === "4173")) return "/api"
 
+  const mountedAppPath = window.location.pathname.match(/^(.*)\/(?:v2-react|v-2|tv-react|tv(?:[-_]cabang)?(?:-2)?)(?:\/|$)/i)?.[1]
+  if (mountedAppPath !== undefined) return `${mountedAppPath}/api`
+
   const appBasePath = import.meta.env.BASE_URL.replace(/\/+$/, "").replace(/\/[^/]*$/, "")
   return `${appBasePath}/api`
 }

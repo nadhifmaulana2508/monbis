@@ -232,6 +232,72 @@ if ($endpoint === 'tv-kiosk-login' && $method === 'POST') {
     sendResponse(200, 'Akses TV Direksi berhasil.', ['expires_at' => $expiresAt]);
 }
 
+if ($endpoint === 'tv-cabang-session' && $method === 'POST') {
+    $origin = trim((string)($_SERVER['HTTP_ORIGIN'] ?? ''));
+    $originHost = strtolower((string)(parse_url($origin, PHP_URL_HOST) ?? ''));
+    $requestHost = strtolower((string)preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? '')));
+    if ($originHost === '' || !hash_equals($requestHost, $originHost)) {
+        sendResponse(403, 'Asal permintaan TV tidak diizinkan.');
+    }
+
+    $user = requireAppAuth();
+    $scope = monbisTvBranchScope($user);
+    if (!$scope) {
+        // A locally verified JWT can omit office fields that are present in the SSO profile.
+        $employeeId = trim((string)($user['employee_id'] ?? ''));
+        $profileTokens = array_values(array_unique(array_filter(array_map(
+            static fn($token) => trim((string)preg_replace('/^Bearer\s+/i', '', trim((string)$token))),
+            [$_COOKIE['monbis_session'] ?? '', $_COOKIE['sso_token'] ?? '', getAppAuthToken()]
+        ))));
+
+        foreach ($profileTokens as $profileToken) {
+            $profile = ssoWhoami($profileToken);
+            if (!is_array($profile)) continue;
+            $profileEmployeeId = trim((string)($profile['employee_id'] ?? $profile['id_peg'] ?? $profile['id'] ?? ''));
+            if ($employeeId === '' || $profileEmployeeId === '' || !hash_equals($employeeId, $profileEmployeeId)) {
+                continue;
+            }
+
+            $profileUser = array_replace($user, $profile);
+            $profileScope = monbisTvBranchScope($profileUser);
+            if ($profileScope) {
+                $user = $profileUser;
+                $scope = $profileScope;
+                break;
+            }
+        }
+    }
+    if (!$scope) {
+        sendResponse(403, 'Akun belum memiliki kode kantor cabang yang valid.');
+    }
+
+    try {
+        $expiresAt = createMonbisTvSession('cabang', $user, 12 * 60 * 60);
+    } catch (Throwable $tvSessionError) {
+        error_log('TV Cabang session could not be created.');
+        sendResponse(503, 'Sesi TV Cabang tidak dapat dibuat. Silakan coba lagi.');
+    }
+    sendResponse(200, 'Akses TV Cabang berhasil.', [
+        'branch' => $scope['branch'],
+        'korwil' => $scope['korwil'],
+        'expires_at' => $expiresAt,
+    ]);
+}
+
+if ($endpoint === 'tv-session-logout' && $method === 'POST') {
+    $origin = trim((string)($_SERVER['HTTP_ORIGIN'] ?? ''));
+    $originHost = strtolower((string)(parse_url($origin, PHP_URL_HOST) ?? ''));
+    $requestHost = strtolower((string)preg_replace('/:\d+$/', '', (string)($_SERVER['HTTP_HOST'] ?? '')));
+    if ($originHost === '' || !hash_equals($requestHost, $originHost)) {
+        sendResponse(403, 'Asal permintaan TV tidak diizinkan.');
+    }
+    if (strtolower(trim((string)($_SERVER['HTTP_X_MONBIS_TV_REQUEST'] ?? ''))) !== 'kiosk') {
+        sendResponse(403, 'Permintaan sesi TV tidak diizinkan.');
+    }
+    clearMonbisTvSession();
+    sendResponse(200, 'Sesi TV telah ditutup.');
+}
+
 if ($endpoint === 'login' && $method === 'POST') {
     $origin = trim((string)($_SERVER['HTTP_ORIGIN'] ?? ''));
     $originHost = strtolower((string)(parse_url($origin, PHP_URL_HOST) ?? ''));

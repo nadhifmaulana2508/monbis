@@ -3452,6 +3452,8 @@ class DashboardController{
                 $aoData[] = [
                     'kode_ao'         => $r['kode_ao'],
                     'nama_ao'         => $nama_ao_combined, 
+                    'nama_ao_full'   => $nama_ao_raw,
+                    'nama_cabang'    => $cabang_short,
                     'total_realisasi' => (float) $r['total_realisasi'],
                     'noa_realisasi'   => (int) $r['noa_realisasi']
                 ];

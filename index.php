@@ -185,13 +185,9 @@ if (preg_match('#^docs(?:/(.*))?$#i', $url, $docsMatch)) {
 if (preg_match('#^v2-react(?:/(.*))?$#i', $url, $v2ReactMatch)) {
     $v2Route = trim((string) ($v2ReactMatch[1] ?? ''), '/');
     $v2LoginRoute = preg_match('#^login-monbis-v2(?:/|$)#i', $v2Route) === 1;
-    if (!$v2LoginRoute && !$isLoggedIn) {
-        $requestUri = (string) ($_SERVER['REQUEST_URI'] ?? '');
-        $requestedPath = (string) (parse_url($requestUri, PHP_URL_PATH) ?: '');
-        $requestedQuery = (string) (parse_url($requestUri, PHP_URL_QUERY) ?: '');
-        $requestedPath .= $requestedQuery !== '' ? '?' . $requestedQuery : '';
-        $loginUrl = BASE_APP . '/v2-react/login-monbis-v2?next=' . rawurlencode($requestedPath);
-        header('Location: ' . $loginUrl, true, 302);
+    if (!$v2LoginRoute) {
+        $tvRoute = $v2Route === 'tv-cabang-2' ? 'tv-cabang' : 'tv';
+        header('Location: ' . BASE_APP . '/' . $tvRoute, true, 302);
         exit;
     }
 
@@ -233,7 +229,54 @@ if (preg_match('#^v2-react(?:/(.*))?$#i', $url, $v2ReactMatch)) {
         exit;
     }
 
-    readfile($buildRoot . DIRECTORY_SEPARATOR . 'index.html');
+    $v2Index = @file_get_contents($buildRoot . DIRECTORY_SEPARATOR . 'index.html');
+    if (!is_string($v2Index)) {
+        http_response_code(503);
+        exit('Build React V2 tidak dapat dibaca.');
+    }
+
+    $v2AssetBase = rtrim(BASE_APP, '/') . '/v2-react/';
+    $v2Index = preg_replace_callback(
+        '/<head\b[^>]*>/i',
+        static fn (array $match): string => $match[0] . '<base href="' . htmlspecialchars($v2AssetBase, ENT_QUOTES, 'UTF-8') . '">',
+        $v2Index,
+        1
+    );
+    if (!is_string($v2Index)) {
+        http_response_code(500);
+        exit('Dokumen build React V2 tidak dapat disajikan.');
+    }
+
+    header('Cache-Control: no-store');
+    header('Content-Type: text/html; charset=utf-8');
+    echo $v2Index;
+    exit;
+}
+
+// Sajikan TV React mandiri pada URL TV lama agar URL tetap stabil.
+if (in_array($url, ['tv', 'tv-cabang', 'tv_cabang'], true)) {
+    $tvBuildRoot = realpath(__DIR__ . '/tv-react');
+    $tvIndex = $tvBuildRoot === false ? false : @file_get_contents($tvBuildRoot . DIRECTORY_SEPARATOR . 'tv.html');
+    if (!is_string($tvIndex)) {
+        http_response_code(503);
+        exit('Build React TV belum tersedia. Jalankan build:tv monbis-v2 terlebih dahulu.');
+    }
+
+    $tvAssetBase = rtrim(BASE_APP, '/') . '/tv-react/';
+    $tvIndex = preg_replace_callback(
+        '/<head\b[^>]*>/i',
+        static fn (array $match): string => $match[0] . '<base href="' . htmlspecialchars($tvAssetBase, ENT_QUOTES, 'UTF-8') . '">',
+        $tvIndex,
+        1
+    );
+    if (!is_string($tvIndex)) {
+        http_response_code(500);
+        exit('Dokumen build React TV tidak dapat disajikan.');
+    }
+
+    header('Cache-Control: no-store');
+    header('Content-Type: text/html; charset=utf-8');
+    echo $tvIndex;
     exit;
 }
 

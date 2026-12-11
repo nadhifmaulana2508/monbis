@@ -4,7 +4,6 @@ $pipelinePermissions = (is_array($rbacInitialAccess ?? null)
     : []);
 $pipelineCanExportRekap = !empty($pipelinePermissions['can_export']);
 $pipelineCanExportDetail = !empty($pipelinePermissions['can_export_detail']);
-$pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
 ?>
 <style>
   /* Custom Scrollbar */
@@ -90,7 +89,6 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
   #recomPipelaneHeader { position:relative; margin:0 !important; padding:9px 11px; gap:12px; border:1px solid #dbe3ee; border-radius:12px; background:#fff; box-shadow:0 1px 3px rgba(15,23,42,.05); }
   #recomPipelaneHeader h1 { color:#172033; letter-spacing:-.015em; }
   #recomPipelaneHeader .recom-title-copy { min-width:0; }
-  #recomPipelaneHeader .recom-title-subtitle { margin:2px 0 0; color:#64748b; font-size:9px; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .recom-info-btn { display:inline-flex; align-items:center; justify-content:center; width:20px; min-width:20px; height:20px; padding:0; border:1px solid #bfdbfe; border-radius:999px; background:#eff6ff; color:#2563eb; font-size:11px; font-weight:900; line-height:1; cursor:pointer; transition:.16s ease; }
   .recom-info-btn:hover { background:#2563eb; color:#fff; border-color:#2563eb; }
   #recomPipelanePage > #recomPipelaneTableCard { flex:1; min-height:0; margin:0; border:1px solid #e2e8f0; border-radius:9px; background:#fff; box-shadow:0 1px 2px rgba(15,23,42,.04); }
@@ -129,9 +127,8 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
       #recomPipelanePage { height:calc(100dvh - 54px); min-height:0; padding:4px; gap:4px; }
       #recomPipelaneHeader { padding:7px 8px; border-radius:9px; }
       #recomPipelaneHeader h1 { font-size:13px; }
-      #recomPipelaneHeader .recom-title-subtitle { max-width:230px; font-size:8px; }
       #recomPipelaneHeader .recom-info-btn { width:18px; min-width:18px; height:18px; font-size:10px; }
-      #tabelPipeline { width:1180px; min-width:1180px; }
+      #tabelPipeline { width:max-content; min-width:100%; }
       #tabelPipeline th,#tabelPipeline td { height:34px; padding:5px 6px; font-size:9px; }
       #tabelPipeline thead th { font-size:7px !important; }
       #tabelPipeline .sticky-left-1 { display:none !important; }
@@ -174,7 +171,6 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
   }
   #recomPipelaneHeader h1 { color:#172033; letter-spacing:-.015em; }
   #recomPipelaneHeader .recom-title-copy { min-width:0; }
-  #recomPipelaneHeader .recom-title-subtitle { margin:2px 0 0; color:#64748b; font-style:normal; font-size:9px; line-height:1.2; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   #recomPipelaneHeader .recom-info-btn { box-shadow:none; }
   #recomPipelaneHeader .btn-icon,
   #recomPipelaneHeader .jt-breakdown-toggle,
@@ -357,11 +353,13 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
       #recomPipelaneHeader > div:first-child { width:100%; }
       #recomPipelaneHeader > div:last-child { width:auto; align-self:flex-end; margin-top:-38px; }
       #recomPipelaneHeader h1 { font-size:13px; }
-      #recomPipelaneHeader .recom-title-subtitle { max-width:220px; font-size:8px; }
       #recomPipelaneHeader .bg-blue-600 { width:31px; height:31px; padding:6px; border-radius:8px; }
       #recomPipelaneHeader .btn-icon,
       #recomPipelaneHeader .jt-breakdown-toggle,
       #recomPipelaneHeader .pipeline-kolek-toggle { width:34px; height:32px; border-radius:7px; }
+      #tabelPipeline .pipeline-noa-col { width:36px; min-width:36px; max-width:36px; }
+      #tabelPipeline .pipeline-amount-col { width:128px; min-width:128px; max-width:128px; }
+      #tabelPipeline .pipeline-percent-col { width:54px; min-width:54px; max-width:54px; }
       #tabelPipeline .sticky-left-1 { display:none !important; }
       #tabelPipeline .sticky-left-2 { left:0 !important; width:135px; min-width:135px; max-width:135px; white-space:normal; line-height:1.1; }
       #tabelPipeline thead tr:first-child th.sticky-left-2 { z-index:70; }
@@ -370,8 +368,15 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
       #modalDetail > .relative { width:100%; height:96dvh; max-height:96dvh; border-radius:16px 16px 0 0; }
       #pipelineModalHeader { padding:8px; }
       #pipelineModalHeader > div:first-child { width:100%; min-width:0; }
-      #pipelineModalHeader > div:last-child { width:100%; margin-top:0; display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr) minmax(0,1fr) 34px 34px; gap:5px; overflow:visible; }
-      #pipelineModalHeader > div:last-child select { width:100%; min-width:0; }
+      #pipelineModalHeader { position:relative; display:flex !important; flex-direction:column; align-items:stretch; gap:8px; }
+      #pipelineModalHeader > div:first-child { width:100%; min-width:0; padding-right:76px; }
+      #pipelineModalHeader > div:last-child { position:static; display:grid !important; grid-template-columns:repeat(3,minmax(0,1fr)); align-items:center; gap:5px; width:100%; margin:0 !important; overflow:visible; }
+      #pipelineModalHeader > div:last-child select { grid-row:1; width:100%; min-width:0; }
+      #pipelineModalHeader > div:last-child select#filter_kankas_modal { grid-column:1; }
+      #pipelineModalHeader > div:last-child select#filter_ao_modal { grid-column:2; }
+      #pipelineModalHeader > div:last-child select#filter_status_modal { grid-column:3; }
+      #pipelineModalHeader > div:last-child button[title="Download Excel"] { position:absolute; top:8px; right:50px; }
+      #pipelineModalHeader > div:last-child button:last-child { position:absolute; top:8px; right:8px; }
       #pipelineModalHeader h3 { font-size:12px; }
       #pipelineModalHeader #detailSubTitle { font-size:9px; margin-left:0; }
   }
@@ -492,12 +497,6 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
       box-shadow:none;
   }
   #recomPipelaneHeader .recom-title-icon svg { width:21px; height:21px; }
-  #recomPipelaneHeader .recom-title-subtitle {
-      margin:3px 0 0;
-      color:#63748a;
-      font-size:11px;
-      line-height:1.4;
-  }
   #recomPipelaneHeader .jt-breakdown-toggle,
   #recomPipelaneHeader .pipeline-kolek-toggle {
       width:38px;
@@ -561,14 +560,24 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
   #tabelPipeline tbody tr:hover td,
   #tabelPipeline tbody tr:hover td.sticky-left-1,
   #tabelPipeline tbody tr:hover td.sticky-left-2 { background:#f0f6fc !important; }
+  main:has(> #recomPipelanePage) { overflow:hidden !important; padding-top:0 !important; padding-bottom:0 !important; }
+  #recomPipelanePage { height:100%; min-height:0; }
   @media (max-width:767px) {
-      #recomPipelaneHeader { padding:8px 9px; gap:8px; border-radius:11px; }
-      #recomPipelaneHeader h1 { gap:8px; font-size:15px; }
+      #recomPipelanePage { height:100%; min-height:0; padding:8px; gap:8px; }
+      #recomPipelaneHeader { display:flex; flex-direction:row; align-items:center; justify-content:space-between; padding:8px 9px; gap:8px; margin:0 !important; border-radius:11px; }
+      #recomPipelaneHeader > div:first-child { flex:1 1 auto; width:auto; min-width:0; }
+      #recomPipelaneHeader > div:last-child { flex:0 0 auto; width:auto; align-self:center; margin:0; gap:5px; }
+      #recomPipelaneHeader h1 { min-width:0; gap:7px; font-size:14px; }
+      #recomPipelaneHeader h1 > span:nth-child(2) { min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
       #recomPipelaneHeader .recom-title-icon { flex-basis:32px; width:32px; height:32px; border-radius:9px; }
       #recomPipelaneHeader .recom-title-icon svg { width:17px; height:17px; }
-      #recomPipelaneHeader .recom-title-subtitle { max-width:240px; font-size:9px; }
+      #recomPipelaneHeader .recom-info-btn { flex:0 0 18px; width:18px; min-width:18px; height:18px; font-size:10px; }
       #recomPipelaneHeader .jt-breakdown-toggle,
-      #recomPipelaneHeader .pipeline-kolek-toggle { width:34px; height:34px; }
+      #recomPipelaneHeader .pipeline-kolek-toggle,
+      #recomPipelaneHeader .jt-download-btn { flex:0 0 34px; width:34px; min-width:34px; height:34px; border-radius:8px; }
+      #recomPipelanePage > #recomPipelaneTableCard { width:100%; min-width:0; min-height:0; border-radius:10px; }
+      #recomPipelaneTableScroll { width:100%; height:100%; overflow:auto; overscroll-behavior:contain; }
+      #tabelPipeline { width:max-content; min-width:max-content; }
       #tabelPipeline thead th { padding-top:2px; padding-bottom:2px; }
       #tabelPipeline thead tr:first-child th { height:18px; }
       #tabelPipeline thead tr:nth-child(2) th { height:18px; }
@@ -576,7 +585,203 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
       #rowTotalPipelineAtas th { height:25px; }
       #tabelPipeline tbody td.pipeline-amount-col,
       #tabelPipeline thead th.pipeline-amount-col { padding-right:7px !important; }
+      #pipelineModalHeader > div:last-child select { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+      #pipelineModalContent { padding:9px !important; overflow-x:hidden !important; }
+      #tableExportModal { display:none !important; }
+      #mobilePipelineDetail { display:grid !important; grid-template-columns:minmax(0,1fr); gap:9px; width:100%; }
   }
+
+  #mobilePipelineDetail { display:none; }
+  .pipeline-mobile-detail-card { min-width:0; padding:12px; border:1px solid #dbe3ee; border-radius:12px; background:#fff; box-shadow:0 1px 2px rgba(15,23,42,.04); }
+  .pipeline-mobile-detail-total { background:#eff6ff; border-color:#bfdbfe; }
+  .pipeline-mobile-detail-total h4 { margin:0; color:#1e3a5f; font-size:11px; font-weight:900; letter-spacing:.04em; }
+  .pipeline-mobile-detail-head { display:flex; align-items:flex-start; justify-content:space-between; gap:8px; padding-bottom:9px; border-bottom:1px solid #edf2f7; }
+  .pipeline-mobile-detail-account { color:#64748b; font:700 9px/1.3 ui-monospace,SFMono-Regular,Menlo,monospace; overflow-wrap:anywhere; }
+  .pipeline-mobile-detail-name { margin:2px 0 0; color:#1e293b; font-size:13px; font-weight:800; line-height:1.25; overflow-wrap:anywhere; }
+  .pipeline-mobile-detail-status { flex:0 0 auto; max-width:46%; padding:4px 7px; border:1px solid #bfdbfe; border-radius:7px; background:#eff6ff; color:#1d4ed8; font-size:9px; font-weight:800; line-height:1.25; text-align:center; }
+  .pipeline-mobile-detail-address { margin:9px 0; color:#64748b; font-size:10px; line-height:1.4; overflow-wrap:anywhere; }
+  .pipeline-mobile-detail-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+  .pipeline-mobile-detail-item { min-width:0; padding:7px 8px; border:1px solid #edf2f7; border-radius:8px; background:#f8fafc; }
+  .pipeline-mobile-detail-item span { display:block; margin-bottom:3px; color:#64748b; font-size:8px; font-weight:700; line-height:1.2; text-transform:uppercase; letter-spacing:.035em; }
+  .pipeline-mobile-detail-item strong { display:block; color:#334155; font-size:10px; font-weight:700; line-height:1.3; overflow-wrap:anywhere; }
+  .pipeline-mobile-detail-foot { display:flex; align-items:center; justify-content:space-between; gap:9px; margin-top:9px; padding-top:9px; border-top:1px solid #edf2f7; }
+  .pipeline-mobile-detail-foot .pipeline-mobile-detail-item { flex:1; }
+  .pipeline-mobile-detail-foot .pipeline-mobile-detail-item strong small { display:block; margin-top:2px; color:#64748b; font-size:8px; font-weight:600; }
+  .pipeline-mobile-detail-action { flex:0 0 84px; }
+  .pipeline-mobile-detail-action button { width:100%; min-width:84px; }
+  .pipeline-mobile-detail-empty { padding:18px 12px; border:1px dashed #cbd5e1; border-radius:10px; color:#64748b; font-size:11px; text-align:center; }
+  #tabelPipeline .pipeline-office-name { cursor:default !important; }
+  .pipeline-skeleton--mobile { width:100%; min-width:0; }
+  .pipeline-mobile-skeleton-card { display:grid; gap:9px; min-height:115px; padding:12px; border:1px solid #e2e8f0; border-radius:12px; background:#fff; }
+  .pipeline-mobile-skeleton-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+  .pipeline-mobile-skeleton-cell { display:grid; align-content:center; gap:6px; min-height:34px; padding:6px; border:1px solid #edf2f7; border-radius:8px; background:#f8fafc; }
+  .pipeline-mobile-skeleton-card .pipeline-skeleton-bar { max-width:100%; }
+  @media (max-width:359px) {
+      .pipeline-mobile-detail-card { padding:10px; }
+      .pipeline-mobile-detail-grid { gap:5px; }
+      .pipeline-mobile-detail-item { padding:6px; }
+  }
+
+  /* Skeleton keeps the grouped table shape visible while report requests are pending. */
+  #loadingRekap.pipeline-loading-skeleton,
+  #loadingDetail.pipeline-loading-skeleton {
+      align-items:stretch !important;
+      justify-content:flex-start !important;
+      gap:0 !important;
+      overflow:auto;
+      padding:8px;
+      background:rgba(255,255,255,.97) !important;
+      color:#64748b !important;
+      backdrop-filter:none !important;
+  }
+  .pipeline-skeleton { width:100%; min-width:1180px; }
+  #loadingDetail .pipeline-skeleton--mobile { width:100%; min-width:0; }
+  .pipeline-skeleton-caption { padding:4px 2px 10px; font-size:11px; font-weight:700; color:#64748b; }
+  .pipeline-skeleton-grid { display:grid; grid-template-columns:var(--pipeline-skeleton-columns); width:100%; min-width:1180px; }
+  .pipeline-skeleton-cell { display:flex; flex-direction:column; justify-content:center; gap:5px; min-width:0; min-height:42px; padding:7px 8px; border-right:1px solid #e7edf4; border-bottom:1px solid #e7edf4; background:#fff; }
+  .pipeline-skeleton-grid--head .pipeline-skeleton-cell { min-height:34px; background:#f3f6fa; }
+  .pipeline-skeleton-grid--total .pipeline-skeleton-cell { min-height:32px; background:#edf3f9; }
+  .pipeline-skeleton-grid--body .pipeline-skeleton-cell { min-height:48px; }
+  .pipeline-skeleton-grid--body.is-even .pipeline-skeleton-cell { background:#fafbfd; }
+  .pipeline-skeleton-bar { display:block; width:72%; height:8px; border-radius:3px; background:linear-gradient(90deg,#e5ebf2 25%,#f5f7fa 50%,#e5ebf2 75%); background-size:200% 100%; animation:pipeline-skeleton-shimmer 1.35s ease-in-out infinite; }
+  .pipeline-skeleton-bar--short { width:42%; height:6px; }
+  .pipeline-skeleton-cell:nth-child(3n) .pipeline-skeleton-bar { width:56%; }
+  @keyframes pipeline-skeleton-shimmer { to { background-position:-200% 0; } }
+  @media (max-width:767px) {
+      #loadingRekap.pipeline-loading-skeleton,
+      #loadingDetail.pipeline-loading-skeleton { padding:6px; }
+      .pipeline-skeleton-grid--body .pipeline-skeleton-cell { min-height:38px; padding:6px; }
+  }
+  @media (prefers-reduced-motion:reduce) { .pipeline-skeleton-bar { animation:none; } }
+  :root[data-monbis-theme="dark"] #loadingRekap.pipeline-loading-skeleton,
+  :root[data-monbis-theme="dark"] #loadingDetail.pipeline-loading-skeleton { background:#111827 !important; color:#cbd5e1 !important; }
+  :root[data-monbis-theme="dark"] .pipeline-skeleton-caption { color:#cbd5e1; }
+  :root[data-monbis-theme="dark"] .pipeline-skeleton-cell { border-color:#334155; background:#111827; }
+  :root[data-monbis-theme="dark"] .pipeline-skeleton-grid--head .pipeline-skeleton-cell { background:#1e293b; }
+  :root[data-monbis-theme="dark"] .pipeline-skeleton-grid--total .pipeline-skeleton-cell { background:#243247; }
+  :root[data-monbis-theme="dark"] .pipeline-skeleton-grid--body.is-even .pipeline-skeleton-cell { background:#172236; }
+  :root[data-monbis-theme="dark"] .pipeline-skeleton-bar { background:linear-gradient(90deg,#334155 25%,#475569 50%,#334155 75%); background-size:200% 100%; }
+  :root[data-monbis-theme="dark"] .pipeline-mobile-detail-card { background:#111827; border-color:#334155; }
+  :root[data-monbis-theme="dark"] .pipeline-mobile-detail-total { background:#1b2638; }
+  :root[data-monbis-theme="dark"] .pipeline-mobile-detail-total h4 { color:#e2e8f0; }
+  :root[data-monbis-theme="dark"] .pipeline-mobile-detail-head,
+  :root[data-monbis-theme="dark"] .pipeline-mobile-detail-foot { border-color:#334155; }
+  :root[data-monbis-theme="dark"] .pipeline-mobile-detail-account,
+  :root[data-monbis-theme="dark"] .pipeline-mobile-detail-address { color:#94a3b8; }
+  :root[data-monbis-theme="dark"] .pipeline-mobile-detail-name,
+  :root[data-monbis-theme="dark"] .pipeline-mobile-detail-item strong { color:#e2e8f0; }
+  :root[data-monbis-theme="dark"] .pipeline-mobile-detail-status { background:#172554; border-color:#1d4ed8; color:#bfdbfe; }
+  :root[data-monbis-theme="dark"] .pipeline-mobile-detail-item,
+  :root[data-monbis-theme="dark"] .pipeline-mobile-skeleton-cell { background:#172236; border-color:#334155; }
+  :root[data-monbis-theme="dark"] .pipeline-mobile-detail-item span { color:#94a3b8; }
+  :root[data-monbis-theme="dark"] .pipeline-mobile-detail-foot .pipeline-mobile-detail-item strong small { color:#94a3b8; }
+  :root[data-monbis-theme="dark"] .pipeline-mobile-detail-empty { border-color:#475569; color:#94a3b8; }
+  :root[data-monbis-theme="dark"] .pipeline-mobile-skeleton-card { background:#111827; border-color:#334155; }
+
+  /* Dark palette: keep the page, sticky cells, totals, and detail modal on one slate surface. */
+  :root[data-monbis-theme="dark"] #recomPipelanePage { background:#0b1220 !important; color:#e2e8f0; }
+  :root[data-monbis-theme="dark"] #recomPipelaneHeader,
+  :root[data-monbis-theme="dark"] #recomPipelanePage > #recomPipelaneTableCard { background:#111827 !important; border-color:#334155 !important; box-shadow:0 1px 3px rgba(0,0,0,.22); }
+  :root[data-monbis-theme="dark"] #recomPipelaneHeader h1 { color:#f8fafc !important; }
+  :root[data-monbis-theme="dark"] #recomPipelaneHeader .pipeline-kolek-toggle { background:#1e293b; border:1px solid #334155; color:#cbd5e1; }
+  :root[data-monbis-theme="dark"] #recomPipelaneHeader .pipeline-kolek-toggle:hover { background:#27364a; border-color:#475569; }
+  :root[data-monbis-theme="dark"] #recomPipelaneHeader .recom-info-btn { background:#172554; border-color:#1d4ed8; color:#93c5fd; }
+  :root[data-monbis-theme="dark"] #recomPipelaneHeader .recom-info-btn:hover { background:#2563eb; color:#fff; }
+  :root[data-monbis-theme="dark"] #recomPipelaneHeader .pipeline-kolek-menu { background:#111827; border-color:#334155; box-shadow:0 16px 32px rgba(0,0,0,.38); }
+  :root[data-monbis-theme="dark"] #recomPipelaneHeader .pipeline-kolek-menu__title { color:#cbd5e1; }
+  :root[data-monbis-theme="dark"] #recomPipelaneHeader .pipeline-kolek-menu__option { color:#e2e8f0; }
+  :root[data-monbis-theme="dark"] #recomPipelaneHeader .pipeline-kolek-menu__option:hover { background:#1e293b; }
+  :root[data-monbis-theme="dark"] #recomPipelanePage .custom-scrollbar { scrollbar-color:#475569 #111827; }
+  :root[data-monbis-theme="dark"] #recomPipelanePage .custom-scrollbar::-webkit-scrollbar-track { background:#111827; }
+  :root[data-monbis-theme="dark"] #recomPipelanePage .custom-scrollbar::-webkit-scrollbar-thumb { background:#475569; }
+  :root[data-monbis-theme="dark"] #recomPipelanePage .custom-scrollbar::-webkit-scrollbar-thumb:hover { background:#64748b; }
+
+  :root[data-monbis-theme="dark"] #tabelPipeline thead th { background:#1e293b !important; color:#e2e8f0 !important; border-color:#334155 !important; box-shadow:inset 0 -1px 0 #334155; }
+  :root[data-monbis-theme="dark"] #tabelPipeline thead tr:first-child th { background:#1b2638 !important; }
+  :root[data-monbis-theme="dark"] #tabelPipeline thead tr:nth-child(2) th { background:#202d40 !important; }
+  :root[data-monbis-theme="dark"] #tabelPipeline thead tr:nth-child(3) th { background:#263449 !important; border-bottom-color:#334155 !important; box-shadow:inset 0 -1px 0 #334155; }
+  :root[data-monbis-theme="dark"] #tabelPipeline thead th.sticky-left-1,
+  :root[data-monbis-theme="dark"] #tabelPipeline thead th.sticky-left-2 { background:#1b2638 !important; box-shadow:inset -1px 0 0 #334155, inset 0 -1px 0 #334155; }
+  :root[data-monbis-theme="dark"] #tabelPipeline tbody td { background:#111827 !important; color:#cbd5e1 !important; border-color:#29384d !important; }
+  :root[data-monbis-theme="dark"] #tabelPipeline tbody tr:nth-child(even) td { background:#172236 !important; }
+  :root[data-monbis-theme="dark"] #tabelPipeline tbody td.pipeline-amount-col { color:#e2e8f0 !important; }
+  :root[data-monbis-theme="dark"] #tabelPipeline tbody tr:hover td,
+  :root[data-monbis-theme="dark"] #tabelPipeline tbody tr:hover td.sticky-left-1,
+  :root[data-monbis-theme="dark"] #tabelPipeline tbody tr:hover td.sticky-left-2 { background:#223149 !important; }
+  :root[data-monbis-theme="dark"] #tabelPipeline tbody td.sticky-left-1,
+  :root[data-monbis-theme="dark"] #tabelPipeline tbody td.sticky-left-2 { background:#111827 !important; box-shadow:inset -1px 0 0 #334155; }
+  :root[data-monbis-theme="dark"] #tabelPipeline tbody tr:nth-child(even) td.sticky-left-1,
+  :root[data-monbis-theme="dark"] #tabelPipeline tbody tr:nth-child(even) td.sticky-left-2 { background:#172236 !important; }
+  :root[data-monbis-theme="dark"] #rowTotalPipelineAtas th,
+  :root[data-monbis-theme="dark"] #rowTotalPipelineAtas th.sticky-left-1,
+  :root[data-monbis-theme="dark"] #rowTotalPipelineAtas th.sticky-left-2 { background:#243247 !important; color:#f1f5f9 !important; border-color:#3b4b61 !important; box-shadow:0 2px 7px rgba(0,0,0,.24); }
+  :root[data-monbis-theme="dark"] #tabelPipeline .pipeline-total-potensi,
+  :root[data-monbis-theme="dark"] #tabelPipeline .pipeline-total-refi,
+  :root[data-monbis-theme="dark"] #tabelPipeline .pipeline-total-percent,
+  :root[data-monbis-theme="dark"] #tabelPipeline .pipeline-total-lunas,
+  :root[data-monbis-theme="dark"] #tabelPipeline .pipeline-total-belum,
+  :root[data-monbis-theme="dark"] #tabelPipeline .pipeline-total-top,
+  :root[data-monbis-theme="dark"] #tabelPipeline .pipeline-total-ret,
+  :root[data-monbis-theme="dark"] #tabelPipeline .pipeline-total-drop { background:#243247 !important; color:#f1f5f9 !important; border-color:#3b4b61 !important; }
+
+  :root[data-monbis-theme="dark"] #modalDetail { background:rgba(2,6,23,.78); }
+  :root[data-monbis-theme="dark"] #modalDetail > .relative,
+  :root[data-monbis-theme="dark"] #infoModal > .relative { background:#111827 !important; border:1px solid #334155 !important; color:#e2e8f0; box-shadow:0 24px 64px rgba(0,0,0,.5); }
+  :root[data-monbis-theme="dark"] #pipelineModalHeader,
+  :root[data-monbis-theme="dark"] #infoModal .relative > div:first-child,
+  :root[data-monbis-theme="dark"] #infoModal .relative > div:last-child { background:#111827 !important; border-color:#334155 !important; }
+  :root[data-monbis-theme="dark"] #pipelineModalHeader h3,
+  :root[data-monbis-theme="dark"] #infoModal h3 { color:#f8fafc !important; }
+  :root[data-monbis-theme="dark"] #pipelineModalHeader #detailSubTitle,
+  :root[data-monbis-theme="dark"] #infoModal .relative > div:nth-child(2) { color:#a1a1aa !important; }
+  :root[data-monbis-theme="dark"] #pipelineModalHeader select,
+  :root[data-monbis-theme="dark"] #modalDetail .inp { background:#0f172a !important; border-color:#334155 !important; color:#e2e8f0 !important; }
+  :root[data-monbis-theme="dark"] #pipelineModalHeader select option { background:#111827; color:#e2e8f0; }
+  :root[data-monbis-theme="dark"] #pipelineModalHeader .btn-icon:not(.bg-emerald-600),
+  :root[data-monbis-theme="dark"] #pipelineModalHeader button:last-child { background:#1e293b !important; color:#cbd5e1 !important; }
+  :root[data-monbis-theme="dark"] #pipelineModalHeader button:last-child:hover { background:#b91c1c !important; color:#fff !important; }
+  :root[data-monbis-theme="dark"] #modalStats { background:#1b2638 !important; border-color:#334155 !important; color:#cbd5e1 !important; }
+  :root[data-monbis-theme="dark"] #modalStats .text-slate-800 { color:#f1f5f9 !important; }
+  :root[data-monbis-theme="dark"] #modalStats .bg-emerald-50 { background:#064e3b !important; color:#a7f3d0 !important; border-color:#047857 !important; }
+  :root[data-monbis-theme="dark"] #pipelineModalContent { background:#0f172a !important; }
+  :root[data-monbis-theme="dark"] #tableExportModal { background:#111827 !important; color:#cbd5e1; border-color:#334155 !important; }
+  :root[data-monbis-theme="dark"] #tableExportModal thead th { background:#1e293b !important; color:#e2e8f0 !important; border-color:#334155 !important; box-shadow:inset 0 -1px 0 #334155; }
+  :root[data-monbis-theme="dark"] #tableExportModal thead th.bg-blue-50,
+  :root[data-monbis-theme="dark"] #tableExportModal thead th.bg-emerald-50 { background:#243247 !important; color:#dbeafe !important; border-color:#3b4b61 !important; }
+  :root[data-monbis-theme="dark"] #tableExportModal thead tr#rowTotalDetailAtas th { background:#243247 !important; color:#e2e8f0 !important; border-color:#3b4b61 !important; }
+  :root[data-monbis-theme="dark"] #tableExportModal tbody td { background:#111827 !important; color:#cbd5e1 !important; border-color:#29384d !important; }
+  :root[data-monbis-theme="dark"] #tableExportModal tbody tr:nth-child(even) td { background:#172236 !important; }
+  :root[data-monbis-theme="dark"] #tableExportModal tbody td.mod-sticky-1,
+  :root[data-monbis-theme="dark"] #tableExportModal tbody td.mod-sticky-2,
+  :root[data-monbis-theme="dark"] #tableExportModal tbody td.pipeline-mobile-identity { background:#111827 !important; box-shadow:inset -1px 0 0 #334155; }
+  :root[data-monbis-theme="dark"] #tableExportModal tbody tr:nth-child(even) td.mod-sticky-1,
+  :root[data-monbis-theme="dark"] #tableExportModal tbody tr:nth-child(even) td.mod-sticky-2,
+  :root[data-monbis-theme="dark"] #tableExportModal tbody tr:nth-child(even) td.pipeline-mobile-identity { background:#172236 !important; }
+  :root[data-monbis-theme="dark"] #tableExportModal tbody tr:hover td,
+  :root[data-monbis-theme="dark"] #tableExportModal tbody tr:hover td.mod-sticky-1,
+  :root[data-monbis-theme="dark"] #tableExportModal tbody tr:hover td.mod-sticky-2,
+  :root[data-monbis-theme="dark"] #tableExportModal tbody tr:hover td.pipeline-mobile-identity { background:#223149 !important; }
+  :root[data-monbis-theme="dark"] #tableExportModal .text-slate-500,
+  :root[data-monbis-theme="dark"] #tableExportModal .text-slate-400 { color:#94a3b8 !important; }
+  :root[data-monbis-theme="dark"] #tableExportModal .pipeline-mobile-name { color:#e2e8f0 !important; }
+  :root[data-monbis-theme="dark"] #tableExportModal .pipeline-mobile-account { color:#94a3b8 !important; }
+  :root[data-monbis-theme="dark"] #tableExportModal .text-blue-900 { color:#bfdbfe !important; }
+  :root[data-monbis-theme="dark"] #tableExportModal .text-emerald-900 { color:#a7f3d0 !important; }
+  :root[data-monbis-theme="dark"] #tableExportModal .bg-blue-50 { background:#172554 !important; }
+  :root[data-monbis-theme="dark"] #tableExportModal .bg-emerald-50 { background:#064e3b !important; }
+  :root[data-monbis-theme="dark"] #tableExportModal .bg-rose-50 { background:#4c1d2a !important; }
+  :root[data-monbis-theme="dark"] #tableExportModal .bg-slate-100 { background:#1e293b !important; }
+  :root[data-monbis-theme="dark"] #pageInfo { background:#1e293b !important; color:#cbd5e1 !important; }
+  :root[data-monbis-theme="dark"] #modalDetail > .relative > div:last-child { background:#111827 !important; border-color:#334155 !important; }
+  :root[data-monbis-theme="dark"] #modalDetail > .relative > div:last-child button { background:#1e293b !important; border-color:#334155 !important; color:#cbd5e1 !important; }
+  :root[data-monbis-theme="dark"] #modalDetail > .relative > div:last-child button:hover:not(:disabled) { background:#27364a !important; border-color:#475569 !important; }
+  :root[data-monbis-theme="dark"] #modalDetail > .relative > div:last-child button:disabled { color:#64748b !important; }
+  :root[data-monbis-theme="dark"] #infoModal .relative p { color:#cbd5e1; }
+  :root[data-monbis-theme="dark"] #infoModal .relative > div:nth-child(2) { background:#111827 !important; }
+  :root[data-monbis-theme="dark"] #infoModal .relative strong { color:#f1f5f9; }
+  :root[data-monbis-theme="dark"] #infoModal .relative .bg-blue-50 { background:#172554 !important; color:#bfdbfe !important; border-color:#1d4ed8 !important; }
+  :root[data-monbis-theme="dark"] #infoModal .relative .bg-purple-50 { background:#2e1065 !important; color:#e9d5ff !important; border-color:#6b21a8 !important; }
+  :root[data-monbis-theme="dark"] #infoModal .relative .bg-orange-50 { background:#431407 !important; color:#fed7aa !important; border-color:#9a3412 !important; }
 </style>
 
 <div id="recomPipelanePage" class="pipeline-page jt-page max-w-[1920px] mx-auto px-2 md:px-4 py-3 md:py-6 h-[calc(100vh-80px)] flex flex-col bg-slate-50 font-sans text-slate-800 overflow-hidden">
@@ -584,7 +789,7 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
   <div id="recomPipelaneHeader" class="pipeline-header-card jt-header-card flex-none mb-3 md:mb-4 flex flex-col xl:flex-row justify-between xl:items-center gap-3 md:gap-4 w-full">
       
       <div class="recom-title-copy jt-title-copy flex flex-col gap-1 shrink-0">
-          <h1 class="text-lg md:text-2xl font-bold text-slate-800 flex items-center gap-2 mb-0.5">
+          <h1 class="text-lg md:text-2xl font-bold text-slate-800 flex items-center gap-2 mb-0">
               <span class="recom-title-icon p-1.5 md:p-2 bg-blue-600 rounded-lg text-white shadow-sm">
                   <svg fill="none" stroke="currentColor" viewBox="0 0 24 24" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="2"></circle><circle cx="12" cy="6" r="2"></circle><circle cx="19" cy="12" r="2"></circle><circle cx="12" cy="18" r="2"></circle><path d="m6.5 10.7 4-3.4m3 0 4 3.4m0 2.6-4 3.4m-3 0-4-3.4"></path></svg>
               </span>
@@ -592,8 +797,6 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
               <button type="button" onclick="openInfoModal()" class="recom-info-btn jt-info-btn" title="Informasi Status" aria-label="Buka informasi status pipeline">i
               </button>
           </h1>
-          <p class="recom-title-subtitle jt-title-subtitle">Rekomendasi kredit jatuh tempo, refinancing, dan potensi penyelesaian berdasarkan periode terpilih.</p>
-          
       </div>
 
       <form id="legacyPipelineFilter" hidden class="bg-white p-3 rounded-xl border border-slate-200 shadow-sm flex flex-wrap md:flex-nowrap items-end gap-2 md:gap-3 w-full xl:w-auto shrink-0 xl:ml-auto overflow-x-auto no-scrollbar" onsubmit="event.preventDefault(); fetchRekap();">
@@ -640,9 +843,7 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
   </div>
 
   <div id="recomPipelaneTableCard" class="pipeline-table-wrapper jt-table-wrapper flex-1 min-h-0 relative">
-    <div id="loadingRekap" class="hidden absolute inset-0 bg-white/80 z-[100] flex flex-col items-center justify-center text-blue-600 backdrop-blur-sm">
-        <div class="animate-spin rounded-full h-10 w-10 border-4 border-blue-500 border-t-transparent mb-3"></div>
-        <span class="text-sm font-bold uppercase tracking-widest">Menyiapkan Pipeline...</span>
+    <div id="loadingRekap" class="hidden absolute inset-0 bg-white/80 z-[100] flex flex-col items-center justify-center text-blue-600 backdrop-blur-sm" role="status" aria-live="polite" aria-label="Memuat data pipeline">
     </div>
     
     <div id="recomPipelaneTableScroll" class="h-full overflow-auto custom-scrollbar relative">
@@ -717,8 +918,8 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
                 <option value="">Semua AO</option>
             </select>
 
-            <button onclick="downloadExcelDetail(event)" <?= $pipelineCanExportDetail ? '' : 'hidden' ?> class="<?= $pipelineCanExportDetail ? '' : 'hidden ' ?>btn-icon bg-emerald-600 hover:bg-emerald-700 text-white w-[34px] md:w-10 h-[34px] md:h-10 rounded-lg shadow-sm shrink-0" title="Download Excel" aria-label="Download Excel">
-                <svg class="w-4 h-4 md:w-5 md:h-5" fill="none" stroke="currentColor" stroke-width="2.5" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg>
+            <button onclick="downloadExcelDetail(event)" <?= $pipelineCanExportDetail ? '' : 'hidden' ?> class="<?= $pipelineCanExportDetail ? '' : 'hidden ' ?>btn-icon inline-flex items-center justify-center p-0 bg-emerald-600 hover:bg-emerald-700 text-white w-[34px] md:w-10 h-[34px] md:h-10 rounded-lg shadow-sm shrink-0" title="Download Excel" aria-label="Download Excel">
+                <svg class="block w-4 h-4 md:w-5 md:h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"></path><path d="m7 10 5 5 5-5"></path><path d="M5 21h14"></path></svg>
             </button>
             <button onclick="closeModal()" class="w-[34px] md:w-10 h-[34px] md:h-10 flex items-center justify-center rounded-xl bg-slate-200 hover:bg-red-500 hover:text-white text-slate-600 transition font-bold text-xl md:text-2xl leading-none shrink-0">&times;</button>
         </div>
@@ -727,10 +928,9 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
     <div id="modalStats" class="bg-slate-100 border-b border-slate-200 px-4 py-3 text-xs md:text-sm font-mono font-medium text-slate-600 overflow-x-auto no-scrollbar whitespace-nowrap shrink-0"></div>
 
     <div id="pipelineModalContent" class="pipeline-modal-content jt-modal-content flex-1 overflow-auto bg-slate-50 relative custom-scrollbar p-0 md:p-3">
-        <div id="loadingDetail" class="hidden absolute inset-0 bg-white/90 z-40 flex flex-col items-center justify-center text-blue-600 backdrop-blur-sm">
-            <div class="animate-spin rounded-full h-10 w-10 border-4 border-blue-500 border-t-transparent mb-3"></div>
-            <span class="text-sm font-bold uppercase tracking-widest">Memuat Detail...</span>
+        <div id="loadingDetail" class="hidden absolute inset-0 bg-white/90 z-40 flex flex-col items-center justify-center text-blue-600 backdrop-blur-sm" role="status" aria-live="polite" aria-label="Memuat detail nasabah">
         </div>
+        <div id="mobilePipelineDetail" class="hidden" aria-label="Daftar nasabah"></div>
         
         <table class="w-max min-w-full text-sm text-left text-slate-700 border border-slate-200 md:rounded-xl shadow-sm bg-white table-fixed" id="tableExportModal">
             <thead class="text-slate-600 font-bold uppercase tracking-wider text-[10px] md:text-xs">
@@ -746,12 +946,6 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
                     <th class="px-4 py-4 border-b border-r border-slate-300 w-[130px] text-right">PLAFON AWAL</th>
                     <th class="px-3 py-4 border-b border-r border-slate-300 w-[120px] text-center">TANGGAL JT</th>
                     <th class="px-4 py-4 border-b border-r border-blue-300 w-[130px] text-right bg-blue-50 text-blue-900">SISA OS</th>
-                    <th class="px-3 py-4 border-b border-r border-slate-300 w-[125px] text-right">KEWAJIBAN POKOK</th>
-                    <th class="px-3 py-4 border-b border-r border-slate-300 w-[125px] text-right">KEWAJIBAN BUNGA</th>
-                    <th class="px-3 py-4 border-b border-r border-slate-300 w-[135px] text-right">TOTAL KEWAJIBAN</th>
-                    <?php if ($pipelineCanViewSavings): ?>
-                    <th class="px-3 py-4 border-b border-r border-slate-300 w-[130px] text-right">SALDO TABUNGAN</th>
-                    <?php endif; ?>
                     <th class="px-4 py-4 border-b border-r border-slate-300 w-[140px] text-center">STATUS</th>
                     <th class="px-4 py-4 border-b border-r border-emerald-300 w-[140px] text-right bg-emerald-50 text-emerald-900">NOMINAL BARU</th>
                     <th class="px-3 py-4 border-b border-slate-300 w-[90px] text-center">AKSI</th>
@@ -779,7 +973,6 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
   const API_DATE = './api/date/';
   const CAN_EXPORT_PIPELINE_REKAP = <?= json_encode($pipelineCanExportRekap) ?>;
   const CAN_EXPORT_PIPELINE_DETAIL = <?= json_encode($pipelineCanExportDetail) ?>;
-  const CAN_VIEW_PIPELINE_SAVINGS = <?= json_encode($pipelineCanViewSavings) ?>;
   const nf = new Intl.NumberFormat('id-ID');
   const fmt = n => nf.format(Math.round(Number(n||0)));
   const pipelineOfficeCode = row => row?.kode_cabang ?? row?.kode_kantor ?? row?.group_code ?? '';
@@ -794,7 +987,7 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
           || String(leftCode).localeCompare(String(rightCode), undefined, { numeric:true, sensitivity:'base' });
   };
 
-  let state = { cabang:'', kankas:'', ao:'', status:'', breakdown:'CABANG', kolektibilitas:['L'], page:1, limit:20, totalPages:1 };
+  let state = { cabang:'', kankas:'', ao:'', status:'', breakdown:'CABANG', kolektibilitas:['L', 'DP'], page:1, limit:20, totalPages:1 };
   let abortRekap;
   let rekapDataCache = null; 
   let userKodeGlobal = '000'; 
@@ -819,6 +1012,13 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
       const fromFilter = normalizePipelineOffice(pipelineAreaValue());
       if (fromFilter) return fromFilter;
       return userKodeGlobal !== '000' ? userKodeGlobal : null;
+  }
+
+  function pipelineClosingDate(yearValue = document.getElementById('tahun_jt')?.value) {
+      const year = Number.parseInt(String(yearValue || ''), 10);
+      return Number.isFinite(year) && year >= 2000
+          ? `${String(year - 1).padStart(4, '0')}-12-31`
+          : '';
   }
 
   function isBranchPipelineScope() {
@@ -940,12 +1140,42 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
       toggle.dataset.bound = '1';
   }
 
+  function escapePipelineHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, char => ({
+          '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+      }[char]));
+  }
+
+  function renderPipelineSkeleton(target, label, columns, columnTemplate, minWidth = 1180, bodyRows = 6) {
+      if (!target) return;
+      const mobileDetail = target.id === 'loadingDetail' && window.matchMedia('(max-width: 767px)').matches;
+      if (mobileDetail) {
+          target.setAttribute('aria-label', label);
+          target.classList.add('pipeline-loading-skeleton');
+          target.innerHTML = `<div class="pipeline-skeleton pipeline-skeleton--mobile"><div class="pipeline-skeleton-caption">${label}</div>${Array.from({length:5}, () => `<div class="pipeline-mobile-skeleton-card"><i class="pipeline-skeleton-bar"></i><i class="pipeline-skeleton-bar pipeline-skeleton-bar--short"></i><div class="pipeline-mobile-skeleton-grid">${Array.from({length:4}, () => '<div class="pipeline-mobile-skeleton-cell"><i class="pipeline-skeleton-bar"></i><i class="pipeline-skeleton-bar pipeline-skeleton-bar--short"></i></div>').join('')}</div></div>`).join('')}</div>`;
+          return;
+      }
+      const count = Math.max(1, Number(columns) || 1);
+      const grid = (className, includeSecondary = true) => `<div class="pipeline-skeleton-grid ${className}" style="--pipeline-skeleton-columns:${columnTemplate};min-width:${minWidth}px" aria-hidden="true">${Array.from({length:count}, () => `<div class="pipeline-skeleton-cell"><i class="pipeline-skeleton-bar"></i>${includeSecondary ? '<i class="pipeline-skeleton-bar pipeline-skeleton-bar--short"></i>' : ''}</div>`).join('')}</div>`;
+      target.setAttribute('aria-label', label);
+      target.classList.add('pipeline-loading-skeleton');
+      target.innerHTML = `<div class="pipeline-skeleton" style="min-width:${minWidth}px"><div class="pipeline-skeleton-caption">${label}</div>${grid('pipeline-skeleton-grid--head', false)}${grid('pipeline-skeleton-grid--total', false)}${Array.from({length:bodyRows}, (_, index) => grid(`pipeline-skeleton-grid--body${index % 2 ? ' is-even' : ''}`)).join('')}</div>`;
+  }
+
   // --- INIT ---
   window.addEventListener('DOMContentLoaded', async () => {
       const user = (window.getUser && window.getUser()) || null;
       userKodeGlobal = (user?.kode ? String(user.kode).padStart(3,'0') : '000');
 
       bindRecomPipelaneNavbarFilter();
+      const initialLoader = document.getElementById('loadingRekap');
+      const mobile = window.matchMedia('(max-width: 767px)').matches;
+      const initialShowCode = userKodeGlobal === '000';
+      const initialWidths = pipelineSkeletonColumns(initialShowCode, mobile);
+      const initialTemplate = initialWidths.map(width => `${width}px`).join(' ');
+      const initialMinWidth = initialWidths.reduce((total, width) => total + width, 0);
+      renderPipelineSkeleton(initialLoader, 'Menyiapkan pipeline...', initialWidths.length, initialTemplate, initialMinWidth);
+      initialLoader?.classList.remove('hidden');
       await populatePipelineAreaOptions(userKodeGlobal);
       state.breakdown = selectedPipelineOffice() ? 'KANKAS' : 'CABANG';
       updatePipelineBreakdownControl();
@@ -967,10 +1197,10 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
       try {
           const r = await fetch(API_DATE); const j = await r.json();
           const lastData = j && j.data ? j.data : {};
-          document.getElementById('closing_date').value = lastData.last_closing || `${now.getFullYear() - 1}-12-31`;
+          document.getElementById('closing_date').value = pipelineClosingDate(yearField?.value) || lastData.last_closing || `${now.getFullYear() - 1}-12-31`;
           document.getElementById('harian_date').value = lastData.last_created || now.toISOString().split('T')[0];
       } catch(e) {
-          document.getElementById('closing_date').value = `${now.getFullYear() - 1}-12-31`;
+          document.getElementById('closing_date').value = pipelineClosingDate(yearField?.value) || `${now.getFullYear() - 1}-12-31`;
           document.getElementById('harian_date').value = now.toISOString().split('T')[0];
       }
 
@@ -1002,23 +1232,42 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
       table.style.setProperty('--pipeline-sticky-code-width', `${codeWidth}px`);
   }
 
+  function pipelineRekapColumnWidths(showCode, mobile) {
+      const identity = mobile ? [135] : (showCode ? [68, 152] : [152]);
+      const metrics = mobile
+          ? [36, 128, 36, 128, 54, 36, 128, 36, 128, 36, 128, 36, 128]
+          : [32, 100, 32, 100, 60, 32, 100, 32, 100, 32, 100, 32, 100];
+      return [...identity, ...metrics];
+  }
+
+  function pipelineSkeletonColumns(showCode, mobile) {
+      return pipelineRekapColumnWidths(showCode, mobile).filter(width => width > 0);
+  }
+
   window.addEventListener('resize', () => requestAnimationFrame(syncPipelineStickyOffsets), { passive:true });
+  const pipelineStickyLayoutObserver = typeof ResizeObserver === 'function'
+      ? new ResizeObserver(() => requestAnimationFrame(syncPipelineStickyOffsets))
+      : null;
+  [document.getElementById('recomPipelaneTableScroll'), document.getElementById('tabelPipeline')]
+      .filter(Boolean)
+      .forEach(element => pipelineStickyLayoutObserver?.observe(element));
 
   // --- SETUP HEADER REKAP UTAMA: mengikuti tabel Jatuh Tempo Kredit ---
   function setupHeaderPipeline(userKode) {
       const th = document.getElementById('headPipeline');
       const breakdown = getPipelineBreakdown();
+      const mobile = window.matchMedia('(max-width: 767px)').matches;
       const showCode = userKode === '000' || breakdown !== 'CABANG';
       const codeTitle = breakdown === 'AO' ? 'Kode AO' : breakdown === 'KANKAS' ? 'Kode Kankas' : 'Kode';
       const nameTitle = breakdown === 'AO' ? 'Nama AO' : breakdown === 'KANKAS' ? 'Nama Kankas' : 'Nama Kantor';
       const colGroup = document.getElementById('pipelineColGroup');
       if (colGroup) {
-          const codeHiddenOnMobile = showCode && window.innerWidth < 768;
-          const widths = showCode && !codeHiddenOnMobile ? [68, 152] : [codeHiddenOnMobile ? 135 : 152];
-          widths.push(32, 100, 32, 100, 60, 32, 100, 32, 100, 32, 100, 32, 100);
+          const widths = pipelineRekapColumnWidths(showCode, mobile);
           colGroup.innerHTML = widths.map(width => `<col style="width:${width}px">`).join('');
       }
-      const identity = showCode
+      const identity = mobile
+          ? `<th rowspan="3" class="sticky-left-1 jt-office-name text-left">${nameTitle}</th>`
+          : showCode
           ? `<th rowspan="3" class="sticky-left-1 jt-code-col hidden sm:table-cell text-center">${codeTitle}</th><th rowspan="3" class="sticky-left-2 jt-grouped-name text-left">${nameTitle}</th>`
           : `<th rowspan="3" class="sticky-left-1 jt-office-name text-left">${nameTitle}</th>`;
 
@@ -1062,12 +1311,17 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
       const trTot = document.getElementById('rowTotalPipelineAtas');
       
       if(abortRekap) abortRekap.abort();
-      abortRekap = new AbortController();
+      const request = new AbortController();
+      abortRekap = request;
 
-      l.classList.remove('hidden');
-      
       const showCode = userKodeGlobal === '000' || getPipelineBreakdown() !== 'CABANG';
-      const colSpan = showCode ? 15 : 14;
+      const mobile = window.matchMedia('(max-width: 767px)').matches;
+      const colSpan = showCode && !mobile ? 15 : 14;
+      const skeletonWidths = pipelineSkeletonColumns(showCode, mobile);
+      const columnTemplate = skeletonWidths.map(width => `${width}px`).join(' ');
+      const skeletonMinWidth = skeletonWidths.reduce((total, width) => total + width, 0);
+      renderPipelineSkeleton(l, 'Memuat data pipeline...', skeletonWidths.length, columnTemplate, skeletonMinWidth);
+      l.classList.remove('hidden');
       tb.innerHTML = `<tr><td colspan="${colSpan}" class="text-center py-20 text-slate-400 italic text-base">Sedang mengambil data...</td></tr>`;
       trTot.innerHTML = '';
       trTot.onclick = null;
@@ -1079,7 +1333,7 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
 
           const payload = {
               type: 'rekap_pipeline',
-              closing_date: document.getElementById('closing_date').value,
+              closing_date: pipelineClosingDate(),
               harian_date: document.getElementById('harian_date').value,
               tahun_jt: document.getElementById('tahun_jt').value,
               kode_kantor: reqCabang,
@@ -1088,7 +1342,7 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
               kolektibilitas: state.kolektibilitas
           };
 
-          const json = await apiCall(API_URL, payload, abortRekap.signal);
+          const json = await apiCall(API_URL, payload, request.signal);
           let rows = json.data || [];
 
           if (reqCabang) {
@@ -1133,14 +1387,14 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
 
               let rowHtml = `<tr onclick="openModal(${modalArgs})" class="transition h-[52px] group border-b border-slate-100 cursor-pointer">`;
               
-              if (showCode) {
+              if (showCode && !mobile) {
                   rowHtml += `
                     <td class="sticky-left-1 px-3 py-2 border-r border-slate-100 font-mono text-slate-500 text-center hidden sm:table-cell bg-white group-hover:bg-slate-50 shadow-[inset_-1px_0_0_#e2e8f0] z-20 text-sm">${kodeK}</td>
-                    <td class="sticky-left-2 px-3 py-2 border-r border-slate-100 font-semibold text-slate-700 text-left truncate bg-white group-hover:bg-slate-50 shadow-[inset_-1px_0_0_#e2e8f0] z-20 text-sm" title="${namaK}">${namaK}</td>
+                    <td class="pipeline-office-name sticky-left-2 px-3 py-2 border-r border-slate-100 font-semibold text-slate-700 text-left truncate bg-white group-hover:bg-slate-50 shadow-[inset_-1px_0_0_#e2e8f0] z-20 text-sm" title="${namaK}" onclick="event.stopPropagation()">${namaK}</td>
                   `;
               } else {
                   rowHtml += `
-                    <td class="sticky-left-1 jt-office-name px-3 py-2 border-r border-slate-100 font-semibold text-slate-700 text-left truncate bg-white group-hover:bg-slate-50 shadow-[inset_-1px_0_0_#e2e8f0] z-20 text-sm" title="${namaK}">${namaK}</td>
+                    <td class="pipeline-office-name sticky-left-1 jt-office-name px-3 py-2 border-r border-slate-100 font-semibold text-slate-700 text-left truncate bg-white group-hover:bg-slate-50 shadow-[inset_-1px_0_0_#e2e8f0] z-20 text-sm" title="${namaK}" onclick="event.stopPropagation()">${namaK}</td>
                   `;
               }
 
@@ -1166,7 +1420,7 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
           const pctTotal = T.tgt_nom > 0 ? ((T.sdh_nom / T.tgt_nom) * 100).toFixed(2).replace('.', ',') : '0,00';
 
           // Total berada di baris thead agar menempel bersama header saat tabel digulir.
-          if (showCode) {
+          if (showCode && !mobile) {
               trTot.innerHTML = `
                   <th class="sticky-left-1 px-3 border-r border-blue-200 text-center text-blue-900 hidden sm:table-cell bg-[#eff6ff]">-</th>
                   <th class="sticky-left-2 px-3 border-r border-blue-200 text-left text-blue-900 uppercase tracking-widest font-extrabold text-sm md:text-base bg-[#eff6ff]">TOTAL </th>
@@ -1215,7 +1469,14 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
               bindTotalDetail([totalIdentityCols + 11, totalIdentityCols + 12], 'drop');
           }
 
-      } catch(e) { if(e.name!=='AbortError') console.error(e); } finally { l.classList.add('hidden'); }
+      } catch(e) {
+          if (e.name !== 'AbortError') {
+              console.error(e);
+              tb.innerHTML = `<tr><td colspan="${colSpan}" class="text-center py-16 text-rose-500 font-semibold">Gagal memuat rekomendasi pipeline.</td></tr>`;
+          }
+      } finally {
+          if (abortRekap === request) l.classList.add('hidden');
+      }
   }
 
   // --- EXPORT EXCEL REKAP UTAMA ---
@@ -1231,7 +1492,7 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
           const json = await apiCall(API_URL, {
               type: 'rekap_pipeline',
               export_action: 'rekap',
-              closing_date: document.getElementById('closing_date').value,
+              closing_date: pipelineClosingDate(),
               harian_date: document.getElementById('harian_date').value,
               tahun_jt: document.getElementById('tahun_jt').value,
               kode_kantor: reqCabang,
@@ -1317,14 +1578,20 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
   async function fetchDetail() {
       const l=document.getElementById('loadingDetail'), tb=document.getElementById('bodyDetail');
       const trTot = document.getElementById('rowTotalDetailAtas');
+      const mobileDetailList = document.getElementById('mobilePipelineDetail');
+      const mobile = window.matchMedia('(max-width: 767px)').matches;
+      const visibleColumns = Math.max(1, document.querySelectorAll('#tableExportModal thead tr:first-child th').length - 1);
+      const columnTemplate = mobile ? `145px repeat(${visibleColumns - 1},minmax(88px,1fr))` : `120px 280px repeat(${visibleColumns - 2},minmax(96px,1fr))`;
+      renderPipelineSkeleton(l, 'Memuat detail nasabah...', visibleColumns, columnTemplate, mobile ? 980 : 1560, 7);
       l.classList.remove('hidden'); tb.innerHTML=''; trTot.innerHTML='';
+      if (mobileDetailList) mobileDetailList.innerHTML = '';
       
       const actDate = new Date(document.getElementById('harian_date').value);
 
       try {
           const payload = {
               type: 'detail_pipeline',
-              closing_date: document.getElementById('closing_date').value,
+              closing_date: pipelineClosingDate(),
               harian_date: document.getElementById('harian_date').value,
               tahun_jt: document.getElementById('tahun_jt').value,
               kode_kantor: state.cabang, kode_kankas: state.kankas, kode_ao: state.ao, filter_status: state.status, kolektibilitas: state.kolektibilitas,
@@ -1338,7 +1605,6 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
 
           let totBaru = 0, totBaseLunasSudah = 0;
           let t_plafon_awal = 0, t_sisa_os = 0, t_nom_baru = 0;
-          let t_kewajiban_pokok = 0, t_kewajiban_bunga = 0, t_kewajiban = 0, t_saldo_tabungan = 0;
 
           rows.forEach(r => {
               const isClear = r.status_ket.toUpperCase().includes("SUDAH") || r.status_ket.toUpperCase() === "LUNAS" || r.status_ket.toUpperCase() === "LUNAS (POTENSI)";
@@ -1349,12 +1615,6 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
               t_plafon_awal += parseFloat(r.plafon_awal||0);
               if(!isClear) t_sisa_os += parseFloat(r.os_actual||0);
               t_nom_baru += parseFloat(r.plafon_baru||0);
-              t_kewajiban_pokok += Number(r.kewajiban_angsuran_pokok || 0);
-              t_kewajiban_bunga += Number(r.kewajiban_angsuran_bunga || 0);
-              t_kewajiban += Number(r.kewajiban_angsuran || 0);
-              if (CAN_VIEW_PIPELINE_SAVINGS && r.saldo_tabungan !== null && r.saldo_tabungan !== undefined) {
-                  t_saldo_tabungan += Number(r.saldo_tabungan || 0);
-              }
           });
           const pctBaru = totBaseLunasSudah > 0 ? ((totBaru / totBaseLunasSudah) * 100).toFixed(2) : 0;
 
@@ -1379,7 +1639,9 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
           }
 
           if(rows.length === 0) {
-              tb.innerHTML = `<tr><td colspan="${16 + (CAN_VIEW_PIPELINE_SAVINGS ? 1 : 0)}" class="text-center py-20 text-slate-400 italic text-base">Tidak ada data nasabah.</td></tr>`;
+              const visibleColumns = window.matchMedia('(max-width: 767px)').matches ? 12 : 13;
+              tb.innerHTML = `<tr><td colspan="${visibleColumns}" class="text-center py-20 text-slate-400 italic text-base">Tidak ada data nasabah.</td></tr>`;
+              if (mobileDetailList) mobileDetailList.innerHTML = '<div class="pipeline-mobile-detail-empty">Tidak ada data nasabah.</div>';
               document.getElementById('pageInfo').innerText = '0 Data';
               return;
           }
@@ -1401,16 +1663,21 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
               <th class="px-4 border-r border-b border-blue-200 text-right font-mono font-bold text-sm text-blue-900 bg-[#eff6ff]">${fmt(t_plafon_awal)}</th>
               <th class="px-3 border-r border-b border-blue-200 text-center bg-[#eff6ff]">-</th>
               <th class="px-4 border-r border-b border-blue-300 text-right font-mono font-bold text-sm text-blue-900 bg-blue-100/50">${fmt(t_sisa_os)}</th>
-              <th class="px-3 border-r border-b border-blue-200 text-right font-mono font-bold bg-[#eff6ff]">${fmt(t_kewajiban_pokok)}</th>
-              <th class="px-3 border-r border-b border-blue-200 text-right font-mono font-bold bg-[#eff6ff]">${fmt(t_kewajiban_bunga)}</th>
-              <th class="px-3 border-r border-b border-blue-200 text-right font-mono font-bold bg-[#eff6ff]">${fmt(t_kewajiban)}</th>
-              ${CAN_VIEW_PIPELINE_SAVINGS ? `<th class="px-3 border-r border-b border-blue-200 text-right font-mono font-bold bg-[#eff6ff]">${fmt(t_saldo_tabungan)}</th>` : ''}
               <th class="px-4 border-r border-b border-blue-200 text-center bg-[#eff6ff]">-</th>
               <th class="px-4 border-r border-b border-blue-200 text-right font-mono font-bold text-sm text-emerald-800 bg-emerald-50/50">${fmt(t_nom_baru)}</th>
               <th class="px-3 border-b border-blue-200 text-center bg-[#eff6ff]">-</th>
           `;
 
           let html = '';
+          let mobileCardsHtml = `
+            <article class="pipeline-mobile-detail-card pipeline-mobile-detail-total" aria-label="Total halaman ini">
+                <div class="pipeline-mobile-detail-head"><h4>TOTAL HALAMAN INI</h4></div>
+                <div class="pipeline-mobile-detail-grid">
+                    <div class="pipeline-mobile-detail-item"><span>Plafon Awal</span><strong>${fmt(t_plafon_awal)}</strong></div>
+                    <div class="pipeline-mobile-detail-item"><span>Sisa OS</span><strong>${fmt(t_sisa_os)}</strong></div>
+                    <div class="pipeline-mobile-detail-item"><span>Nominal Baru</span><strong>${fmt(t_nom_baru)}</strong></div>
+                </div>
+            </article>`;
           rows.forEach(r => {
               const aoName = (r.nama_ao || '-').split(' ').slice(0,2).join(' ');
               const alamatLengkap = r.alamat || '-';
@@ -1465,6 +1732,42 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
                   }
               }
 
+              const cardField = (label, value) => `<div class="pipeline-mobile-detail-item"><span>${label}</span><strong>${escapePipelineHtml(value || '-')}</strong></div>`;
+              let jtNote = '';
+              if (!isClear) {
+                  jtNote = diffDays < 0 ? `Lewat ${Math.abs(diffDays)} hari` : diffDays === 0 ? 'Jatuh tempo hari ini' : diffDays <= 30 ? `Kurang ${diffDays} hari` : `${diffDays} hari lagi`;
+              }
+              const cardStatus = escapePipelineHtml(displayStatus || '-');
+              const cardName = escapePipelineHtml(r.nama_nasabah || '-');
+              const cardAccount = escapePipelineHtml(r.no_rekening || '-');
+              const cardAddress = escapePipelineHtml(alamatLengkap);
+              const cardNewDate = escapePipelineHtml(r.tgl_baru || '');
+              let cardFields = [
+                  cardField('Produk', productName),
+                  cardField('Kankas', kankas),
+                  cardField('AO Kredit', r.nama_ao || '-'),
+                  cardField('No. HP', r.no_hp || '-'),
+                  cardField('Plafon Awal', fmt(r.plafon_awal)),
+                  cardField('Tanggal JT', `${r.tgl_jatuh_tempo || '-'}${jtNote ? ` - ${jtNote}` : ''}`),
+                  cardField('Sisa OS', sisaOsVisual)
+              ].join('');
+              const cardNominalBaru = Number(r.plafon_baru || 0) > 0
+                  ? `${escapePipelineHtml(fmt(r.plafon_baru))}${cardNewDate ? `<small>${cardNewDate}</small>` : ''}`
+                  : '-';
+              mobileCardsHtml += `
+                <article class="pipeline-mobile-detail-card" aria-label="Detail ${cardName}">
+                    <div class="pipeline-mobile-detail-head">
+                        <div class="min-w-0"><div class="pipeline-mobile-detail-account">${cardAccount}</div><h4 class="pipeline-mobile-detail-name">${cardName}</h4></div>
+                        <span class="pipeline-mobile-detail-status">${cardStatus}</span>
+                    </div>
+                    <p class="pipeline-mobile-detail-address">${cardAddress}</p>
+                    <div class="pipeline-mobile-detail-grid">${cardFields}</div>
+                    <div class="pipeline-mobile-detail-foot">
+                        <div class="pipeline-mobile-detail-item"><span>Nominal Baru</span><strong>${cardNominalBaru}</strong></div>
+                        <div class="pipeline-mobile-detail-action">${btnAksi}</div>
+                    </div>
+                </article>`;
+
               html += `
                 <tr class="transition h-[52px] group border-b border-slate-100">
                     <td class="pipeline-desktop-identity mod-sticky-1 px-3 py-2 font-mono text-sm text-slate-500 bg-white border-r border-slate-100 shadow-[inset_-1px_0_0_#e2e8f0]">${r.no_rekening}</td>
@@ -1479,21 +1782,22 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
                     <td class="px-4 py-2 text-right font-medium text-sm text-slate-600 border-r border-slate-100">${fmt(r.plafon_awal)}</td>
                     <td class="px-3 py-2 text-center border-r border-slate-100">${strJt}</td>
                     <td class="px-4 py-2 text-right font-mono font-bold text-sm text-blue-700 bg-blue-50/30 border-r border-blue-100">${sisaOsVisual}</td>
-                    <td class="px-3 py-2 text-right font-mono text-sm border-r border-slate-100">${fmt(r.kewajiban_angsuran_pokok)}</td>
-                    <td class="px-3 py-2 text-right font-mono text-sm border-r border-slate-100">${fmt(r.kewajiban_angsuran_bunga)}</td>
-                    <td class="px-3 py-2 text-right font-mono font-bold text-sm border-r border-slate-100">${fmt(r.kewajiban_angsuran)}</td>
-                    ${CAN_VIEW_PIPELINE_SAVINGS ? `<td class="px-3 py-2 text-right font-mono text-sm border-r border-slate-100">${r.saldo_tabungan == null ? '-' : fmt(r.saldo_tabungan)}</td>` : ''}
                     <td class="px-4 py-2 text-center border-r border-slate-100"><span class="inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] md:text-xs font-bold uppercase tracking-widest border ${badgeClass}">${displayStatus}</span></td>
                     <td class="px-4 py-2 text-right bg-emerald-50/30 border-r border-slate-100">${nomBaru}</td>
                     <td class="px-3 py-2 text-center">${btnAksi}</td>
                 </tr>`;
           });
           tb.innerHTML = html;
+          if (mobileDetailList) mobileDetailList.innerHTML = mobileCardsHtml;
 
           document.getElementById('btnPrev').disabled = state.page <= 1;
           document.getElementById('btnNext').disabled = state.page >= state.totalPages;
 
-      } catch(e) { console.error(e); } finally { l.classList.add('hidden'); }
+      } catch(e) {
+          console.error(e);
+          tb.innerHTML = `<tr><td colspan="${visibleColumns}" class="text-center py-16 text-rose-500 font-semibold">Gagal memuat detail nasabah.</td></tr>`;
+          if (mobileDetailList) mobileDetailList.innerHTML = '<div class="pipeline-mobile-detail-empty">Gagal memuat detail nasabah.</div>';
+      } finally { l.classList.add('hidden'); }
   }
 
   // --- EXPORT EXCEL DETAIL ---
@@ -1509,7 +1813,7 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
           const payload = {
               type: 'detail_pipeline',
               export_action: 'detail',
-              closing_date: document.getElementById('closing_date').value,
+              closing_date: pipelineClosingDate(),
               harian_date: document.getElementById('harian_date').value,
               tahun_jt: document.getElementById('tahun_jt').value,
               kode_kantor: state.cabang, kode_kankas: state.kankas, kode_ao: state.ao, filter_status: state.status, kolektibilitas: state.kolektibilitas,
@@ -1523,8 +1827,7 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
 
           rows.sort((a, b) => new Date(a.tgl_jatuh_tempo) - new Date(b.tgl_jatuh_tempo));
 
-          const headers = ['No Rekening', 'Nama Nasabah', 'Nama Produk', 'Alamat', 'No HP', 'Kankas', 'Nama AO', 'Plafon Awal', 'Tgl JT', 'Sisa OS', 'Kewajiban Pokok', 'Kewajiban Bunga', 'Total Kewajiban Angsuran'];
-          if (CAN_VIEW_PIPELINE_SAVINGS) headers.push('Saldo Tabungan');
+          const headers = ['No Rekening', 'Nama Nasabah', 'Nama Produk', 'Alamat', 'No HP', 'Kankas', 'Nama AO', 'Plafon Awal', 'Tgl JT', 'Sisa OS'];
           headers.push('Status', 'Tgl Realisasi Baru', 'Nominal Baru');
           let csv = headers.join('\t') + '\n';
           rows.forEach(r => {
@@ -1537,10 +1840,8 @@ $pipelineCanViewSavings = !empty($pipelinePermissions['can_view_savings']);
 
               const values = [
                   `'${r.no_rekening}`, r.nama_nasabah, productEx, alamatEx, `'${hpEx}`, kankasEx, r.nama_ao,
-                  Math.round(r.plafon_awal), r.tgl_jatuh_tempo, sisaOsEx,
-                  Math.round(r.kewajiban_angsuran_pokok || 0), Math.round(r.kewajiban_angsuran_bunga || 0), Math.round(r.kewajiban_angsuran || 0)
+                  Math.round(r.plafon_awal), r.tgl_jatuh_tempo, sisaOsEx
               ];
-              if (CAN_VIEW_PIPELINE_SAVINGS) values.push(r.saldo_tabungan == null ? '-' : Math.round(r.saldo_tabungan));
               values.push(r.status_ket, r.tgl_baru || '-', Math.round(r.plafon_baru || 0));
               csv += values.join('\t') + '\n';
           });

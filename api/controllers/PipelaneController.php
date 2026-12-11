@@ -32,6 +32,7 @@ class PipelineController {
     }
 
     private function normalizePipelineKolektibilitas($value): array {
+        if ($value === null || $value === '') $value = ['L', 'DP'];
         $values = is_array($value) ? $value : preg_split('/[,|]/', (string) $value);
         $result = ['L'];
         foreach ($values ?: [] as $item) {
@@ -41,7 +42,17 @@ class PipelineController {
         return $result;
     }
 
-    private function preparePipelineQuery($closing_date, $harian_date, $tahun_jt, $kc = null, $filter_ao = null, $filter_status = null, $filter_kankas = null, $korwil = null, $kolektibilitas = ['L'], $withProduct = false) {
+    private function resolvePipelinePeriod(array $input): array {
+        $tahun = (int) ($input['tahun_jt'] ?? date('Y'));
+        if ($tahun < 2000) $tahun = (int) date('Y');
+
+        return [
+            'tahun' => $tahun,
+            'closing' => sprintf('%04d-12-31', $tahun - 1),
+        ];
+    }
+
+    private function preparePipelineQuery($closing_date, $harian_date, $tahun_jt, $kc = null, $filter_ao = null, $filter_status = null, $filter_kankas = null, $korwil = null, $kolektibilitas = ['L', 'DP'], $withProduct = false) {
         $kolektibilitas = $this->normalizePipelineKolektibilitas($kolektibilitas);
         $kolekPlaceholders = [];
         foreach ($kolektibilitas as $index => $kolek) $kolekPlaceholders[] = ':pipeline_kolek_' . $index;
@@ -106,15 +117,15 @@ class PipelineController {
     // --- REKAP ---
     public function getRekapPipeline($input = null) {
         $b = is_array($input) ? $input : [];
-        $closing = $b['closing_date'] ?? date('Y-m-d', strtotime('last day of previous month'));
+        $period = $this->resolvePipelinePeriod($b);
+        $closing = $period['closing'];
         $harian  = $b['harian_date'] ?? date('Y-m-d');
-        $tahun   = (int) ($b['tahun_jt'] ?? date('Y'));
-        if ($tahun < 2000) $tahun = (int) date('Y');
+        $tahun   = $period['tahun'];
         $kc      = $b['kode_kantor'] ?? null;
         $korwil  = strtoupper(trim((string) ($b['korwil'] ?? '')));
         if (!isset(self::KORWIL_RANGES[$korwil])) $korwil = null;
         $breakdown = strtoupper(trim((string) ($b['breakdown_by'] ?? '')));
-        $kolektibilitas = $this->normalizePipelineKolektibilitas($b['kolektibilitas'] ?? $b['kolek'] ?? ['L']);
+        $kolektibilitas = $this->normalizePipelineKolektibilitas($b['kolektibilitas'] ?? $b['kolek'] ?? null);
         $isBranch = $kc !== null && trim((string) $kc) !== '' && trim((string) $kc) !== '000';
         if (!$isBranch || !in_array($breakdown, ['KANKAS', 'AO'], true)) {
             $breakdown = $isBranch ? 'KANKAS' : 'CABANG';
@@ -190,16 +201,16 @@ class PipelineController {
     // --- DETAIL ---
     public function getDetailPipeline($input = null, bool $canViewSavings = false) {
         $b = is_array($input) ? $input : [];
-        $closing = $b['closing_date'] ?? date('Y-m-d', strtotime('last day of previous month'));
+        $period = $this->resolvePipelinePeriod($b);
+        $closing = $period['closing'];
         $harian  = $b['harian_date'] ?? date('Y-m-d');
-        $tahun   = (int) ($b['tahun_jt'] ?? date('Y'));
-        if ($tahun < 2000) $tahun = (int) date('Y');
+        $tahun   = $period['tahun'];
         
         $kc      = $b['kode_kantor'] ?? null;
         $kankas  = $b['kode_kankas'] ?? null; // Tangkap param kankas
         $ao      = $b['kode_ao'] ?? null;
         $status  = $b['filter_status'] ?? null;
-        $kolektibilitas = $this->normalizePipelineKolektibilitas($b['kolektibilitas'] ?? $b['kolek'] ?? ['L']);
+        $kolektibilitas = $this->normalizePipelineKolektibilitas($b['kolektibilitas'] ?? $b['kolek'] ?? null);
         
         $page    = $b['page'] ?? 1;
         $limit   = $b['limit'] ?? 10;

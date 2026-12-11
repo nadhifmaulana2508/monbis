@@ -1904,6 +1904,7 @@
 
     function renderBranchYtdDetail(metric, items) {
         const rows = getBranchYtdMetricSeries(metric, items);
+        const displayRows = [...rows].reverse();
         const box = document.getElementById(`dist_${metric}_table`);
         const totalBox = document.getElementById(`total_dist_${metric}`);
         const latest = rows[rows.length - 1] || null;
@@ -1922,7 +1923,7 @@
             <table>
                 <thead><tr><th>Bulan</th><th>${metric === 'aset' ? 'Posisi' : 'Nominal Bulanan'}</th><th>Perubahan</th></tr></thead>
                 <tbody>
-                    ${rows.map(item => `
+                    ${displayRows.map(item => `
                         <tr>
                             <td>
                                 ${TV_MONTH_LABELS[Math.max(0, Number(item.bulan || 1) - 1)] || '-'}

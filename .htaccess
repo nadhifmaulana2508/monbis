@@ -12,6 +12,9 @@ RewriteRule ^LocalValetDriver\.php$ - [F,END,NC]
 RewriteRule ^v2-react/(.*\.(?:js|css|svg|ico|png|jpg|jpeg|webp|woff2?|ttf|txt|json))$ v2-react/$1 [END,NC]
 RewriteRule ^v2-react(?:/(.*))?$ index.php?url=v2-react/$1 [QSA,L]
 
+# React TV has its own build; keep its assets separate from the V2 bundle.
+RewriteRule ^tv-react/(.*\.(?:js|css|svg|ico|png|jpg|jpeg|webp|woff2?|ttf|txt|json))$ tv-react/$1 [END,NC]
+
 # Route root KPI through PHP auth guard; existing files under /kpi (assets) remain static.
 RewriteRule ^kpi/?$ index.php?url=kpi [QSA,L]
 

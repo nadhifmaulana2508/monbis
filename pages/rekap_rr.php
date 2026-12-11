@@ -4,7 +4,6 @@ mb_ui_assets('.');
 $rrPermissions = $rbacInitialAccess['permissions']['page:rekap_rr'] ?? [];
 $canExportRr = !empty($rrPermissions['can_export']);
 $canExportRrDetail = !empty($rrPermissions['can_export_detail']);
-$canViewRrSavings = !empty($rrPermissions['can_view_savings']);
 ?>
 <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
@@ -1120,6 +1119,182 @@ $canViewRrSavings = !empty($rrPermissions['can_view_savings']);
       z-index:3 !important;
     }
   }
+
+  :root {
+    --rr-ui-surface:#ffffff;
+    --rr-ui-surface-soft:#f8fafc;
+    --rr-ui-surface-muted:#f4f4f5;
+    --rr-ui-text:#1f2937;
+    --rr-ui-muted:#64748b;
+    --rr-ui-border:#d4d4d8;
+    --rr-ui-line:#e2e8f0;
+    --rr-ui-head:#f4f4f5;
+    --rr-ui-head-text:#52525b;
+    --rr-ui-total:#f4f4f5;
+    --rr-ui-row-even:#f8fafc;
+    --rr-ui-row-hover:#f1f5f9;
+    --rr-ui-skeleton:#dbe3ee;
+  }
+  :root[data-monbis-theme="dark"] {
+    --rr-ui-surface:#111827;
+    --rr-ui-surface-soft:#0f172a;
+    --rr-ui-surface-muted:#1f2937;
+    --rr-ui-text:#e2e8f0;
+    --rr-ui-muted:#94a3b8;
+    --rr-ui-border:#475569;
+    --rr-ui-line:#334155;
+    --rr-ui-head:#1f2937;
+    --rr-ui-head-text:#e2e8f0;
+    --rr-ui-total:#1b2638;
+    --rr-ui-row-even:#172033;
+    --rr-ui-row-hover:#1e293b;
+    --rr-ui-skeleton:#334155;
+  }
+
+  #reportRrPage { background:var(--rr-ui-surface-soft) !important; color:var(--rr-ui-text); color-scheme:light; }
+  :root[data-monbis-theme="dark"] #reportRrPage,
+  :root[data-monbis-theme="dark"] #modalDetailRR { color-scheme:dark; }
+  #reportRrPage .mb-report-card,
+  #reportRrPage #rrTableWrap,
+  #reportRrPage .mb-table-region {
+    background:var(--rr-ui-surface) !important;
+    color:var(--rr-ui-text) !important;
+    border-color:var(--rr-ui-line) !important;
+  }
+  #reportRrPage #tabelRR,
+  #modalDetailRR .rr-detail-table {
+    background:var(--rr-ui-surface) !important;
+    color:var(--rr-ui-text) !important;
+    border-color:var(--rr-ui-line) !important;
+  }
+  #reportRrPage #tabelRR thead th {
+    background:var(--rr-ui-head) !important;
+    color:var(--rr-ui-head-text) !important;
+    border-color:var(--rr-ui-border) !important;
+    box-shadow:inset 0 -1px 0 var(--rr-ui-border) !important;
+  }
+  #reportRrPage #tabelRR thead tr.rr-row-tot th {
+    background:var(--rr-ui-total) !important;
+    color:var(--rr-ui-text) !important;
+    border-color:var(--rr-ui-border) !important;
+  }
+  #reportRrPage #tabelRR tbody#bodyRekap td,
+  #reportRrPage #tabelRR tbody#bodyRekap td.sticky-left-1,
+  #reportRrPage #tabelRR tbody#bodyRekap td.sticky-left-2 {
+    background:var(--rr-ui-surface) !important;
+    color:var(--rr-ui-text) !important;
+    border-color:var(--rr-ui-line) !important;
+  }
+  #reportRrPage #tabelRR tbody#bodyRekap tr:nth-child(even) td,
+  #reportRrPage #tabelRR tbody#bodyRekap tr:nth-child(even) td.sticky-left-1,
+  #reportRrPage #tabelRR tbody#bodyRekap tr:nth-child(even) td.sticky-left-2 { background:var(--rr-ui-row-even) !important; }
+  #reportRrPage #tabelRR tbody#bodyRekap tr:hover td,
+  #reportRrPage #tabelRR tbody#bodyRekap tr:hover td.sticky-left-1,
+  #reportRrPage #tabelRR tbody#bodyRekap tr:hover td.sticky-left-2 { background:var(--rr-ui-row-hover) !important; }
+  #reportRrPage #bodyRekap .text-red-500,
+  #modalDetailRR #bodyModalRR .text-red-500 { color:#dc2626 !important; }
+  :root[data-monbis-theme="dark"] #reportRrPage #bodyRekap .text-red-500,
+  :root[data-monbis-theme="dark"] #modalDetailRR #bodyModalRR .text-red-500 { color:#f87171 !important; }
+
+  #modalDetailRR .rr-modal-component-card {
+    background:var(--rr-ui-surface) !important;
+    color:var(--rr-ui-text) !important;
+    border-color:var(--rr-ui-line) !important;
+  }
+  #modalDetailRR .mb-detail-header,
+  #modalDetailRR .rr-detail-summary-wrap,
+  #modalDetailRR .mb-detail-footer {
+    background:var(--rr-ui-surface-soft) !important;
+    color:var(--rr-ui-text) !important;
+    border-color:var(--rr-ui-line) !important;
+  }
+  #modalDetailRR .mb-modal__title,
+  #modalDetailRR .rr-detail-summary-title,
+  #modalDetailRR .rr-detail-summary-card .value { color:var(--rr-ui-text) !important; }
+  #modalDetailRR .mb-modal__subtitle,
+  #modalDetailRR .rr-detail-summary-scope,
+  #modalDetailRR .rr-detail-summary-card .label { color:var(--rr-ui-muted) !important; }
+  #modalDetailRR .rr-detail-summary-card {
+    background:var(--rr-ui-surface) !important;
+    border-color:var(--rr-ui-line) !important;
+  }
+  #modalDetailRR .rr-detail-table-region {
+    position:relative;
+    background:var(--rr-ui-surface-soft) !important;
+  }
+  #modalDetailRR .rr-detail-table thead th {
+    background:var(--rr-ui-head) !important;
+    color:var(--rr-ui-head-text) !important;
+    border-color:var(--rr-ui-border) !important;
+    box-shadow:inset 0 -1px 0 var(--rr-ui-border) !important;
+  }
+  #modalDetailRR .rr-detail-table tbody#bodyModalRR td,
+  #modalDetailRR .rr-detail-table tbody#bodyModalRR td.mod-td-rekening,
+  #modalDetailRR .rr-detail-table tbody#bodyModalRR td.mod-td-nasabah {
+    background:var(--rr-ui-surface) !important;
+    color:var(--rr-ui-text) !important;
+    border-color:var(--rr-ui-line) !important;
+  }
+  #modalDetailRR .rr-detail-table tbody#bodyModalRR tr:nth-child(even) td,
+  #modalDetailRR .rr-detail-table tbody#bodyModalRR tr:nth-child(even) td.mod-td-rekening,
+  #modalDetailRR .rr-detail-table tbody#bodyModalRR tr:nth-child(even) td.mod-td-nasabah { background:var(--rr-ui-row-even) !important; }
+  #modalDetailRR .rr-detail-table tbody#bodyModalRR tr:hover td,
+  #modalDetailRR .rr-detail-table tbody#bodyModalRR tr:hover td.mod-td-rekening,
+  #modalDetailRR .rr-detail-table tbody#bodyModalRR tr:hover td.mod-td-nasabah { background:var(--rr-ui-row-hover) !important; }
+  #modalDetailRR .rr-detail-page-info {
+    background:var(--rr-ui-surface-muted) !important;
+    color:var(--rr-ui-muted) !important;
+    border:1px solid var(--rr-ui-line);
+  }
+  #modalDetailRR .rr-detail-page-actions button {
+    background:var(--rr-ui-surface) !important;
+    color:var(--rr-ui-text) !important;
+    border-color:var(--rr-ui-border) !important;
+  }
+  #modalDetailRR .rr-detail-page-actions button:hover:not(:disabled) {
+    background:var(--rr-ui-row-hover) !important;
+    border-color:#60a5fa !important;
+  }
+  #modalDetailRR .mb-field-control,
+  #reportRrHeader .mb-field-control {
+    background:var(--rr-ui-surface) !important;
+    color:var(--rr-ui-text) !important;
+    border-color:var(--rr-ui-border) !important;
+  }
+  #modalDetailRR .mb-field-control::placeholder { color:var(--rr-ui-muted) !important; }
+
+  #loadingRekap.rr-loading-skeleton:not(.is-hidden):not(.hidden),
+  #loadingModalRR.rr-loading-skeleton:not(.is-hidden):not(.hidden) {
+    display:block !important;
+    overflow:auto;
+    padding:12px;
+    background:color-mix(in srgb, var(--rr-ui-surface) 94%, transparent) !important;
+    color:var(--rr-ui-text) !important;
+    backdrop-filter:blur(2px);
+  }
+  .rr-loading-skeleton__table { width:100%; min-width:100%; }
+  .rr-loading-skeleton__row {
+    display:grid;
+    grid-template-columns:repeat(var(--rr-skeleton-columns, 10), minmax(64px, 1fr));
+    min-width:max-content;
+    min-height:44px;
+    border-bottom:1px solid var(--rr-ui-line);
+  }
+  .rr-loading-skeleton--detail .rr-loading-skeleton__row { grid-template-columns:repeat(var(--rr-skeleton-columns, 16), minmax(72px, 1fr)); }
+  .rr-loading-skeleton__row--head { min-height:34px; background:var(--rr-ui-head); border-bottom:2px solid var(--rr-ui-border); }
+  .rr-loading-skeleton__cell { display:flex; flex-direction:column; justify-content:center; gap:6px; min-width:0; padding:6px 8px; border-right:1px solid var(--rr-ui-line); }
+  .rr-loading-skeleton__line { display:block; height:8px; max-width:100%; border-radius:999px; background:var(--rr-ui-skeleton); animation:rrSkeletonPulse 1.25s ease-in-out infinite; }
+  .rr-loading-skeleton__row--head .rr-loading-skeleton__line { height:7px; }
+  @keyframes rrSkeletonPulse { 50% { opacity:.42; } }
+  @media (max-width:767px) {
+    #loadingRekap.rr-loading-skeleton,
+    #loadingModalRR.rr-loading-skeleton { padding:7px; }
+    .rr-loading-skeleton--main .rr-loading-skeleton__row { grid-template-columns:repeat(var(--rr-skeleton-columns, 10), minmax(54px, 1fr)); }
+    .rr-loading-skeleton--detail .rr-loading-skeleton__row { grid-template-columns:repeat(var(--rr-skeleton-columns, 16), minmax(66px, 1fr)); }
+    .rr-loading-skeleton__row { min-height:36px; }
+    .rr-loading-skeleton__cell { padding:5px 4px; gap:4px; }
+  }
+  @media (prefers-reduced-motion:reduce) { .rr-loading-skeleton__line { animation:none; } }
 </style>
 
 <?php
@@ -1456,10 +1631,6 @@ mb_render_info_modal([
               <div id="rrSummaryLabel4" class="label">Tunggakan</div>
               <div id="rrSummaryValue4" class="value">0</div>
             </div>
-            <div id="rrSummaryCard5" class="rr-detail-summary-card">
-              <div id="rrSummaryLabel5" class="label">Tabungan</div>
-              <div id="rrSummaryValue5" class="value">0</div>
-            </div>
           </div>
         </div>
 
@@ -1500,13 +1671,9 @@ $rrDetailSummaryHtml = <<<'HTML'
         <div class="rr-detail-summary-card is-green"><div id="rrSummaryLabel2" class="label">Bayar</div><div id="rrSummaryValue2" class="value">0</div></div>
         <div class="rr-detail-summary-card is-blue"><div id="rrSummaryLabel3" class="label">Actual</div><div id="rrSummaryValue3" class="value">0</div></div>
         <div class="rr-detail-summary-card is-red"><div id="rrSummaryLabel4" class="label">Tunggakan</div><div id="rrSummaryValue4" class="value">0</div></div>
-        <div id="rrSummaryCard5" class="rr-detail-summary-card"><div id="rrSummaryLabel5" class="label">Tabungan</div><div id="rrSummaryValue5" class="value">0</div></div>
       </div>
     </div>
 HTML;
-if (!$canViewRrSavings) {
-    $rrDetailSummaryHtml = str_replace('id="rrSummaryCard5" class="rr-detail-summary-card"', 'id="rrSummaryCard5" class="rr-detail-summary-card hidden"', $rrDetailSummaryHtml);
-}
 $rrDetailContentHtml = <<<'HTML'
     <div class="mb-detail-content rr-detail-table-region">
       <div id="loadingModalRR" class="mb-loading is-hidden"><span class="mb-spinner"></span><span>Memuat Detail...</span></div>
@@ -1537,6 +1704,7 @@ mb_render_detail_modal([
     'subtitle' => '...',
     'icon' => mb_svg('chart'),
     'search_near_close' => true,
+    'actions_near_close' => true,
     'collapsible_filters' => true,
     'search' => ['id' => 'search_nasabah', 'placeholder' => 'Cari nama / rekening...'],
     'filters' => [
@@ -1562,7 +1730,6 @@ mb_render_detail_modal([
   const API_RBAC_URL = './api/rbac/';
   const CAN_EXPORT_RR = <?= json_encode($canExportRr) ?>;
   const CAN_EXPORT_RR_DETAIL = <?= json_encode($canExportRrDetail) ?>;
-  const CAN_VIEW_RR_SAVINGS = <?= json_encode($canViewRrSavings) ?>;
   const API_DATE = './api/date/';
   const API_KODE_URL = './api/kode/'; 
   const RR_KORWIL = [
@@ -1602,6 +1769,34 @@ mb_render_detail_modal([
       if (col !== currentCol) return '<span class="opacity-30 text-[8px] md:text-[10px] ml-1.5 font-sans">↕</span>';
       return asc ? '<span class="text-blue-600 ml-1.5 text-[10px] md:text-[11px] font-sans">▲</span>' : '<span class="text-blue-600 ml-1.5 text-[10px] md:text-[11px] font-sans">▼</span>';
   };
+
+  function renderRRSkeleton(containerId, columns, variant = 'main') {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+
+      const columnCount = Math.max(1, Math.min(24, Number.parseInt(columns, 10) || 10));
+      const widths = [42, 68, 79, 54, 73, 61, 86];
+      const makeCells = (rowIndex, isHeader = false) => Array.from({ length: columnCount }, (_, columnIndex) => {
+          const width = widths[(rowIndex * 3 + columnIndex) % widths.length];
+          return `<div class="rr-loading-skeleton__cell"><span class="rr-loading-skeleton__line" style="width:${width}%"></span>${isHeader ? '' : '<span class="rr-loading-skeleton__line" style="width:38%"></span>'}</div>`;
+      }).join('');
+      const rowCount = variant === 'main' ? 7 : 6;
+      const rows = Array.from({ length: rowCount }, (_, index) =>
+          `<div class="rr-loading-skeleton__row">${makeCells(index)}</div>`
+      ).join('');
+
+      container.classList.remove('rr-loading-skeleton--main', 'rr-loading-skeleton--detail');
+      container.classList.add('rr-loading-skeleton', `rr-loading-skeleton--${variant}`);
+      container.setAttribute('role', 'status');
+      container.setAttribute('aria-live', 'polite');
+      container.setAttribute('aria-busy', 'true');
+      container.setAttribute('aria-label', variant === 'main' ? 'Memuat rekap Repayment Rate' : 'Memuat detail debitur');
+      container.innerHTML = `<div class="rr-loading-skeleton__table" style="--rr-skeleton-columns:${columnCount}" aria-hidden="true"><div class="rr-loading-skeleton__row rr-loading-skeleton__row--head">${makeCells(0, true)}</div>${rows}</div>`;
+  }
+
+  function finishRRSkeleton(containerId) {
+      document.getElementById(containerId)?.setAttribute('aria-busy', 'false');
+  }
 
   // 🔥 FUNGSI TOGGLE FILTER UTAMA HP 🔥
   function toggleMainFilter() {
@@ -2164,15 +2359,16 @@ mb_render_detail_modal([
   async function fetchRekap() {
       const l = document.getElementById('loadingRekap');
       const tb = document.getElementById('bodyRekap');
+      const colSpan = userKodeGlobal === '000' ? 11 : 10;
       
       if(abortRekap) abortRekap.abort();
       abortRekap = new AbortController();
 
+      renderRRSkeleton('loadingRekap', colSpan, 'main');
       if (window.MonbisUI?.showLoading) window.MonbisUI.showLoading('loadingRekap', true);
       else l.classList.remove('hidden', 'is-hidden');
       
-      const colSpan = userKodeGlobal === '000' ? 11 : 10;
-      tb.innerHTML = `<tr><td colspan="${colSpan}" class="text-center py-20 text-slate-400 italic text-xs md:text-base">Sedang mengambil data...</td></tr>`;
+      tb.innerHTML = '';
       
       rekapDataCache = [];
       rekapGtCache = null;
@@ -2228,6 +2424,7 @@ mb_render_detail_modal([
               tb.innerHTML = `<tr><td colspan="${colSpan}" class="text-center py-16 text-red-500 font-bold uppercase tracking-widest text-[10px] md:text-sm">Error: ${e.message}</td></tr>`;
           }
       } finally {
+          finishRRSkeleton('loadingRekap');
           if (window.MonbisUI?.showLoading) window.MonbisUI.showLoading('loadingRekap', false);
           else l.classList.add('hidden', 'is-hidden');
       }
@@ -2404,11 +2601,6 @@ mb_render_detail_modal([
       if (valueEl) valueEl.textContent = value;
   }
 
-  function setRRDetailSummaryCardVisible(index, visible) {
-      const card = document.getElementById(`rrSummaryCard${index}`);
-      if (card) card.style.display = visible ? '' : 'none';
-  }
-
   function renderRRDetailSummary(rows = [], totalRecords = 0, summary = null, page = 1) {
       const list = Array.isArray(rows) ? rows : [];
       const hasServerSummary = !!(summary && typeof summary === 'object' && Object.keys(summary).length);
@@ -2427,16 +2619,13 @@ mb_render_detail_modal([
           setRRDetailSummaryCard(2,'OS M-1',fmt(osM1));
           setRRDetailSummaryCard(3,'Plafond Baru',fmt(plafonBaru));
           setRRDetailSummaryCard(4,'Refinancing',fmt(refinancing));
-          setRRDetailSummaryCardVisible(5, false);
       } else {
           const bayarPage = list.reduce((a,r) => a + Number(r.trx_bulan_ini || 0), 0);
           const actualPage = list.reduce((a,r) => a + Number(r.os_curr || 0), 0);
           const tunggakanPage = list.reduce((a,r) => a + Number(r.totung || 0), 0);
-          const tabunganPage = list.reduce((a,r) => a + Number(r.tabungan || 0), 0);
           const bayar = hasServerSummary ? rrSummaryNumber(summary,['trx_bulan_ini','total_trx_bulan_ini','total_bayar','bayar'],bayarPage) : bayarPage;
           const actual = hasServerSummary ? rrSummaryNumber(summary,['os_curr','total_os_curr','actual','total_actual'],actualPage) : actualPage;
           const tunggakan = hasServerSummary ? rrSummaryNumber(summary,['totung','total_totung','total_tunggakan','tunggakan'],tunggakanPage) : tunggakanPage;
-          const tabungan = hasServerSummary ? rrSummaryNumber(summary,['tabungan','total_tabungan','saldo_tabungan'],tabunganPage) : tabunganPage;
           if (title) title.textContent = currentDetailParams.status === 'MIGRASI'
               ? 'Ringkasan Migrasi RR'
               : 'Ringkasan Detail RR';
@@ -2444,8 +2633,6 @@ mb_render_detail_modal([
           setRRDetailSummaryCard(2,'Total Bayar',fmt(bayar));
           setRRDetailSummaryCard(3,'Actual',fmt(actual));
           setRRDetailSummaryCard(4,'Tunggakan',fmt(tunggakan));
-          setRRDetailSummaryCard(5,'Tabungan',fmt(tabungan));
-          setRRDetailSummaryCardVisible(5, CAN_VIEW_RR_SAVINGS);
       }
 
       if (scope) scope.textContent = hasServerSummary ? 'Total sesuai filter aktif' : `Nominal halaman ${page} • debitur seluruh filter`;
@@ -2453,14 +2640,6 @@ mb_render_detail_modal([
 
   function renderModalHeaderRR() {
       const mHead = document.getElementById('headModalRR');
-      const obligationHeaders = `
-        <th class="px-2 md:px-3 border-b border-r border-slate-300 text-right">KEWAJIBAN POKOK</th>
-        <th class="px-2 md:px-3 border-b border-r border-slate-300 text-right">KEWAJIBAN BUNGA</th>
-        <th class="px-2 md:px-3 border-b border-r border-slate-300 text-right">KEWAJIBAN ANGSURAN</th>
-        <th class="px-2 md:px-3 border-b border-r border-slate-300 text-center">STATUS TABUNGAN</th>`;
-      const savingsHeader = CAN_VIEW_RR_SAVINGS
-        ? `<th class="px-2 md:px-4 bg-cyan-50 text-cyan-700 border-b border-r border-cyan-100 w-[90px] md:w-[130px] text-right cursor-pointer hover:bg-cyan-100 transition select-none" onclick="sortDetailRR('tabungan', 'number')"><div class="flex items-center justify-end">SALDO TABUNGAN ${getSortIcon('tabungan', sortDetailCol, sortDetailAsc)}</div></th>`
-        : '';
       
       if (currentMode === 'NORMAL') {
           mHead.innerHTML = `
@@ -2507,8 +2686,7 @@ mb_render_detail_modal([
                   <th class="px-2 md:px-4 bg-red-50 text-red-700 border-b border-r border-red-200 w-[90px] md:w-[130px] text-right cursor-pointer hover:bg-red-100 transition select-none" onclick="sortDetailRR('totung', 'number')">
                       <div class="flex items-center justify-end">TUNGGAKAN ${getSortIcon('totung', sortDetailCol, sortDetailAsc)}</div>
                   </th>
-                  ${obligationHeaders}
-                  ${savingsHeader}
+                  <th class="px-2 md:px-3 border-b border-r border-slate-300 w-[110px] md:w-[130px] text-center">STATUS TABUNGAN</th>
                   <th class="px-2 md:px-3 border-b border-r border-slate-300 w-[50px] md:w-[70px] text-center cursor-pointer hover:bg-slate-200 transition select-none" onclick="sortDetailRR('dpd_curr', 'number')">
                       <div class="flex items-center justify-center">DPD ${getSortIcon('dpd_curr', sortDetailCol, sortDetailAsc)}</div>
                   </th>
@@ -2600,9 +2778,6 @@ mb_render_detail_modal([
       // Tampilkan modal langsung. Jangan menunggu dropdown Kankas/AO selesai,
       // supaya detail tidak terasa "tidak muncul" saat endpoint kode lambat.
       window.MonbisUI?.openModal?.('modalDetailRR');
-      if (window.MonbisUI?.showLoading) window.MonbisUI.showLoading('loadingModalRR', true);
-      else loading?.classList.remove('hidden', 'is-hidden');
-      if (body) body.innerHTML = `<tr><td colspan="17" class="py-20 text-center text-slate-400 font-bold">Menyiapkan detail...</td></tr>`;
 
       const titleArea = namaArea ? ` - ${namaArea}` : '';
       const title = document.getElementById('modalTitleRR');
@@ -2641,6 +2816,11 @@ mb_render_detail_modal([
       sortDetailAsc = true;
       renderModalHeaderRR();
       renderRRDetailSummary([], 0, null, 1);
+      const detailColumns = document.getElementById('headModalRR')?.querySelectorAll('th').length || 21;
+      renderRRSkeleton('loadingModalRR', detailColumns, 'detail');
+      if (window.MonbisUI?.showLoading) window.MonbisUI.showLoading('loadingModalRR', true);
+      else loading?.classList.remove('hidden', 'is-hidden');
+      if (body) body.innerHTML = '';
 
       // Dropdown hanya fasilitas filter. Kalau endpoint dropdown gagal,
       // data detail utama tetap harus bisa dimuat.
@@ -2678,9 +2858,6 @@ mb_render_detail_modal([
       const korwil = selectedArea.startsWith('KOR-') ? selectedArea.replace('KOR-', '') : null;
 
       window.MonbisUI?.openModal?.('modalDetailRR');
-      if (window.MonbisUI?.showLoading) window.MonbisUI.showLoading('loadingModalRR', true);
-      else loading?.classList.remove('hidden', 'is-hidden');
-      if (body) body.innerHTML = `<tr><td colspan="10" class="py-20 text-center text-slate-400 font-bold">Menyiapkan detail pelunasan...</td></tr>`;
 
       document.getElementById('modalTitleRR').textContent = `Detail Pelunasan (Tgl ${tgl})`;
       document.getElementById('modalSubTitleRR').textContent = `Cek Refinancing vs Prospek`;
@@ -2704,6 +2881,11 @@ mb_render_detail_modal([
       sortDetailAsc = true;
       renderModalHeaderRR();
       renderRRDetailSummary([], 0, null, 1);
+      const detailColumns = document.getElementById('headModalRR')?.querySelectorAll('th').length || 10;
+      renderRRSkeleton('loadingModalRR', detailColumns, 'detail');
+      if (window.MonbisUI?.showLoading) window.MonbisUI.showLoading('loadingModalRR', true);
+      else loading?.classList.remove('hidden', 'is-hidden');
+      if (body) body.innerHTML = '';
 
       await Promise.allSettled([
           loadKankasModalDropdown(branch),
@@ -2755,8 +2937,11 @@ mb_render_detail_modal([
       activeDetailAbortController = controller;
       let requestTimeout = null;
 
-      l?.classList.remove('hidden', 'is-hidden');
-      tb.innerHTML = `<tr><td colspan="17" class="py-20 text-center text-slate-400 font-bold">Memuat detail...</td></tr>`;
+      const detailColumns = document.getElementById('headModalRR')?.querySelectorAll('th').length || (currentMode === 'NORMAL' ? 21 : 10);
+      renderRRSkeleton('loadingModalRR', detailColumns, 'detail');
+      if (window.MonbisUI?.showLoading) window.MonbisUI.showLoading('loadingModalRR', true);
+      else l?.classList.remove('hidden', 'is-hidden');
+      tb.innerHTML = '';
 
       try {
           const kankasModal = document.getElementById('opt_kankas_modal');
@@ -2831,6 +3016,7 @@ mb_render_detail_modal([
           if (requestTimeout) window.clearTimeout(requestTimeout);
           if (requestId === detailPageRequestId) {
               activeDetailAbortController = null;
+              finishRRSkeleton('loadingModalRR');
               l?.classList.add('hidden', 'is-hidden');
           }
       }
@@ -2861,14 +3047,7 @@ mb_render_detail_modal([
               else if(r.status_ket==='MENUNGGAK') badge = `<span class="inline-flex items-center px-1.5 md:px-2.5 py-0.5 md:py-1 rounded text-[9px] md:text-xs font-bold bg-red-100 text-red-700 border border-red-200">MENUNGGAK</span>`;
               
               const paymentBadge = getPaymentBadgeRR(r);
-              const obligationCells = `
-                <td class="px-2 md:px-3 py-1.5 md:py-2 border-r border-slate-100 text-right font-medium text-slate-600 text-[9.5px] md:text-sm">${fmt(r.kewajiban_angsuran_pokok)}</td>
-                <td class="px-2 md:px-3 py-1.5 md:py-2 border-r border-slate-100 text-right font-medium text-slate-600 text-[9.5px] md:text-sm">${fmt(r.kewajiban_angsuran_bunga)}</td>
-                <td class="px-2 md:px-3 py-1.5 md:py-2 border-r border-slate-100 text-right font-bold text-slate-700 text-[9.5px] md:text-sm">${fmt(r.kewajiban_angsuran)}</td>
-                <td class="px-2 md:px-3 py-1.5 md:py-2 border-r border-slate-100 text-center text-[9px] md:text-xs">${attrRR(r.status_tabungan || 'Data tabungan tidak tersedia')}</td>`;
-              const savingsCell = CAN_VIEW_RR_SAVINGS
-                ? `<td class="px-2 md:px-4 py-1.5 md:py-2 border-r border-cyan-100 text-right font-bold text-cyan-700 bg-cyan-50/30 text-[9.5px] md:text-sm">${fmt(r.tabungan)}</td>`
-                : '';
+              const savingsStatusCell = `<td class="px-2 md:px-3 py-1.5 md:py-2 border-r border-slate-100 text-center text-[9px] md:text-xs">${attrRR(r.status_tabungan || 'Data tabungan tidak tersedia')}</td>`;
 
               // 🔥 ALAMAT FULL TANPA HARDCODE 25 CHAR 🔥
               const alamatLengkap = r.alamat || '-';
@@ -2891,8 +3070,7 @@ mb_render_detail_modal([
                     <td class="px-2 md:px-4 py-1.5 md:py-2 border-r border-blue-100 text-right font-bold text-blue-700 bg-blue-50/30 text-[9.5px] md:text-sm">${fmt(r.os_m1)}</td>
                     <td class="px-2 md:px-4 py-1.5 md:py-2 border-r border-green-100 text-right font-bold text-green-700 bg-green-50/30 text-[9.5px] md:text-sm">${fmt(r.os_curr)}</td>
                     <td class="px-2 md:px-4 py-1.5 md:py-2 border-r border-red-100 text-right font-bold text-red-600 bg-red-50/30 text-[9.5px] md:text-sm">${fmt(r.totung)}</td>
-                    ${obligationCells}
-                    ${savingsCell}
+                    ${savingsStatusCell}
                     <td class="px-2 md:px-3 py-1.5 md:py-2 border-r border-slate-100 text-center font-bold text-slate-700 text-[9.5px] md:text-sm">${r.dpd_curr}</td>
                     <td class="px-2 md:px-4 py-1.5 md:py-2 text-center">${badge}</td>
                 </tr>`;
@@ -2987,10 +3165,8 @@ mb_render_detail_modal([
                const headers = [
                   'KODE KANTOR', 'NO REKENING', 'NAMA NASABAH', 'ALAMAT', 'NO HP', 'KANKAS',
                   'NAMA AO', 'TGL REALISASI', 'TGL JT', 'STATUS PEMBAYARAN', 'ANGSURAN',
-                  'TGL BAYAR', 'PLAFOND', 'TARGET (M-1)', 'ACTUAL (CURR)', 'TOT TUNGGAKAN',
-                   'KEWAJIBAN POKOK', 'KEWAJIBAN BUNGA', 'KEWAJIBAN ANGSURAN', 'STATUS TABUNGAN'
+                  'TGL BAYAR', 'PLAFOND', 'TARGET (M-1)', 'ACTUAL (CURR)', 'TOT TUNGGAKAN', 'STATUS TABUNGAN'
                ];
-               if (CAN_VIEW_RR_SAVINGS) headers.push('SALDO TABUNGAN');
                headers.push('DPD', 'STATUS TAGIH');
                rowsForExcel.push(headers);
               rows.forEach(r => {
@@ -3000,11 +3176,8 @@ mb_render_detail_modal([
                       rrExcelText(r.kankas), rrExcelText(r.nama_ao), rrExcelText(r.tgl_realisasi), rrExcelText(r.tgl_jatuh_tempo), rrExcelText(r.status_pembayaran),
                       Math.round(Number(r.trx_bulan_ini) || 0), getTglBayarRR(r),
                       Math.round(Number(r.jml_pinjaman) || 0), Math.round(Number(r.os_m1) || 0),
-                       Math.round(Number(r.os_curr) || 0), Math.round(Number(r.totung) || 0),
-                       Math.round(Number(r.kewajiban_angsuran_pokok) || 0), Math.round(Number(r.kewajiban_angsuran_bunga) || 0),
-                       Math.round(Number(r.kewajiban_angsuran) || 0), rrExcelText(r.status_tabungan || 'Data tabungan tidak tersedia')
+                       Math.round(Number(r.os_curr) || 0), Math.round(Number(r.totung) || 0), rrExcelText(r.status_tabungan || 'Data tabungan tidak tersedia')
                    ];
-                   if (CAN_VIEW_RR_SAVINGS) row.push(Math.round(Number(r.tabungan) || 0));
                    row.push(Number(r.dpd_curr) || 0, rrExcelText(r.status_ket));
                    rowsForExcel.push(row);
               });

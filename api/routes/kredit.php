@@ -14,20 +14,22 @@ $method = $_SERVER['REQUEST_METHOD'];
 $input = json_decode(file_get_contents("php://input"), true);
 
 $canViewMobSavings = false;
+$canExportMobDetail = false;
 if (in_array($input['type'] ?? '', ['mob_vintage', 'detail_mob_debitur'], true)) {
     $user = rbacRequireUser($pdo);
-    $mobPermissions = rbacEffectivePermissions($pdo, $user)['permissions']['page:migrasi_kolek'] ?? [];
+    $mobPermissions = rbacEffectivePermissions($pdo, $user)['permissions']['page:mob'] ?? [];
     if (empty($mobPermissions['can_view'])) {
-        sendResponse(403, 'Anda tidak memiliki akses ke menu Migrasi Kolek.');
+        sendResponse(403, 'Anda tidak memiliki akses ke menu MOB.');
     }
     $canViewMobSavings = !empty($mobPermissions['can_view_savings']);
+    $canExportMobDetail = !empty($mobPermissions['can_export_detail']);
     if (($input['export_action'] ?? '') === 'detail' && empty($mobPermissions['can_export_detail'])) {
-        sendResponse(403, 'Anda tidak memiliki izin untuk mengekspor detail Migrasi Kolek.');
+        sendResponse(403, 'Anda tidak memiliki izin untuk mengekspor detail MOB.');
     }
     if (($input['type'] ?? '') === 'detail_mob_debitur'
         && (int)($input['limit'] ?? 10) > 500
         && empty($mobPermissions['can_export_detail'])) {
-        sendResponse(403, 'Unduh detail Migrasi Kolek tidak diizinkan.');
+        sendResponse(403, 'Unduh detail MOB tidak diizinkan.');
     }
 }
 
@@ -49,9 +51,9 @@ switch ($method) {
         } elseif ($input['type'] === 'detail kelolaan ao be') {
             $controller->getDetailKelolaanAoBe($input);
         } elseif ($input['type'] === 'mob_vintage') {
-            $controller->getRekapMob6Bulan($input);
+            $controller->getRekapMob6Bulan($input, $canViewMobSavings, $canExportMobDetail);
         } elseif ($input['type'] === 'detail_mob_debitur') {
-            $controller->getDetailMobDebitur($input, $canViewMobSavings);
+            $controller->getDetailMobDebitur($input, $canViewMobSavings, $canExportMobDetail);
         } elseif ($input['type'] === 'Migrasi Kolek') {
             $controller->getMigrasiKolek($input);
         } elseif ($input['type'] === 'kolektibilitas') {

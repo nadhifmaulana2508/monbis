@@ -1,4 +1,4 @@
-<div id="mobHeaderCard" class="relative z-20 flex-none mb-3 md:mb-4 w-full bg-white p-2.5 md:p-3 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between gap-3 shrink-0">
+<div id="mobHeaderCard" class="relative z-20 flex-none w-full bg-white p-2.5 md:p-3 rounded-xl border border-slate-200 shadow-sm flex items-center justify-between gap-3 shrink-0">
     <div class="min-w-0 flex items-center gap-2 md:gap-3">
         <span class="flex h-8 w-8 md:h-9 md:w-9 items-center justify-center rounded-lg bg-blue-600 text-white shadow-sm shrink-0" aria-hidden="true">
             <svg class="w-4 h-4 md:w-5 md:h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -36,7 +36,7 @@
         </button>
         <div id="mobExportMenu" class="hidden absolute right-0 top-full mt-2 w-36 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-2xl z-[80]">
             <button type="button" onclick="downloadMobExcelChoice('rekap')" class="w-full px-3 py-2 text-left text-[11px] font-extrabold text-slate-700 hover:bg-emerald-50 hover:text-emerald-700">Rekap</button>
-            <button type="button" onclick="downloadMobExcelChoice('nominatif')" class="w-full border-t border-slate-100 px-3 py-2 text-left text-[11px] font-extrabold text-slate-700 hover:bg-emerald-50 hover:text-emerald-700">Nominatif</button>
+            <button id="mobNominatifExport" type="button" onclick="downloadMobExcelChoice('nominatif')" class="hidden w-full border-t border-slate-100 px-3 py-2 text-left text-[11px] font-extrabold text-slate-700 hover:bg-emerald-50 hover:text-emerald-700" hidden>Nominatif</button>
         </div>
     </div>
 </div>

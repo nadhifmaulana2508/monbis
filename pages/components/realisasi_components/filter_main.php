@@ -7,7 +7,6 @@
         </span>
         <div class="min-w-0">
             <h1 class="truncate text-base font-black tracking-tight text-slate-900 md:text-xl">Realisasi Kredit &amp; Growth</h1>
-            <p class="mt-0.5 truncate text-[10px] font-semibold text-slate-500 md:text-xs">Perbandingan produksi, run off, saldo bank, dan pertumbuhan kredit</p>
         </div>
     </div>
 

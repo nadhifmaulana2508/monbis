@@ -339,9 +339,54 @@
     window.addEventListener('resize', syncViewportMode, {passive: true});
   };
 
+  const initFullscreenSidebar = () => {
+    const sidebar = document.getElementById('sidebar');
+    if (!sidebar) return;
+
+    const root = document.documentElement;
+    let hideTimer = 0;
+    const isFullscreen = () => Boolean(document.fullscreenElement || document.webkitFullscreenElement)
+      || (window.innerWidth >= BREAKPOINT && window.screen.height > 0 && window.innerHeight >= window.screen.height - 24);
+    const syncFullscreen = () => {
+      const active = window.innerWidth >= BREAKPOINT && isFullscreen();
+      root.classList.toggle('monbis-fullscreen-sidebar', active);
+      if (!active) {
+        window.clearTimeout(hideTimer);
+        root.classList.remove('monbis-fullscreen-sidebar-visible');
+      }
+    };
+    const onPointerMove = (event) => {
+      if (!root.classList.contains('monbis-fullscreen-sidebar')) return;
+      if (event.clientX <= 14) {
+        window.clearTimeout(hideTimer);
+        root.classList.add('monbis-fullscreen-sidebar-visible');
+        return;
+      }
+      if (!root.classList.contains('monbis-fullscreen-sidebar-visible')) return;
+
+      const rect = sidebar.getBoundingClientRect();
+      if (event.clientX <= rect.right + 8 && event.clientY >= rect.top && event.clientY <= rect.bottom) {
+        window.clearTimeout(hideTimer);
+        return;
+      }
+      window.clearTimeout(hideTimer);
+      hideTimer = window.setTimeout(() => root.classList.remove('monbis-fullscreen-sidebar-visible'), 800);
+    };
+
+    document.addEventListener('fullscreenchange', syncFullscreen);
+    document.addEventListener('webkitfullscreenchange', syncFullscreen);
+    document.addEventListener('pointermove', onPointerMove, {passive: true});
+    window.addEventListener('resize', syncFullscreen, {passive: true});
+    syncFullscreen();
+  };
+
   if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', initSidebar, {once: true});
+    document.addEventListener('DOMContentLoaded', () => {
+      initSidebar();
+      initFullscreenSidebar();
+    }, {once: true});
   } else {
     initSidebar();
+    initFullscreenSidebar();
   }
 })();
