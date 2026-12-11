@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type FormEvent } from "react"
 import {
   Check,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Eye,
@@ -89,6 +90,20 @@ const tvMonthLabels = ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agu", "
 
 type TvDisplayPageProps = { mode: TvMode }
 type TvAccess = "checking" | "pin" | "ready" | "error"
+type TvPicker = "office" | "screen-profile"
+
+const screenProfiles = [
+  { value: "auto", label: "Otomatis" },
+  { value: "tv_sd", label: "SD · 854 × 480" },
+  { value: "tv_nhd", label: "nHD · 640 × 360" },
+  { value: "tv_xga", label: "XGA · 1024 × 576" },
+  { value: "tv_hd", label: "HD · 1366 × 768" },
+  { value: "tv_fhd", label: "Full HD · 1920 × 1080" },
+  { value: "tv_qhd", label: "QHD · 2560 × 1440" },
+  { value: "tv_4k", label: "4K UHD · 3840 × 2160" },
+  { value: "tablet", label: "Tablet" },
+  { value: "mobile", label: "Mobile" },
+]
 
 function localDate() {
   const now = new Date()
@@ -171,6 +186,8 @@ function TvAccessCard({ mode, error, onRetry }: { mode: TvMode; error: string; o
 }
 
 export function TvDisplayPage({ mode }: TvDisplayPageProps) {
+  const [viewport, setViewport] = useState(() => ({ width: window.innerWidth || 1920, height: window.innerHeight || 1080 }))
+  const [fitScale, setFitScale] = useState(1)
   const [access, setAccess] = useState<TvAccess>(() => {
     if (mode !== "direksi") return "checking"
     const expiresAt = Number(readStorage("tv_kiosk_expires_at"))
@@ -193,6 +210,7 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
   const [filters, setFilters] = useState<TvFilters>({ closingDate: "", dailyDate: "", office: mode === "cabang" ? "001" : "konsolidasi" })
   const [draftFilters, setDraftFilters] = useState<TvFilters>(filters)
   const [showSettings, setShowSettings] = useState(false)
+  const [activePicker, setActivePicker] = useState<TvPicker | null>(null)
   const [posterVisible, setPosterVisible] = useState(() => mode === "direksi" && readStorage("tv_kiosk_authorized") === "true" && Number(readStorage("tv_kiosk_expires_at")) > Date.now())
   const [posterCycle, setPosterCycle] = useState(0)
   const [theme, setTheme] = useState<"dark" | "light">(() => readStorage("tv_theme_preference") === "dark" ? "dark" : "light")
@@ -215,7 +233,32 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
   const [fullScreenError, setFullScreenError] = useState("")
   const [controlsVisible, setControlsVisible] = useState(true)
   const [compactControlsHidden, setCompactControlsHidden] = useState(false)
+  const tvRootRef = useRef<HTMLElement>(null)
   const pinInputRef = useRef<HTMLInputElement>(null)
+  const autoScale = Math.min(viewport.width / 1920, viewport.height / 1080)
+  const displayScale = autoScale * (posterVisible ? 1 : fitScale) * (posterVisible ? 1 : zoom / 100)
+  const screenMaxWidth = screenProfile === "tablet" ? 1024 : screenProfile === "mobile" ? 430 : null
+  const displayWidth = screenMaxWidth ? Math.min(viewport.width / autoScale, screenMaxWidth / autoScale) : viewport.width / autoScale
+  const officeOptions = useMemo(() => {
+    if (mode === "cabang") {
+      const options = [
+        { value: branchScope?.branch || "001", label: officeLabel(branchScope?.branch || "001", offices) },
+        { value: branchScope?.korwil || "SEMARANG", label: officeLabel(branchScope?.korwil || "SEMARANG", offices) },
+      ]
+      return options.filter((option, index) => options.findIndex((item) => item.value === option.value) === index)
+    }
+
+    const options = [
+      { value: "konsolidasi", label: "Konsolidasi" },
+      { value: "000", label: "000 - Kantor Pusat" },
+      ...["SEMARANG", "SOLO", "BANYUMAS", "PEKALONGAN"].map((value) => ({ value, label: officeLabel(value, offices) })),
+      ...offices.filter((office) => String(office.kode_kantor) !== "000").map((office) => {
+        const value = String(office.kode_kantor).padStart(3, "0")
+        return { value, label: `${value} - ${office.nama_kantor || office.nama_cabang || "Kantor"}` }
+      }),
+    ]
+    return options.filter((option, index) => options.findIndex((item) => item.value === option.value) === index)
+  }, [branchScope, mode, offices])
   const showPoster = useCallback(() => {
     setPosterVisible(true)
     setPosterCycle((cycle) => cycle + 1)
@@ -227,7 +270,6 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
   }
 
   const selectedSlide = slides[currentSlide]
-  const screenMaxWidth = screenProfile === "tablet" ? 1024 : screenProfile === "mobile" ? 430 : 1920
   const stackedProfile = screenProfile === "tablet" || screenProfile === "mobile"
   const locationLabel = useMemo(() => branchScope && mode === "cabang"
     ? officeLabel(filters.office, offices)
@@ -362,6 +404,28 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
   }, [theme])
 
   useEffect(() => {
+    const updateViewport = () => setViewport({ width: window.innerWidth || 1920, height: window.innerHeight || 1080 })
+    window.addEventListener("resize", updateViewport, { passive: true })
+    window.addEventListener("orientationchange", updateViewport, { passive: true })
+    return () => {
+      window.removeEventListener("resize", updateViewport)
+      window.removeEventListener("orientationchange", updateViewport)
+    }
+  }, [])
+
+  useEffect(() => {
+    if (access !== "ready") return
+    const htmlOverflow = document.documentElement.style.overflow
+    const bodyOverflow = document.body.style.overflow
+    document.documentElement.style.overflow = "hidden"
+    document.body.style.overflow = "hidden"
+    return () => {
+      document.documentElement.style.overflow = htmlOverflow
+      document.body.style.overflow = bodyOverflow
+    }
+  }, [access])
+
+  useEffect(() => {
     if (access !== "ready" || paused || posterVisible) return
     const timer = window.setInterval(() => setCurrentSlide((index) => (index + 1) % slides.length), slideDurationSeconds * 1000)
     return () => window.clearInterval(timer)
@@ -403,6 +467,43 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
       })
     }
   }, [currentSlide, data, loading, screenProfile, textScale])
+
+  useLayoutEffect(() => {
+    const root = tvRootRef.current
+    if (!root) return
+    if (posterVisible) {
+      root.style.width = `${displayWidth}px`
+      root.style.height = `${viewport.height / autoScale}px`
+      root.style.transform = `translate(-50%, -50%) scale(${displayScale})`
+      return
+    }
+
+    root.style.width = `${displayWidth}px`
+    root.style.height = `${viewport.height / autoScale}px`
+    root.style.transform = `translate(-50%, -50%) scale(${autoScale})`
+    const frame = window.requestAnimationFrame(() => {
+      const rootRect = root.getBoundingClientRect()
+      const rootWidth = root.clientWidth
+      const rootHeight = root.clientHeight
+      let contentWidth = Math.max(rootWidth, root.scrollWidth)
+      let contentHeight = Math.max(rootHeight, root.scrollHeight)
+
+      root.querySelectorAll<HTMLElement>("*").forEach((element) => {
+        if (!(element instanceof HTMLElement) || element.closest("[role='dialog'], [data-tv-poster]")) return
+        const rect = element.getBoundingClientRect()
+        const right = (rect.right - rootRect.left) / autoScale + Math.max(0, element.scrollWidth - element.clientWidth)
+        const bottom = (rect.bottom - rootRect.top) / autoScale + Math.max(0, element.scrollHeight - element.clientHeight)
+        contentWidth = Math.max(contentWidth, right)
+        contentHeight = Math.max(contentHeight, bottom)
+      })
+
+      const scaleForContent = Math.min(1, rootWidth / contentWidth, rootHeight / contentHeight, 100 / zoom)
+      root.style.transform = `translate(-50%, -50%) scale(${displayScale})`
+      setFitScale(scaleForContent < 1 ? Math.max(0.1, scaleForContent * 0.99) : 1)
+    })
+
+    return () => window.cancelAnimationFrame(frame)
+  }, [autoScale, currentSlide, data, dataError, controlsVisible, displayScale, displayWidth, loading, posterVisible, screenProfile, showSettings, textScale, viewport.height, viewport.width, zoom])
 
   useEffect(() => {
     const onFullscreenChange = () => setFullScreen(Boolean(document.fullscreenElement))
@@ -464,7 +565,10 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
           setCurrentSlide((index) => (index + direction + slides.length) % slides.length)
         }
       }
-      if (event.key === "Escape") setShowSettings(false)
+      if (event.key === "Escape") {
+        setActivePicker(null)
+        setShowSettings(false)
+      }
       if (event.key === " ") setPaused((value) => !value)
     }
     window.addEventListener("keydown", onKeyDown)
@@ -580,7 +684,7 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
     if (mode !== "cabang" || document.fullscreenElement) return
     if (event.target instanceof Element && event.target.closest("button[aria-label='Layar penuh'], button[aria-label='Tutup sesi TV']")) return
     void document.documentElement.requestFullscreen().catch(() => {})
-  }} className={`tv-display ${theme === "dark" ? "dark" : ""} flex h-dvh min-h-[360px] flex-col overflow-hidden bg-background text-foreground`} style={{ colorScheme: theme, maxWidth: screenMaxWidth ? `${screenMaxWidth}px` : "100%", marginInline: "auto", zoom: `${zoom}%` }}>
+  }} ref={tvRootRef} className={`tv-display ${theme === "dark" ? "dark" : ""} fixed left-1/2 top-1/2 flex min-h-0 flex-col overflow-visible bg-background text-foreground`} style={{ colorScheme: theme, width: `${displayWidth}px`, height: `${viewport.height / autoScale}px`, transform: `translate(-50%, -50%) scale(${displayScale})`, transformOrigin: "center center" }}>
     {!controlsVisible ? <button type="button" tabIndex={-1} aria-label="Tampilkan header kontrol TV" title="Arahkan pointer ke sini untuk menampilkan header" className="fixed inset-x-0 top-0 z-50 h-5 cursor-default bg-transparent" onPointerEnter={showControls} onPointerDown={showControls} /> : null}
     {!controlsVisible && !compactControlsHidden ? <div className="fixed left-1/2 top-3 z-40 flex max-w-[min(92vw,22rem)] -translate-x-1/2 items-center gap-0.5 rounded-full border border-border/80 bg-background/95 p-1 shadow-lg backdrop-blur">
       <Button variant="ghost" size="icon" className="size-9 shrink-0 rounded-full" aria-label={theme === "dark" ? "Gunakan tema terang" : "Gunakan tema gelap"} title="Ganti tema" onClick={toggleTheme}>{theme === "dark" ? <Sun /> : <Moon />}</Button>
@@ -627,24 +731,14 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
               <input type="date" value={draftFilters.dailyDate} onChange={(event) => setDraftFilters((value) => ({ ...value, dailyDate: event.target.value }))} className="h-10 rounded-lg border border-input bg-background px-3 text-sm font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring" />
             </label>
             <label className="grid gap-1.5 text-xs font-medium text-muted-foreground sm:col-span-2">Area / Cabang
-              <select value={draftFilters.office} disabled={mode === "cabang" && !branchScope} onChange={(event) => setDraftFilters((value) => ({ ...value, office: event.target.value }))} className="h-10 min-w-0 rounded-lg border border-input bg-background px-3 text-sm font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                {mode === "direksi" ? <>
-                  <option value="konsolidasi">Konsolidasi</option><option value="000">000 - Kantor Pusat</option>
-                  {["SEMARANG", "SOLO", "BANYUMAS", "PEKALONGAN"].map((office) => <option key={office} value={office}>{officeLabel(office, offices)}</option>)}
-                  {offices.filter((office) => String(office.kode_kantor) !== "000").map((office) => {
-                    const code = String(office.kode_kantor).padStart(3, "0")
-                    return <option key={code} value={code}>{code} - {office.nama_kantor || office.nama_cabang || "Kantor"}</option>
-                  })}
-                </> : <>
-                  <option value={branchScope?.branch || "001"}>{officeLabel(branchScope?.branch || "001", offices)}</option>
-                  <option value={branchScope?.korwil || "SEMARANG"}>{officeLabel(branchScope?.korwil || "SEMARANG", offices)}</option>
-                </>}
-              </select>
+              <Button type="button" variant="outline" disabled={mode === "cabang" && !branchScope} onClick={() => setActivePicker("office")} aria-haspopup="dialog" aria-expanded={activePicker === "office"} className="h-10 min-w-0 justify-between gap-3 px-3 text-left text-sm font-medium text-foreground">
+                <span className="truncate">{officeOptions.find((option) => option.value === draftFilters.office)?.label || officeLabel(draftFilters.office, offices)}</span><ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+              </Button>
             </label>
             <label className="grid gap-1.5 text-xs font-medium text-muted-foreground">Profil layar
-              <select value={draftScreenProfile} onChange={(event) => setDraftScreenProfile(event.target.value)} className="h-10 rounded-lg border border-input bg-background px-3 text-sm font-medium text-foreground outline-none focus-visible:ring-2 focus-visible:ring-ring">
-                <option value="auto">Otomatis</option><option value="tv_sd">SD · 854 × 480</option><option value="tv_nhd">nHD · 640 × 360</option><option value="tv_xga">XGA · 1024 × 576</option><option value="tv_hd">HD · 1366 × 768</option><option value="tv_fhd">Full HD · 1920 × 1080</option><option value="tv_qhd">QHD · 2560 × 1440</option><option value="tv_4k">4K UHD · 3840 × 2160</option><option value="tablet">Tablet</option><option value="mobile">Mobile</option>
-              </select>
+              <Button type="button" variant="outline" onClick={() => setActivePicker("screen-profile")} aria-haspopup="dialog" aria-expanded={activePicker === "screen-profile"} className="h-10 min-w-0 justify-between gap-3 px-3 text-left text-sm font-medium text-foreground">
+                <span className="truncate">{screenProfiles.find((profile) => profile.value === draftScreenProfile)?.label || "Otomatis"}</span><ChevronDown className="size-4 shrink-0 text-muted-foreground" />
+              </Button>
             </label>
             <label className="grid gap-1.5 text-xs font-medium text-muted-foreground">Zoom · {draftZoom}%
               <input type="range" min="80" max="120" step="5" value={draftZoom} onChange={(event) => setDraftZoom(Number(event.target.value))} className="h-10 accent-foreground" />
@@ -663,6 +757,27 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
         </Card>
       </> : null}
     </header>
+
+    {activePicker ? <div className="fixed inset-0 z-[80] grid place-items-center bg-black/40 p-4" onMouseDown={(event) => { if (event.target === event.currentTarget) setActivePicker(null) }}>
+      <Card role="dialog" aria-modal="true" aria-labelledby="tv-picker-title" className="flex max-h-[80vh] w-full max-w-xl flex-col overflow-hidden border border-border shadow-2xl ring-0">
+        <CardHeader className="flex shrink-0 flex-row items-center justify-between gap-3 border-b border-border/70 px-4 py-3">
+          <div><CardTitle id="tv-picker-title" className="text-base">{activePicker === "office" ? "Pilih area / cabang" : "Pilih profil layar"}</CardTitle><CardDescription className="mt-1">{activePicker === "office" ? "Pilih cakupan data yang akan ditampilkan." : "Pilih profil yang sesuai dengan layar TV."}</CardDescription></div>
+          <Button type="button" variant="ghost" size="icon" aria-label="Tutup pilihan" onClick={() => setActivePicker(null)}><X /></Button>
+        </CardHeader>
+        <CardContent className="min-h-0 space-y-1 overflow-y-auto p-2">
+          {(activePicker === "office" ? officeOptions : screenProfiles).map((option) => {
+            const selected = activePicker === "office" ? draftFilters.office === option.value : draftScreenProfile === option.value
+            return <button key={option.value} type="button" aria-current={selected ? "true" : undefined} onClick={() => {
+              if (activePicker === "office") setDraftFilters((value) => ({ ...value, office: option.value }))
+              else setDraftScreenProfile(option.value)
+              setActivePicker(null)
+            }} className={`flex min-h-11 w-full items-center justify-between gap-3 rounded-lg px-3 py-2 text-left text-sm font-medium transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${selected ? "bg-muted text-foreground" : "text-muted-foreground"}`}>
+              <span className="min-w-0 truncate">{option.label}</span>{selected ? <Check className="size-4 shrink-0 text-primary" /> : null}
+            </button>
+          })}
+        </CardContent>
+      </Card>
+    </div> : null}
 
     {posterVisible ? <TvPosterOverlay /> : null}
     {mode === "cabang" && access === "ready" && !fullScreen ? <div className="fixed inset-x-0 bottom-3 z-[60] mx-auto flex w-fit max-w-[calc(100vw-1.5rem)] items-center gap-3 rounded-lg border border-border bg-background/95 px-3 py-2 text-foreground shadow-lg">
