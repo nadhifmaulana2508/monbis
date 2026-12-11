@@ -146,7 +146,8 @@ function DistributionTable({ rows, metric, branchTrend }: { rows: Row[]; metric:
   if (!tableRows.length) return <div className="grid min-h-40 flex-1 place-items-center text-sm text-muted-foreground">Data belum tersedia.</div>
 
   return <div className="min-h-0 flex-1 overflow-auto rounded-md border border-border/70">
-    <table className="w-full min-w-[32rem] border-collapse text-left text-xs">
+    <table className="w-full min-w-[32rem] table-fixed border-collapse text-left text-xs whitespace-nowrap">
+      <colgroup>{(branchTrend ? ["14%", "22%", "32%", "32%"] : ["27%", "18.25%", "18.25%", "18.25%", "18.25%"]).map((width, index) => <col key={index} style={{ width }} />)}</colgroup>
       <thead className="sticky top-0 bg-muted text-muted-foreground">
         <tr>{branchTrend ? <><th className="px-3 py-2 font-medium">Bulan</th><th className="px-3 py-2 font-medium">Tanggal</th><th className="px-3 py-2 text-right font-medium">{metric === "aset" ? "Posisi" : "Nominal bulanan"}</th><th className="px-3 py-2 text-right font-medium">Perubahan</th></> : <><th className="px-3 py-2 font-medium">Kantor</th><th className="px-3 py-2 text-right font-medium">{metric === "aset" ? "Nominal" : "Selisih"}</th><th className="px-3 py-2 text-right font-medium">Aktual</th><th className="px-3 py-2 text-right font-medium">Bulan lalu</th><th className="px-3 py-2 text-right font-medium">Growth</th></>}</tr>
       </thead>
@@ -175,7 +176,6 @@ function MetricPanel({ data, metric, loading, branchTrend, branchInfo, period }:
   const rows = branchTrend ? addBranchGrowth(branchRows, metric) : normalRows
   const view = selectedView ?? (branchTrend ? "table" : config.defaultView)
   const summary = asRecord(metricData.summary)
-  const summaryItems = asRows(summary.top)
   const total = branchTrend
     ? metric === "aset" ? number(branchRows.at(-1)?.aset) : branchRows.reduce((sum, row) => sum + number(row[metric]), 0)
     : number(summary.total)
@@ -189,7 +189,12 @@ function MetricPanel({ data, metric, loading, branchTrend, branchInfo, period }:
   const latestGrowth = rows.at(-1)?.growth
   const tertiaryValue = branchTrend
     ? branchRows.length > 1 ? growthLabel(latestGrowth) : "Belum ada pembanding"
-    : summaryItems[0] ? `${branchName(summaryItems[0])} · ${rupiah(summaryItems[0].nominal)}` : "—"
+    : "—"
+  const summaryCards = [
+    { label: primaryLabel, value: rupiah(total) },
+    { label: secondaryLabel, value: secondaryValue },
+    ...(branchTrend ? [{ label: tertiaryLabel, value: tertiaryValue }] : []),
+  ]
   const branchLabel = branchInfo.nama_kantor
     ? `${String(branchInfo.kode_kantor || "")} · ${branchName(branchInfo)}`
     : ""
@@ -213,8 +218,8 @@ function MetricPanel({ data, metric, loading, branchTrend, branchInfo, period }:
     </CardHeader> : null}
     <CardContent className="flex min-h-0 flex-1 flex-col gap-2.5 p-2.5 sm:p-3">
       {branchTrend ? <p className="shrink-0 text-[0.58rem] font-semibold uppercase tracking-wide text-muted-foreground">{config.title}</p> : null}
-      <div className="grid shrink-0 grid-cols-2 gap-1.5 sm:grid-cols-3">
-        {[{ label: primaryLabel, value: rupiah(total) }, { label: secondaryLabel, value: secondaryValue }, { label: tertiaryLabel, value: tertiaryValue }].map((item, index) => <div key={`${item.label}-${index}`} className={`min-w-0 rounded-md border border-border/60 bg-muted/25 px-2.5 py-2 ${index === 2 ? "col-span-2 sm:col-span-1" : ""}`}>
+      <div className={`grid shrink-0 gap-1.5 ${branchTrend ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2"}`}>
+        {summaryCards.map((item, index) => <div key={`${item.label}-${index}`} className={`min-w-0 rounded-md border border-border/60 bg-muted/25 px-2.5 py-2 ${index === 2 ? "col-span-2 sm:col-span-1" : ""}`}>
           <p className="truncate text-[0.58rem] text-muted-foreground">{item.label}</p>
           {loading ? <TvSkeleton className="mt-1 h-4 w-3/4" /> : <p className="mt-0.5 truncate text-[0.72rem] font-semibold tabular-nums sm:text-sm" title={typeof item.value === "string" ? item.value : undefined}>{item.value}</p>}
         </div>)}

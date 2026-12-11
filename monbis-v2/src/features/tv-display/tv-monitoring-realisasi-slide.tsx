@@ -85,20 +85,12 @@ function PeriodCard({ config, value }: { config: PeriodConfig; value: DataRecord
     </CardHeader>
     <CardContent className="tv-period-list min-h-0 flex-1 space-y-1 overflow-y-auto px-1.5 pb-1.5 pt-1.5">
       {rows.length ? rows.map((row, index) => {
-        const growth = numberValue(row.growth)
         const realisasi = numberValue(row.total_realisasi)
         const isZero = realisasi <= 0
-        const growthTone = growth < 0
-          ? "border-red-800 bg-red-50 text-red-800 shadow-[0_0_5px_rgba(220,38,38,0.18)] dark:border-red-300 dark:bg-red-950 dark:text-red-300 dark:shadow-[0_0_7px_rgba(248,113,113,0.25)]"
-          : growth > 0
-            ? "border-green-800 bg-green-50 text-green-800 shadow-[0_0_5px_rgba(22,163,74,0.18)] dark:border-green-300 dark:bg-green-950 dark:text-green-300 dark:shadow-[0_0_7px_rgba(74,222,128,0.25)]"
-            : "border-border bg-muted text-muted-foreground"
-        return <div key={`${String(row.kode_unit || row.nama_unit || "unit")}-${index}`} className="flex min-w-0 items-center justify-between gap-2 rounded-md border border-border/60 bg-background px-2.5 py-2" title={`Realisasi Rp ${formatMoney(row.total_realisasi)} · Run off Rp ${formatMoney(row.total_runoff)} · Growth ${formatGrowth(growth)}`}>
+        return <div key={`${String(row.kode_unit || row.nama_unit || "unit")}-${index}`} className="flex min-w-0 items-center justify-between gap-2 rounded-md border border-border/60 bg-background px-2.5 py-2" title={`Realisasi Rp ${formatMoney(row.total_realisasi)} · Run off Rp ${formatMoney(row.total_runoff)}`}>
           <div className="min-w-0">
             <p className="truncate text-[clamp(0.72rem,0.82vw,0.9rem)] font-semibold leading-tight">{String(row.nama_unit || "—")}</p>
-            <p className="mt-0.5 truncate text-[clamp(0.6rem,0.68vw,0.72rem)] font-medium text-muted-foreground">
-              {formatNumber(row.noa_realisasi)} NOA <span aria-hidden="true">·</span> Growth <span className={`inline-flex rounded border px-1 font-semibold ${growthTone}`}>{formatGrowth(growth)}</span>
-            </p>
+            <p className="mt-0.5 truncate text-[clamp(0.6rem,0.68vw,0.72rem)] font-medium text-muted-foreground">{formatNumber(row.noa_realisasi)} NOA</p>
           </div>
           <div className="shrink-0 text-right">
             {isZero ? <p className="mb-0.5 inline-flex rounded border border-red-800 bg-red-50 px-1 text-[0.58rem] font-semibold text-red-800 dark:border-red-300 dark:bg-red-950 dark:text-red-300">0 Real</p> : null}
