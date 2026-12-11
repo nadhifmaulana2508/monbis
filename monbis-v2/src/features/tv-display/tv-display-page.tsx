@@ -220,7 +220,7 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
   const [draftSlideDurationSeconds, setDraftSlideDurationSeconds] = useState(slideDurationSeconds)
   const [textScale, setTextScale] = useState(() => Math.min(3, Math.max(1, Number(readStorage("tv_text_scale")) || 1)))
   const [draftTextScale, setDraftTextScale] = useState(textScale)
-  const [screenProfile, setScreenProfile] = useState(() => readStorage("tv_screen_profile") || "auto")
+  const [screenProfile, setScreenProfile] = useState("auto")
   const [draftScreenProfile, setDraftScreenProfile] = useState(screenProfile)
   const [data, setData] = useState<TvData>({})
   const [loading, setLoading] = useState(false)
@@ -236,7 +236,9 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
   const fitStageRef = useRef<HTMLElement>(null)
   const fitContentRef = useRef<HTMLDivElement>(null)
   const pinInputRef = useRef<HTMLInputElement>(null)
-  const screenMaxWidth = screenProfile === "tablet" ? 1024 : screenProfile === "mobile" ? 430 : null
+  const detectedScreenProfile = viewport.width <= 640 ? "mobile" : viewport.width <= 1024 ? "tablet" : "tv"
+  const effectiveScreenProfile = screenProfile === "auto" ? detectedScreenProfile : screenProfile
+  const screenMaxWidth = screenProfile === "auto" ? null : effectiveScreenProfile === "tablet" ? 1024 : effectiveScreenProfile === "mobile" ? 430 : null
   const displayWidth = screenMaxWidth ? Math.min(viewport.width, screenMaxWidth) : viewport.width
   const officeOptions = useMemo(() => {
     if (mode === "cabang") {
@@ -269,7 +271,7 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
   }
 
   const selectedSlide = slides[currentSlide]
-  const stackedProfile = screenProfile === "tablet" || screenProfile === "mobile"
+  const stackedProfile = effectiveScreenProfile === "tablet" || effectiveScreenProfile === "mobile"
   const locationLabel = useMemo(() => branchScope && mode === "cabang"
     ? officeLabel(filters.office, offices)
     : officeLabel(filters.office, offices), [branchScope, filters.office, mode, offices])
@@ -615,7 +617,6 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
     writeStorage("tv_zoom", String(draftZoom))
     writeStorage("tv_slide_duration_seconds", String(draftSlideDurationSeconds))
     writeStorage("tv_text_scale", String(draftTextScale))
-    writeStorage("tv_screen_profile", draftScreenProfile)
     setZoom(draftZoom)
     setSlideDurationSeconds(draftSlideDurationSeconds)
     setTextScale(draftTextScale)
@@ -678,7 +679,7 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
   if (access === "checking") return <main className="grid min-h-dvh place-items-center bg-background text-sm text-muted-foreground"><div className="flex items-center gap-2"><LoaderCircle className="size-4 animate-spin" />Memverifikasi akses TV Cabang…</div></main>
   if (access === "error") return <TvAccessCard mode={mode} error={accessError || "Akses TV tidak dapat diverifikasi."} onRetry={startTvAccess} />
 
-  return <main data-screen-profile={screenProfile} data-theme={theme} onPointerDownCapture={(event) => {
+  return <main data-screen-profile={effectiveScreenProfile} data-theme={theme} onPointerDownCapture={(event) => {
     if (mode !== "cabang" || document.fullscreenElement) return
     if (event.target instanceof Element && event.target.closest("button[aria-label='Layar penuh'], button[aria-label='Tutup sesi TV']")) return
     void document.documentElement.requestFullscreen().catch(() => {})
@@ -811,9 +812,9 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
 
       <div className={`tv-slide-grid grid min-h-0 flex-1 gap-3 ${currentSlide <= 3 || selectedSlide.panels.length === 1 || stackedProfile ? "grid-cols-1" : selectedSlide.panels.length === 2 ? "grid-cols-1 lg:grid-cols-2" : selectedSlide.panels.length === 3 ? "grid-cols-1 md:grid-cols-2 2xl:grid-cols-3" : "grid-cols-1 sm:grid-cols-2"}`}>
         {currentSlide === 0 ? <TvOverviewSlide data={data} stacked={stackedProfile} loading={loading} /> : currentSlide === 1
-          ? <TvMonitoringRealisasiSlide data={data["tv realisasi monitoring"]} location={locationLabel} loading={loading} profile={screenProfile === "mobile" ? "mobile" : screenProfile === "tablet" ? "tablet" : "tv"} />
+          ? <TvMonitoringRealisasiSlide data={data["tv realisasi monitoring"]} location={locationLabel} loading={loading} profile={effectiveScreenProfile === "mobile" ? "mobile" : effectiveScreenProfile === "tablet" ? "tablet" : "tv"} />
           : currentSlide === 2 ? <TvMacroTrendSlide data={data.tren_makro_mingguan} loading={loading} />
-          : currentSlide === 3 ? <TvRunoffRecoverySlide runoff={data["test runoff korwil"]} flow={data["test flow recovery npl"]} trend={data.tren_runoff_realisasi} date={filters.dailyDate} loading={loading} profile={screenProfile === "mobile" ? "mobile" : screenProfile === "tablet" ? "tablet" : "tv"} />
+          : currentSlide === 3 ? <TvRunoffRecoverySlide runoff={data["test runoff korwil"]} flow={data["test flow recovery npl"]} trend={data.tren_runoff_realisasi} date={filters.dailyDate} loading={loading} profile={effectiveScreenProfile === "mobile" ? "mobile" : effectiveScreenProfile === "tablet" ? "tablet" : "tv"} />
           : currentSlide === 4 ? <TvProductsSlide trend={data.tren_portofolio_kredit} products={data.realisasi_by_produk} loading={loading} />
           : currentSlide === 5 ? <TvPerformanceSlide realization={data["test top realisasi"]} nplPerformance={data["test top bottom npl"]} nplDelta={data["test delta npl"]} repayment={data["test rr cabang"]} loading={loading} />
           : currentSlide === 6 ? <TvCreditQualitySlide nplPerformance={data["test top bottom npl"]} nplDelta={data["test delta npl"]} realization={data["test top realisasi"]} loading={loading} />
