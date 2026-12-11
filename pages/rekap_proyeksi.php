@@ -6,10 +6,10 @@ $recapPermissions = is_array($rbacInitialAccess['permissions'] ?? null)
     ? ($rbacInitialAccess['permissions']['page:rekap_proyeksi'] ?? [])
     : [];
 $canExportRecap = !empty($recapPermissions['can_export']);
-$simulationPermissions = is_array($rbacInitialAccess['permissions'] ?? null)
-    ? ($rbacInitialAccess['permissions']['page:simulasi_proyeksi'] ?? [])
+$formPermissions = is_array($rbacInitialAccess['permissions'] ?? null)
+    ? ($rbacInitialAccess['permissions']['page:form_komitmen_proyeksi'] ?? [])
     : [];
-$canOpenSimulation = !empty($simulationPermissions['can_view']);
+$canOpenForm = !empty($formPermissions['can_view']);
 $simulationFormUrl = rtrim((string)BASE_APP, '/') . '/form_komitmen_proyeksi';
 $recapPeriod = (new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta')))->format('Y-m');
 ?>
@@ -113,7 +113,7 @@ $recapPeriod = (new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta')))-
   @media(max-width:360px) { #rekapProyeksi .rp-filter,#rekapProyeksi .rp-kpis { grid-template-columns:1fr; } }
 </style>
 
-<main id="rekapProyeksi" class="mb-report-page" data-can-open="<?= $canOpenSimulation ? '1' : '0' ?>" data-form-url="<?= htmlspecialchars($simulationFormUrl, ENT_QUOTES, 'UTF-8') ?>">
+<main id="rekapProyeksi" class="mb-report-page" data-can-open="<?= $canOpenForm ? '1' : '0' ?>" data-form-url="<?= htmlspecialchars($simulationFormUrl, ENT_QUOTES, 'UTF-8') ?>">
   <header class="rp-card rp-header">
     <div>
       <h1 id="rpTitle">Rekap Proyeksi</h1>
@@ -165,7 +165,7 @@ $recapPeriod = (new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta')))-
   const period = $('rpPeriod');
   const region = $('rpRegion');
   const endpoint = `${window.BASE_APP || ''}/api/komitmen/projection-recap`;
-  const canOpenSimulation = root.dataset.canOpen === '1';
+  const canOpenForm = root.dataset.canOpen === '1';
   const simulationFormUrl = root.dataset.formUrl;
   const numberFormat = new Intl.NumberFormat('id-ID', { maximumFractionDigits: 0 });
   const decimalFormat = new Intl.NumberFormat('id-ID', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -391,7 +391,7 @@ $recapPeriod = (new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta')))-
       const tr = document.createElement('tr');
       const hasData = !!item.commitment;
       const branch = addCell(tr, `${item.branch_code} · ${item.branch_name}`, 'rp-branch');
-      if (!hasData && canOpenSimulation) {
+      if (!hasData && canOpenForm) {
         const link = document.createElement('a');
         link.className = 'rp-branch-link';
         link.href = simulationUrl(item, true);
@@ -409,7 +409,7 @@ $recapPeriod = (new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta')))-
       addCell(tr, hasData && closing ? pct(closing.rr) : (hasData ? '—' : ''), 'rp-num');
       addCell(tr, hasData && closing ? pct(closing.nplRatio) : (hasData ? '—' : ''), 'rp-num');
       const status = item.commitment && item.commitment.status;
-      if (hasData && canOpenSimulation) addStatusLink(tr, statusText(status), `rp-status rp-status-${status || 'default'}`, simulationUrl(item), `Buka form ${statusText(status)} untuk ${item.branch_code} ${item.branch_name}`);
+      if (hasData && canOpenForm) addStatusLink(tr, statusText(status), `rp-status rp-status-${status || 'default'}`, simulationUrl(item), `Buka form ${statusText(status)} untuk ${item.branch_code} ${item.branch_name}`);
       else if (hasData) addBadge(tr, statusText(status), `rp-status rp-status-${status || 'default'}`);
       else addCell(tr, '');
       addCell(tr, projection ? compactMoney(projection.balances.kyd) : (hasData ? '—' : ''), 'rp-num');

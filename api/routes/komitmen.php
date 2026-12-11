@@ -28,6 +28,7 @@ $canCreateSimulation = !empty($permissions['page:simulasi_proyeksi']['can_create
 $canUpdateSimulation = !empty($permissions['page:simulasi_proyeksi']['can_update']);
 $canViewRecap = !empty($permissions['page:komitmen_rekap']['can_view']);
 $canViewSimulation = !empty($permissions['page:simulasi_proyeksi']['can_view']);
+$canViewSimulationForm = !empty($permissions['page:form_komitmen_proyeksi']['can_view']);
 $canViewProjectionRecap = !empty($permissions['page:rekap_proyeksi']['can_view']);
 $canViewTargetMenu = !empty($permissions['page:komitmen_target']['can_view']);
 $canCreateTargetMenu = !empty($permissions['page:komitmen_target']['can_create']);
@@ -40,7 +41,10 @@ $simulationContext = null;
 $simulationContextAllowed = in_array($action, ['simulation-list', 'simulation-detail', 'simulation-save', 'simulation-workflow'], true)
     || (in_array($action, ['metadata', 'position'], true) && $simulationRole !== '');
 if ($simulationContextAllowed && $simulationRole !== '') {
-    if (!$canViewSimulation) sendResponse(403, 'Mode uji hanya tersedia untuk pengguna yang memiliki menu Simulasi Proyeksi.');
+    $canUseRequestedMenu = $action === 'simulation-list' ? $canViewSimulation : $canViewSimulationForm;
+    if (!$canUseRequestedMenu) sendResponse(403, $action === 'simulation-list'
+        ? 'Mode uji daftar hanya tersedia untuk pengguna yang memiliki menu Simulasi Proyeksi.'
+        : 'Mode uji form hanya tersedia untuk pengguna yang memiliki menu Form Komitmen Proyeksi.');
     if (!in_array($simulationRole, ['cabang', 'korwil', 'pusat'], true)) sendResponse(422, 'Mode uji harus Cabang, Korwil, atau Pusat.');
     if ($simulationRole === 'korwil' && !in_array($simulationKorwil, ['semarang', 'solo', 'banyumas', 'pekalongan'], true)) {
         sendResponse(422, 'Pilih cakupan Korwil yang valid.');
@@ -69,18 +73,18 @@ if ($simulationContext === null && $office !== '000' && !preg_match('/^0(?:0[1-9
     sendResponse(403, 'Akses kantor akun tidak dapat ditentukan.');
 }
 
-if (in_array($method, ['GET', 'POST'], true) && in_array($action, ['metadata', 'position'], true) && !$canViewCalculator && !$canViewSimulation) {
+if (in_array($method, ['GET', 'POST'], true) && in_array($action, ['metadata', 'position'], true) && !$canViewCalculator && !$canViewSimulationForm) {
     sendResponse(403, 'Anda tidak memiliki akses ke Komitmen Kredit atau Simulasi Proyeksi.');
 }
 if ($method === 'POST' && $action === 'save' && (!$canViewCalculator || !$canCreateCalculator)) {
     sendResponse(403, 'Anda tidak memiliki hak untuk menyimpan komitmen.');
 }
 if ($method === 'POST' && $action === 'simulation-save'
-    && (!$canViewSimulation || ($simulationContext !== null ? $simulationRole !== 'cabang' : !$canCreateSimulation))) {
+    && (!$canViewSimulationForm || ($simulationContext !== null ? $simulationRole !== 'cabang' : !$canCreateSimulation))) {
     sendResponse(403, 'Anda tidak memiliki hak untuk menyimpan simulasi proyeksi.');
 }
 if ($method === 'POST' && $action === 'simulation-workflow'
-    && (!$canViewSimulation || ($simulationContext !== null
+    && (!$canViewSimulationForm || ($simulationContext !== null
         ? !in_array($simulationRole, ['korwil', 'pusat'], true)
         : !$canUpdateSimulation))) {
     sendResponse(403, 'Tahap reviu hanya tersedia untuk Korwil atau Kantor Pusat yang memiliki hak ubah di RBAC.');
@@ -115,7 +119,7 @@ if ($method === 'POST' && $action === 'target-history-delete' && (!$canViewTarge
 if (in_array($method, ['GET', 'POST'], true) && $action === 'detail' && !$canViewRecap && !$canViewCalculator && !$canViewSimulation) {
     sendResponse(403, 'Anda tidak memiliki akses untuk melihat detail komitmen atau simulasi.');
 }
-if (in_array($method, ['GET', 'POST'], true) && $action === 'simulation-detail' && !$canViewSimulation) {
+if (in_array($method, ['GET', 'POST'], true) && $action === 'simulation-detail' && !$canViewSimulationForm) {
     sendResponse(403, 'Anda tidak memiliki akses ke detail Simulasi Proyeksi.');
 }
 

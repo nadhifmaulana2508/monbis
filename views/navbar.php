@@ -1446,7 +1446,7 @@ if (is_array($rbacInitialAccess ?? null)) {
       </div>
 
       <!-- Parent Proyeksi -->
-      <?php if (!empty($rbacInitialAccess['permissions']['page:komitmen_dashboard']['can_view']) || !empty($rbacInitialAccess['permissions']['page:komitmen_target']['can_view']) || !empty($rbacInitialAccess['permissions']['page:simulasi_proyeksi']['can_view']) || !empty($rbacInitialAccess['permissions']['page:rekap_proyeksi']['can_view'])): ?>
+      <?php if (!empty($rbacInitialAccess['permissions']['page:komitmen_dashboard']['can_view']) || !empty($rbacInitialAccess['permissions']['page:form_komitmen_proyeksi']['can_view']) || !empty($rbacInitialAccess['permissions']['page:komitmen_target']['can_view']) || !empty($rbacInitialAccess['permissions']['page:simulasi_proyeksi']['can_view']) || !empty($rbacInitialAccess['permissions']['page:rekap_proyeksi']['can_view'])): ?>
       <div class="accordion-group">
         <button class="accordion-btn w-full flex items-center justify-between px-3 py-2.5 text-slate-700 rounded-lg hover:bg-slate-100 font-medium transition-colors whitespace-nowrap focus:outline-none">
           <div class="flex items-center shrink-0">
@@ -1456,8 +1456,8 @@ if (is_array($rbacInitialAccess ?? null)) {
           <svg class="caret w-4 h-4 shrink-0 transition-transform text-slate-400 opacity-100 md:opacity-0 md:group-hover:opacity-100" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path></svg>
         </button>
         <div class="accordion-content hidden pl-[3.25rem] pr-2 py-1 space-y-1">
-          <?php if (!empty($rbacInitialAccess['permissions']['page:simulasi_proyeksi']['can_view'])): ?>
-            <a href="form_komitmen_proyeksi?new_simulation=1" data-rbac-feature="page:simulasi_proyeksi" class="block px-2 py-2 text-[11px] truncate text-slate-600 rounded-md hover:text-blue-600 hover:bg-blue-50">Form Komitmen Proyeksi</a>
+          <?php if (!empty($rbacInitialAccess['permissions']['page:form_komitmen_proyeksi']['can_view'])): ?>
+            <a href="form_komitmen_proyeksi?new_simulation=1" data-rbac-feature="page:form_komitmen_proyeksi" class="block px-2 py-2 text-[11px] truncate text-slate-600 rounded-md hover:text-blue-600 hover:bg-blue-50">Form Komitmen Proyeksi</a>
           <?php endif; ?>
           <?php if (!empty($rbacInitialAccess['permissions']['page:komitmen_dashboard']['can_view'])): ?>
             <a href="komitmen_dashboard" data-rbac-feature="page:komitmen_dashboard" class="block px-2 py-2 text-[11px] truncate text-slate-600 rounded-md hover:text-blue-600 hover:bg-blue-50">Dashboard Komitmen</a>

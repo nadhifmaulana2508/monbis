@@ -3,6 +3,8 @@ require_once __DIR__ . '/../components/bootstrap.php';
 mb_ui_assets('.');
 $simulationPermissions = is_array($rbacInitialAccess['permissions'] ?? null) ? ($rbacInitialAccess['permissions']['page:simulasi_proyeksi'] ?? []) : [];
 $canOpenSimulation = !empty($simulationPermissions['can_view']);
+$formPermissions = is_array($rbacInitialAccess['permissions'] ?? null) ? ($rbacInitialAccess['permissions']['page:form_komitmen_proyeksi'] ?? []) : [];
+$canOpenSimulationForm = !empty($formPermissions['can_view']);
 $simulationFormUrl = rtrim((string)BASE_APP, '/') . '/form_komitmen_proyeksi';
 $simulationPeriod = (new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta')))->format('Y-m');
 ?>
@@ -102,10 +104,11 @@ $simulationPeriod = (new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta
 
 <main id="simulasiProyeksi" class="mb-report-page"
   data-can-open="<?= $canOpenSimulation ? '1' : '0' ?>"
+  data-can-open-form="<?= $canOpenSimulationForm ? '1' : '0' ?>"
   data-form-url="<?= htmlspecialchars($simulationFormUrl, ENT_QUOTES, 'UTF-8') ?>">
   <header class="sp-card sp-header">
     <div><h1>Simulasi Proyeksi</h1><p>Skenario proyeksi RR &amp; NPL akhir bulan per cabang.</p></div>
-    <?php if ($canOpenSimulation): ?>
+    <?php if ($canOpenSimulationForm): ?>
       <a id="spNewSimulation" class="sp-button" href="<?= htmlspecialchars($simulationFormUrl . '?new_simulation=1', ENT_QUOTES, 'UTF-8') ?>"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>Simulasi baru</a>
     <?php endif; ?>
   </header>
@@ -142,7 +145,7 @@ $simulationPeriod = (new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta
   const root=document.getElementById('simulasiProyeksi');
   if(!root)return;
   const $=id=>document.getElementById(id),endpoint=`${window.BASE_APP||''}/api/komitmen/simulation-list`;
-  const canOpen=root.dataset.canOpen==='1',formUrl=root.dataset.formUrl;
+  const canOpen=root.dataset.canOpen==='1',canOpenForm=root.dataset.canOpenForm==='1',formUrl=root.dataset.formUrl;
   const roleContextKey='monbis.simulasiProyeksi.roleContext',roleSelect=$('spActingAs'),korwilSelect=$('spActingKorwil');
   const roleContext={actingAs:'cabang',actingKorwil:'semarang'};
   try{Object.assign(roleContext,JSON.parse(sessionStorage.getItem(roleContextKey)||'{}'));}catch(error){}
@@ -171,7 +174,7 @@ $simulationPeriod = (new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta
   function addSmall(parent,value){if(!value)return;const small=document.createElement('small');small.textContent=value;parent.append(small);}
   function makeLink(text,href,label,className=''){const link=document.createElement('a');link.href=href;link.textContent=text;link.setAttribute('aria-label',label);link.title=label;if(className)link.className=className;return link;}
   function statusLabel(status){return ({draft:'Draft',diajukan:'Diajukan ke Korwil',diajukan_pusat:'Diajukan ke Pusat',direviu:'Review Pusat',disetujui:'Disetujui',perlu_revisi:'Perlu revisi'})[status]||status;}
-  function scenarioUrl(row,copy=false){const params=new URLSearchParams({period:String(row.period_month||'').slice(0,7),branch:row.branch_code,basis:row.nominal_field||'saldo_bank'});if(canOpen){params.set('acting_as',copy?'cabang':roleContext.actingAs);params.set('acting_korwil',roleContext.actingKorwil);}params.set(copy?'copy_record_id':'record_id',String(row.id));return `${formUrl}?${params.toString()}`;}
+  function scenarioUrl(row,copy=false){const params=new URLSearchParams({period:String(row.period_month||'').slice(0,7),branch:row.branch_code,basis:row.nominal_field||'saldo_bank'});if(canOpenForm){params.set('acting_as',copy?'cabang':roleContext.actingAs);params.set('acting_korwil',roleContext.actingKorwil);}params.set(copy?'copy_record_id':'record_id',String(row.id));return `${formUrl}?${params.toString()}`;}
   function newSimulationUrl(){const params=new URLSearchParams({new_simulation:'1',period:$('spPeriod').value});const branch=$('spBranch').value;if(branch&&branch!=='ALL')params.set('branch',branch);return `${formUrl}?${params.toString()}`;}
   function fillBranches(branches,allowSelection,selected){const select=$('spBranch'),previous=select.value;select.replaceChildren();if(allowSelection){const all=document.createElement('option');all.value='ALL';all.textContent='Semua cabang';select.append(all);}for(const branch of branches||[]){const option=document.createElement('option');option.value=String(branch.code).padStart(3,'0');option.textContent=`${option.value} · ${branch.name}`;select.append(option);}select.disabled=!allowSelection;if(allowSelection){select.value=[...select.options].some(option=>option.value===previous)?previous:'ALL';}else if(selected){select.value=String(selected);}}
   function renderRows(rows){const body=$('spRows');body.replaceChildren();if(!rows.length){const tr=document.createElement('tr'),td=document.createElement('td');td.className='sp-empty';td.colSpan=10;td.textContent='Belum ada riwayat status pada periode dan filter ini.';tr.append(td);body.append(tr);return;}
@@ -185,7 +188,7 @@ $simulationPeriod = (new DateTimeImmutable('now', new DateTimeZone('Asia/Jakarta
       const npl=addTextCell(tr,'','sp-num'),nplPair=document.createElement('span');npl.textContent='';nplPair.className='sp-ratio-pair';const nplActual=document.createElement('b'),nplArrow=document.createElement('span'),nplProjected=document.createElement('span');nplActual.textContent=pct(item.actual_npl);nplArrow.textContent='→';nplProjected.className=`sp-projection ${item.npl_met===null?'is-neutral':item.npl_met?'is-met':'is-missed'}`;nplProjected.textContent=pct(item.projection_npl);nplPair.append(nplActual,nplArrow,nplProjected);npl.append(nplPair);
       const targetCell=document.createElement('td'),target=document.createElement('span'),targetCount=item.target_count;target.className=`sp-target ${targetCount===null?'sp-target-none':targetCount===2?'sp-target-met':targetCount===1?'sp-target-partial':'sp-target-missed'}`;target.textContent=targetCount===null?'Target belum ada':targetCount===0?'Belum':`${targetCount} target`;targetCell.append(target);tr.append(targetCell);
       const updated=addTextCell(tr,dateTimeLabel(item.last_action_at||item.created_at));addSmall(updated,item.last_action_by||item.created_name||'');
-      const actions=addTextCell(tr,'');actions.textContent='';actions.className='sp-actions';if(canOpen){actions.append(makeLink('Buka',scenarioUrl(item),`Buka komitmen ${item.scenario_name||item.id}`));if(item.status===item.current_status){const copy=makeLink('',scenarioUrl(item,true),`Salin komitmen ${item.scenario_name||item.id}`,'sp-icon-button');copy.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>';actions.append(copy);}}
+      const actions=addTextCell(tr,'');actions.textContent='';actions.className='sp-actions';if(canOpenForm){actions.append(makeLink('Buka',scenarioUrl(item),`Buka komitmen ${item.scenario_name||item.id}`));if(item.status===item.current_status){const copy=makeLink('',scenarioUrl(item,true),`Salin komitmen ${item.scenario_name||item.id}`,'sp-icon-button');copy.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg>';actions.append(copy);}}
       body.append(tr);
     }
   }

@@ -2,7 +2,7 @@
 require_once __DIR__ . '/../components/bootstrap.php';
 mb_ui_assets('.');
 $isSimulationPage = in_array(($page ?? ''), ['simulasi_proyeksi_form', 'form_komitmen_proyeksi'], true);
-$activeFeaturePermissions = $rbacInitialAccess['permissions'][$isSimulationPage ? 'page:simulasi_proyeksi' : 'page:komitmen_kalkulator'] ?? [];
+$activeFeaturePermissions = $rbacInitialAccess['permissions'][$isSimulationPage ? 'page:form_komitmen_proyeksi' : 'page:komitmen_kalkulator'] ?? [];
 $canViewSimulation = $isSimulationPage && !empty($activeFeaturePermissions['can_view']);
 $canCreateCalculator = !empty($activeFeaturePermissions['can_create']) || $canViewSimulation;
 $isSimulationFlow = $isSimulationPage || isset($_GET['new_simulation']) || isset($_GET['record_id']) || isset($_GET['copy_record_id']);
