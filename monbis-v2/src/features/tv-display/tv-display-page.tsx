@@ -481,21 +481,29 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
       const stageWidth = stage.clientWidth
       const stageHeight = stage.clientHeight
       const fitRect = fit.getBoundingClientRect()
-      let contentWidth = Math.max(fit.scrollWidth, fit.offsetWidth)
-      let contentHeight = Math.max(fit.scrollHeight, fit.offsetHeight)
+      let contentWidth = fit.clientWidth
+      let contentHeight = fit.clientHeight
+      const descendants = [...fit.querySelectorAll<HTMLElement>("*")]
+      const scrollContainers = new Set(descendants.filter((element) => {
+        const { overflowX, overflowY } = getComputedStyle(element)
+        return ["auto", "scroll", "overlay"].includes(overflowX) || ["auto", "scroll", "overlay"].includes(overflowY)
+      }))
 
-      fit.querySelectorAll<HTMLElement>("*").forEach((element) => {
+      descendants.forEach((element) => {
         if (!(element instanceof HTMLElement) || getComputedStyle(element).display === "none") return
+        let ancestor = element.parentElement
+        while (ancestor && ancestor !== fit && !scrollContainers.has(ancestor)) ancestor = ancestor.parentElement
+        if (ancestor !== fit) return
+
         const rect = element.getBoundingClientRect()
         if (!rect.width && !rect.height) return
-        const right = rect.right - fitRect.left + Math.max(0, element.scrollWidth - element.clientWidth)
-        const bottom = rect.bottom - fitRect.top + Math.max(0, element.scrollHeight - element.clientHeight)
+        const right = rect.right - fitRect.left
+        const bottom = rect.bottom - fitRect.top
         contentWidth = Math.max(contentWidth, right)
         contentHeight = Math.max(contentHeight, bottom)
       })
 
-      const keepsNativeSize = currentSlide === 1 || currentSlide === 8 || currentSlide === 9
-      const autoScale = keepsNativeSize ? 1 : Math.min(1, stageWidth / Math.max(contentWidth, 1), stageHeight / Math.max(contentHeight, 1)) * 0.985
+      const autoScale = Math.min(1, stageWidth / Math.max(contentWidth, 1), stageHeight / Math.max(contentHeight, 1))
       const nextScale = Math.max(0.48, Math.min(1.2, autoScale * zoom / 100))
       fit.style.width = `calc(100% / ${nextScale})`
       fit.style.height = `calc(100% / ${nextScale})`
