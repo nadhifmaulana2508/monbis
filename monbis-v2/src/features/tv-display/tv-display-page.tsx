@@ -43,6 +43,7 @@ import { TvRunoffRecoverySlide } from "./tv-runoff-recovery-slide"
 import { TvSavingsDepositsSlide } from "./tv-savings-deposits-slide"
 import { TvMacroDistributionSlide } from "./tv-macro-distribution-slide"
 import { TvPosterOverlay } from "./tv-poster-overlay"
+import "./tv-display-page.css"
 
 const slides = [
   { title: "Ringkasan Makro", caption: "Posisi portofolio, pendanaan, dan indikator utama", panels: [
@@ -186,7 +187,7 @@ function TvAccessCard({ mode, error, onRetry }: { mode: TvMode; error: string; o
 }
 
 export function TvDisplayPage({ mode }: TvDisplayPageProps) {
-  const [viewport, setViewport] = useState(() => ({ width: window.innerWidth || 1920, height: window.innerHeight || 1080 }))
+  const [viewport, setViewport] = useState(() => ({ width: window.innerWidth || 1920, height: window.innerHeight || 1080, screenWidth: window.screen.width || window.innerWidth || 1920 }))
   const [slideFitScale, setSlideFitScale] = useState(1)
   const [access, setAccess] = useState<TvAccess>(() => {
     if (mode !== "direksi") return "checking"
@@ -220,7 +221,10 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
   const [draftSlideDurationSeconds, setDraftSlideDurationSeconds] = useState(slideDurationSeconds)
   const [textScale, setTextScale] = useState(() => Math.min(3, Math.max(1, Number(readStorage("tv_text_scale")) || 1)))
   const [draftTextScale, setDraftTextScale] = useState(textScale)
-  const [screenProfile, setScreenProfile] = useState("auto")
+  const [screenProfile, setScreenProfile] = useState(() => {
+    const saved = readStorage("tv_screen_profile")
+    return screenProfiles.some((profile) => profile.value === saved) ? saved : "auto"
+  })
   const [draftScreenProfile, setDraftScreenProfile] = useState(screenProfile)
   const [data, setData] = useState<TvData>({})
   const [loading, setLoading] = useState(false)
@@ -236,7 +240,20 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
   const fitStageRef = useRef<HTMLElement>(null)
   const fitContentRef = useRef<HTMLDivElement>(null)
   const pinInputRef = useRef<HTMLInputElement>(null)
-  const detectedScreenProfile = viewport.width <= 640 ? "mobile" : viewport.width <= 1024 ? "tablet" : "tv"
+  const tvBrowser = /BRAVIA|Android TV|Google TV|SmartTV|SMART-TV|HbbTV/i.test(navigator.userAgent)
+  const detectedScreenProfile = tvBrowser
+    ? "tv_sd"
+    : Math.max(viewport.width, viewport.screenWidth) <= 640
+      ? "mobile"
+      : Math.max(viewport.width, viewport.screenWidth) <= 1024
+        ? "tablet"
+        : viewport.screenWidth >= 3200
+          ? "tv_4k"
+          : viewport.screenWidth >= 2200
+            ? "tv_qhd"
+            : viewport.screenWidth >= 1600
+              ? "tv_fhd"
+              : "tv_hd"
   const effectiveScreenProfile = screenProfile === "auto" ? detectedScreenProfile : screenProfile
   const screenMaxWidth = screenProfile === "auto" ? null : effectiveScreenProfile === "tablet" ? 1024 : effectiveScreenProfile === "mobile" ? 430 : null
   const displayWidth = screenMaxWidth ? Math.min(viewport.width, screenMaxWidth) : viewport.width
@@ -272,7 +289,7 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
 
   const selectedSlide = slides[currentSlide]
   const stackedProfile = effectiveScreenProfile === "tablet" || effectiveScreenProfile === "mobile"
-  const preserveSlideScale = [0, 3, 4, 5, 6, 7, 8, 9].includes(currentSlide)
+  const mobileFlowLayout = stackedProfile
   const locationLabel = useMemo(() => branchScope && mode === "cabang"
     ? officeLabel(filters.office, offices)
     : officeLabel(filters.office, offices), [branchScope, filters.office, mode, offices])
@@ -406,7 +423,7 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
   }, [theme])
 
   useEffect(() => {
-    const updateViewport = () => setViewport({ width: window.innerWidth || 1920, height: window.innerHeight || 1080 })
+    const updateViewport = () => setViewport({ width: window.innerWidth || 1920, height: window.innerHeight || 1080, screenWidth: window.screen.width || window.innerWidth || 1920 })
     window.addEventListener("resize", updateViewport, { passive: true })
     window.addEventListener("orientationchange", updateViewport, { passive: true })
     return () => {
@@ -417,21 +434,45 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
 
   useEffect(() => {
     if (access !== "ready") return
-    const htmlOverflow = document.documentElement.style.overflow
-    const bodyOverflow = document.body.style.overflow
-    document.documentElement.style.overflow = "hidden"
-    document.body.style.overflow = "hidden"
-    return () => {
-      document.documentElement.style.overflow = htmlOverflow
-      document.body.style.overflow = bodyOverflow
+    const html = document.documentElement
+    const body = document.body
+    const previous = {
+      htmlHeight: html.style.height,
+      bodyHeight: body.style.height,
+      htmlOverflow: html.style.overflow,
+      bodyOverflow: body.style.overflow,
+      htmlOverflowX: html.style.overflowX,
+      bodyOverflowX: body.style.overflowX,
+      htmlOverflowY: html.style.overflowY,
+      bodyOverflowY: body.style.overflowY,
     }
-  }, [access])
+    html.style.height = mobileFlowLayout ? "auto" : "100%"
+    body.style.height = mobileFlowLayout ? "auto" : "100%"
+    html.style.overflowX = "hidden"
+    body.style.overflowX = "hidden"
+    html.style.overflowY = mobileFlowLayout ? "auto" : "hidden"
+    body.style.overflowY = mobileFlowLayout ? "auto" : "hidden"
+    return () => {
+      html.style.height = previous.htmlHeight
+      body.style.height = previous.bodyHeight
+      html.style.overflow = previous.htmlOverflow
+      body.style.overflow = previous.bodyOverflow
+      html.style.overflowX = previous.htmlOverflowX
+      body.style.overflowX = previous.bodyOverflowX
+      html.style.overflowY = previous.htmlOverflowY
+      body.style.overflowY = previous.bodyOverflowY
+    }
+  }, [access, mobileFlowLayout])
 
   useEffect(() => {
     if (access !== "ready" || paused || posterVisible) return
     const timer = window.setInterval(() => setCurrentSlide((index) => (index + 1) % slides.length), slideDurationSeconds * 1000)
     return () => window.clearInterval(timer)
   }, [access, paused, posterVisible, slideDurationSeconds])
+
+  useEffect(() => {
+    if (mobileFlowLayout) window.scrollTo({ top: 0, behavior: "auto" })
+  }, [currentSlide, mobileFlowLayout])
 
   useEffect(() => {
     if (access !== "ready" || !posterVisible) return
@@ -476,8 +517,11 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
     if (!stage || !fit) return
 
     fit.style.width = "100%"
-    fit.style.height = "100%"
-    fit.style.transform = "scale(1)"
+    fit.style.height = mobileFlowLayout ? "auto" : "100%"
+    fit.style.transform = mobileFlowLayout ? "none" : "scale(1)"
+    if (mobileFlowLayout) {
+      return
+    }
     const frame = window.requestAnimationFrame(() => {
       const stageWidth = stage.clientWidth
       const stageHeight = stage.clientHeight
@@ -504,12 +548,8 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
         contentHeight = Math.max(contentHeight, bottom)
       })
 
-      const autoScale = preserveSlideScale
-        ? 1
-        : Math.min(1, stageWidth / Math.max(contentWidth, 1), stageHeight / Math.max(contentHeight, 1))
-      const nextScale = preserveSlideScale
-        ? Math.max(1, Math.min(1.2, zoom / 100))
-        : Math.max(0.48, Math.min(1.2, autoScale * zoom / 100))
+      const autoScale = Math.max(0.56, Math.min(1, stageWidth / Math.max(contentWidth, 1), stageHeight / Math.max(contentHeight, 1)) * 0.985)
+      const nextScale = Math.max(0.48, Math.min(1.2, autoScale * zoom / 100))
       fit.style.width = `calc(100% / ${nextScale})`
       fit.style.height = `calc(100% / ${nextScale})`
       fit.style.transform = `scale(${nextScale})`
@@ -517,7 +557,7 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
     })
 
     return () => window.cancelAnimationFrame(frame)
-  }, [currentSlide, data, dataError, controlsVisible, displayWidth, filters, lastUpdated, loading, locationLabel, preserveSlideScale, screenProfile, showSettings, slideCaption, slideTitle, textScale, viewport.height, viewport.width, zoom])
+  }, [currentSlide, data, dataError, controlsVisible, displayWidth, filters, lastUpdated, loading, locationLabel, mobileFlowLayout, screenProfile, showSettings, slideCaption, slideTitle, textScale, viewport.height, viewport.width, zoom])
 
   useEffect(() => {
     const onFullscreenChange = () => setFullScreen(Boolean(document.fullscreenElement))
@@ -631,6 +671,7 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
     writeStorage("tv_zoom", String(draftZoom))
     writeStorage("tv_slide_duration_seconds", String(draftSlideDurationSeconds))
     writeStorage("tv_text_scale", String(draftTextScale))
+    writeStorage("tv_screen_profile", draftScreenProfile)
     setZoom(draftZoom)
     setSlideDurationSeconds(draftSlideDurationSeconds)
     setTextScale(draftTextScale)
@@ -693,11 +734,11 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
   if (access === "checking") return <main className="grid min-h-dvh place-items-center bg-background text-sm text-muted-foreground"><div className="flex items-center gap-2"><LoaderCircle className="size-4 animate-spin" />Memverifikasi akses TV Cabang…</div></main>
   if (access === "error") return <TvAccessCard mode={mode} error={accessError || "Akses TV tidak dapat diverifikasi."} onRetry={startTvAccess} />
 
-  return <main data-screen-profile={effectiveScreenProfile} data-theme={theme} onPointerDownCapture={(event) => {
+  return <main data-screen-profile={effectiveScreenProfile} data-tv-layout={mobileFlowLayout ? "mobile" : "desktop"} data-theme={theme} onPointerDownCapture={(event) => {
     if (mode !== "cabang" || document.fullscreenElement) return
     if (event.target instanceof Element && event.target.closest("button[aria-label='Layar penuh'], button[aria-label='Tutup sesi TV']")) return
     void document.documentElement.requestFullscreen().catch(() => {})
-  }} className={`tv-display ${theme === "dark" ? "dark" : ""} fixed left-1/2 top-1/2 flex min-h-0 flex-col overflow-hidden bg-background text-foreground`} style={{ colorScheme: theme, width: `${displayWidth}px`, height: `${viewport.height}px`, transform: "translate(-50%, -50%)" }}>
+  }} className={`tv-display ${theme === "dark" ? "dark" : ""} flex min-h-0 flex-col bg-background text-foreground ${mobileFlowLayout ? "relative w-full overflow-visible" : "fixed left-1/2 top-1/2 overflow-hidden"}`} style={{ colorScheme: theme, fontSize: effectiveScreenProfile === "tv_nhd" ? "13px" : effectiveScreenProfile === "tv_sd" || effectiveScreenProfile === "tv_xga" || effectiveScreenProfile === "tablet" ? "14px" : effectiveScreenProfile === "tv_hd" ? "15px" : effectiveScreenProfile === "tv_qhd" ? "18px" : effectiveScreenProfile === "tv_4k" ? "21px" : "16px", width: `${displayWidth}px`, height: mobileFlowLayout ? "auto" : `${viewport.height}px`, minHeight: mobileFlowLayout ? "100vh" : undefined, position: mobileFlowLayout ? "relative" : "fixed", left: mobileFlowLayout ? "auto" : "50%", top: mobileFlowLayout ? "auto" : "50%", transform: mobileFlowLayout ? "none" : "translate(-50%, -50%)", overflow: mobileFlowLayout ? "visible" : "hidden", marginInline: mobileFlowLayout ? "auto" : undefined }}>
     {!controlsVisible ? <button type="button" tabIndex={-1} aria-label="Tampilkan header kontrol TV" title="Arahkan pointer ke sini untuk menampilkan header" className="fixed inset-x-0 top-0 z-50 h-5 cursor-default bg-transparent" onPointerEnter={showControls} onPointerDown={showControls} /> : null}
     {!controlsVisible && !compactControlsHidden ? <div className="fixed left-1/2 top-3 z-40 flex max-w-[min(92vw,22rem)] -translate-x-1/2 items-center gap-0.5 rounded-full border border-border/80 bg-background/95 p-1 shadow-lg backdrop-blur">
       <Button variant="ghost" size="icon" className="size-9 shrink-0 rounded-full" aria-label={theme === "dark" ? "Gunakan tema terang" : "Gunakan tema gelap"} title="Ganti tema" onClick={toggleTheme}>{theme === "dark" ? <Sun /> : <Moon />}</Button>
@@ -798,8 +839,8 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
       <Button size="sm" aria-label="Layar penuh" onClick={() => void toggleFullscreen()}><Expand data-icon="inline-start" />Layar penuh</Button>
     </div> : null}
 
-    <section ref={fitStageRef} className={`flex min-h-0 flex-1 flex-col overflow-hidden ${currentSlide === 2 ? "px-3 pb-1 pt-1 sm:px-5 sm:pb-1 sm:pt-1.5 lg:px-7" : "px-3 pb-1.5 pt-2 sm:px-5 sm:pb-2 sm:pt-2.5 lg:px-7"}`} aria-label="Tampilan presentasi TV MONBIS">
-      <div ref={fitContentRef} className={`tv-slide-fit flex h-full min-h-0 shrink-0 flex-col ${preserveSlideScale ? "overflow-x-hidden overflow-y-auto" : "overflow-hidden"} origin-top-left`} style={{ width: `calc(100% / ${slideFitScale})`, height: `calc(100% / ${slideFitScale})`, transform: `scale(${slideFitScale})` }}>
+    <section ref={fitStageRef} className={`flex flex-col ${mobileFlowLayout ? "w-full flex-none overflow-visible" : "min-h-0 flex-1 overflow-hidden"} ${currentSlide === 2 ? "px-3 pb-1 pt-1 sm:px-5 sm:pb-1 sm:pt-1.5 lg:px-7" : "px-3 pb-1.5 pt-2 sm:px-5 sm:pb-2 sm:pt-2.5 lg:px-7"}`} aria-label="Tampilan presentasi TV MONBIS">
+      <div ref={fitContentRef} className={`tv-slide-fit flex min-w-0 flex-col ${mobileFlowLayout ? "w-full flex-none overflow-visible" : "h-full min-h-0 shrink-0 overflow-hidden"} origin-top-left`} style={mobileFlowLayout ? { width: "100%", height: "auto", transform: "none" } : { width: `calc(100% / ${slideFitScale})`, height: `calc(100% / ${slideFitScale})`, transform: `scale(${slideFitScale})` }}>
       {currentSlide === 2 ? <div className="flex shrink-0 items-center justify-between gap-2 pb-1">
         <div className="flex min-w-0 items-baseline gap-2">
           <p className="shrink-0 text-[0.56rem] font-medium uppercase tracking-[0.1em] text-muted-foreground">{String(currentSlide + 1).padStart(2, "0")} / {String(slides.length).padStart(2, "0")}</p>
@@ -824,7 +865,7 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
 
       {dataError ? <p role="status" className="mb-2 flex shrink-0 items-center gap-2 rounded-lg border border-border bg-muted/60 px-3 py-2 text-xs text-muted-foreground"><LoaderCircle className={`size-3.5 ${loading ? "animate-spin" : "hidden"}`} />{dataError}</p> : null}
 
-      <div className={`tv-slide-grid grid min-h-0 flex-1 gap-3 ${currentSlide <= 3 || selectedSlide.panels.length === 1 || stackedProfile ? "grid-cols-1" : selectedSlide.panels.length === 2 ? "grid-cols-1 lg:grid-cols-2" : selectedSlide.panels.length === 3 ? "grid-cols-1 md:grid-cols-2 2xl:grid-cols-3" : "grid-cols-1 sm:grid-cols-2"}`}>
+      <div className={`tv-slide-grid grid min-w-0 gap-3 ${mobileFlowLayout ? "w-full flex-none auto-rows-auto grid-cols-1 overflow-visible" : "min-h-0 flex-1"} ${currentSlide <= 3 || selectedSlide.panels.length === 1 || stackedProfile ? "grid-cols-1" : selectedSlide.panels.length === 2 ? "grid-cols-1 lg:grid-cols-2" : selectedSlide.panels.length === 3 ? "grid-cols-1 md:grid-cols-2 2xl:grid-cols-3" : "grid-cols-1 sm:grid-cols-2"}`}>
         {currentSlide === 0 ? <TvOverviewSlide data={data} stacked={stackedProfile} loading={loading} /> : currentSlide === 1
           ? <TvMonitoringRealisasiSlide data={data["tv realisasi monitoring"]} location={locationLabel} loading={loading} profile={effectiveScreenProfile === "mobile" ? "mobile" : effectiveScreenProfile === "tablet" ? "tablet" : "tv"} />
           : currentSlide === 2 ? <TvMacroTrendSlide data={data.tren_makro_mingguan} loading={loading} />
