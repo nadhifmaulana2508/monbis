@@ -44,8 +44,20 @@
   grid-template-columns: repeat(12, minmax(0, 1fr)) !important;
 }
 
+.tv-display[data-tv-layout="desktop"] [class~="xl:grid-cols-2"] {
+  grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+}
+
+.tv-display[data-tv-layout="desktop"] [class~="xl:grid-cols-3"] {
+  grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+}
+
 .tv-display[data-tv-layout="desktop"] [class~="xl:grid-cols-4"] {
   grid-template-columns: repeat(4, minmax(0, 1fr)) !important;
+}
+
+.tv-display[data-tv-layout="desktop"] [class~="xl:grid-cols-5"] {
+  grid-template-columns: repeat(5, minmax(0, 1fr)) !important;
 }
 
 .tv-display[data-tv-layout="desktop"] [class~="2xl:grid-cols-3"] {
