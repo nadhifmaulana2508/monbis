@@ -272,7 +272,7 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
 
   const selectedSlide = slides[currentSlide]
   const stackedProfile = effectiveScreenProfile === "tablet" || effectiveScreenProfile === "mobile"
-  const preserveStackedSlideScale = stackedProfile && [0, 3, 4, 5, 6, 7, 8, 9].includes(currentSlide)
+  const preserveStackedSlideScale = viewport.width <= 1024 && [0, 3, 4, 5, 6, 7, 8, 9].includes(currentSlide)
   const locationLabel = useMemo(() => branchScope && mode === "cabang"
     ? officeLabel(filters.office, offices)
     : officeLabel(filters.office, offices), [branchScope, filters.office, mode, offices])
@@ -507,7 +507,9 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
       const autoScale = preserveStackedSlideScale
         ? 1
         : Math.min(1, stageWidth / Math.max(contentWidth, 1), stageHeight / Math.max(contentHeight, 1))
-      const nextScale = Math.max(0.48, Math.min(1.2, autoScale * zoom / 100))
+      const nextScale = preserveStackedSlideScale
+        ? Math.max(1, Math.min(1.2, zoom / 100))
+        : Math.max(0.48, Math.min(1.2, autoScale * zoom / 100))
       fit.style.width = `calc(100% / ${nextScale})`
       fit.style.height = `calc(100% / ${nextScale})`
       fit.style.transform = `scale(${nextScale})`
