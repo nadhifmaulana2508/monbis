@@ -272,7 +272,7 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
 
   const selectedSlide = slides[currentSlide]
   const stackedProfile = effectiveScreenProfile === "tablet" || effectiveScreenProfile === "mobile"
-  const preserveStackedSlideScale = viewport.width <= 1024 && [0, 3, 4, 5, 6, 7, 8, 9].includes(currentSlide)
+  const preserveSlideScale = [0, 3, 4, 5, 6, 7, 8, 9].includes(currentSlide)
   const locationLabel = useMemo(() => branchScope && mode === "cabang"
     ? officeLabel(filters.office, offices)
     : officeLabel(filters.office, offices), [branchScope, filters.office, mode, offices])
@@ -504,10 +504,10 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
         contentHeight = Math.max(contentHeight, bottom)
       })
 
-      const autoScale = preserveStackedSlideScale
+      const autoScale = preserveSlideScale
         ? 1
         : Math.min(1, stageWidth / Math.max(contentWidth, 1), stageHeight / Math.max(contentHeight, 1))
-      const nextScale = preserveStackedSlideScale
+      const nextScale = preserveSlideScale
         ? Math.max(1, Math.min(1.2, zoom / 100))
         : Math.max(0.48, Math.min(1.2, autoScale * zoom / 100))
       fit.style.width = `calc(100% / ${nextScale})`
@@ -517,7 +517,7 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
     })
 
     return () => window.cancelAnimationFrame(frame)
-  }, [currentSlide, data, dataError, controlsVisible, displayWidth, filters, lastUpdated, loading, locationLabel, preserveStackedSlideScale, screenProfile, showSettings, slideCaption, slideTitle, textScale, viewport.height, viewport.width, zoom])
+  }, [currentSlide, data, dataError, controlsVisible, displayWidth, filters, lastUpdated, loading, locationLabel, preserveSlideScale, screenProfile, showSettings, slideCaption, slideTitle, textScale, viewport.height, viewport.width, zoom])
 
   useEffect(() => {
     const onFullscreenChange = () => setFullScreen(Boolean(document.fullscreenElement))
@@ -799,7 +799,7 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
     </div> : null}
 
     <section ref={fitStageRef} className={`flex min-h-0 flex-1 flex-col overflow-hidden ${currentSlide === 2 ? "px-3 pb-1 pt-1 sm:px-5 sm:pb-1 sm:pt-1.5 lg:px-7" : "px-3 pb-1.5 pt-2 sm:px-5 sm:pb-2 sm:pt-2.5 lg:px-7"}`} aria-label="Tampilan presentasi TV MONBIS">
-      <div ref={fitContentRef} className={`tv-slide-fit flex h-full min-h-0 shrink-0 flex-col ${preserveStackedSlideScale ? "overflow-x-hidden overflow-y-auto" : "overflow-hidden"} origin-top-left`} style={{ width: `calc(100% / ${slideFitScale})`, height: `calc(100% / ${slideFitScale})`, transform: `scale(${slideFitScale})` }}>
+      <div ref={fitContentRef} className={`tv-slide-fit flex h-full min-h-0 shrink-0 flex-col ${preserveSlideScale ? "overflow-x-hidden overflow-y-auto" : "overflow-hidden"} origin-top-left`} style={{ width: `calc(100% / ${slideFitScale})`, height: `calc(100% / ${slideFitScale})`, transform: `scale(${slideFitScale})` }}>
       {currentSlide === 2 ? <div className="flex shrink-0 items-center justify-between gap-2 pb-1">
         <div className="flex min-w-0 items-baseline gap-2">
           <p className="shrink-0 text-[0.56rem] font-medium uppercase tracking-[0.1em] text-muted-foreground">{String(currentSlide + 1).padStart(2, "0")} / {String(slides.length).padStart(2, "0")}</p>
