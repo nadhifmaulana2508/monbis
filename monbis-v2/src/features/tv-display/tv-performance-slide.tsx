@@ -148,7 +148,7 @@ export function TvPerformanceSlide({ realization, nplPerformance, nplDelta, repa
 
   return <div className="col-span-full grid min-h-0 min-w-0 flex-1 grid-cols-1 gap-2.5 overflow-y-auto xl:grid-cols-[minmax(0,9fr)_minmax(17rem,3fr)] xl:overflow-hidden">
     <Card className="flex min-h-[34rem] min-w-0 flex-col gap-0 border border-border/70 bg-card/95 py-0 shadow-sm ring-0 xl:min-h-0">
-      <CardContent className="grid min-h-0 flex-1 grid-cols-1 gap-x-4 gap-y-1 p-3 sm:p-4 md:grid-cols-2 xl:grid-cols-3 xl:grid-rows-2">
+      <CardContent className="grid min-h-0 flex-1 grid-cols-1 gap-x-4 gap-y-3 p-3 sm:p-4 md:grid-cols-2 xl:grid-cols-3 xl:grid-rows-2">
         <RankedSection number={1} title="Top Realisasi Cabang" rows={realizationRows} loading={loading} name={(row) => displayName(row, "branch")} detail={(row) => `${numeric(row.noa_realisasi).toLocaleString("id-ID")} NOA`} value={(row) => numeric(row.total_realisasi)} valueText={(row) => `Rp ${money(row.total_realisasi)}`} />
         <RankedSection number={2} title="Top NPL Terendah (Terbaik)" rows={nplRows} loading={loading} name={(row) => displayName(row, "branch")} detail={(row) => `Rp ${money(row.npl_amt)}`} value={(row) => numeric(row.npl_persen)} valueText={(row) => percent(row.npl_persen)} />
         <RankedSection number={3} title="NPL Membaik (Penurunan)" rows={improvementRows} loading={loading} name={(row) => displayName(row, "branch")} detail={(row) => `NPL saat ini: ${percent(row.npl_persen_curr)}`} value={(row) => numeric(row.delta_npl)} valueText={(row) => percent(row.delta_npl)} />

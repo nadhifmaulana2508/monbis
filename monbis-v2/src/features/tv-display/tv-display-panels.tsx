@@ -99,12 +99,12 @@ export function TvDataPanel({ title, data, className = "", loading = false }: { 
       </CardHeader>
       <CardContent className="tv-data-content min-h-0 space-y-3 overflow-auto px-[clamp(0.75rem,1.4vw,1.25rem)] py-[clamp(0.6rem,1vw,0.9rem)]">
         {!hasData && loading ? <div role="status" aria-label={`Memuat ${title}`} className="space-y-3">
-          <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">{Array.from({ length: 8 }, (_, index) => <div key={index} className="space-y-2 rounded-lg border border-border/60 p-2.5"><TvSkeleton className="h-2.5 w-2/3" /><TvSkeleton className="h-5 w-full" /></div>)}</div>
+          <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">{Array.from({ length: 8 }, (_, index) => <div key={index} className="space-y-2 rounded-lg border border-border/60 p-2.5"><TvSkeleton className="h-2.5 w-2/3" /><TvSkeleton className="h-5 w-full" /></div>)}</div>
           <div className="space-y-2">{Array.from({ length: 5 }, (_, index) => <TvSkeleton key={index} className="h-8 w-full" />)}</div>
         </div> : null}
         {!hasData && !loading ? <p className="py-2 text-sm text-muted-foreground">Belum ada data untuk filter ini.</p> : null}
         {metrics.length > 0 ? (
-          <dl className="grid grid-cols-2 gap-2 sm:grid-cols-3 xl:grid-cols-4">
+          <dl className="grid grid-cols-2 gap-2.5 sm:grid-cols-3 xl:grid-cols-4">
             {metrics.map((metric) => {
               const [group, ...rest] = metric.key.split(".")
               const label = titleCase(rest.join(" ") || group)

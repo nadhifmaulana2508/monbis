@@ -133,8 +133,8 @@ function CostList({ entries }: { entries: unknown }) {
 
 export function TvOverviewSlide({ data, stacked = false, loading = false }: { data: TvData; stacked?: boolean; loading?: boolean }) {
   if (loading && Object.keys(data).length === 0) return <div role="status" aria-label="Memuat ringkasan makro" className="grid min-h-0 flex-1 gap-3">
-    <div className={`grid shrink-0 gap-2 ${stacked ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3 xl:grid-cols-5"}`}>{Array.from({ length: 5 }, (_, index) => <Card key={index} className="border border-border/70 bg-card shadow-none ring-0"><CardContent className="space-y-2 p-3"><TvSkeleton className="h-2.5 w-2/3" /><TvSkeleton className="h-6 w-full" /><TvSkeleton className="h-3 w-4/5" /></CardContent></Card>)}</div>
-    <div className={`grid min-h-0 flex-1 gap-3 ${stacked ? "grid-cols-1 overflow-y-auto" : "grid-cols-1 xl:grid-cols-[minmax(0,3fr)_minmax(0,5.5fr)_minmax(0,3.5fr)]"}`}>{[0, 1, 2].map((panel) => <Card key={panel} className={`min-h-0 border border-border/70 bg-card shadow-none ring-0 ${stacked ? "min-h-64" : "xl:min-h-0"}`}><CardHeader className="border-b border-border/70 px-3 py-2.5"><TvSkeleton className="h-3.5 w-2/3" /></CardHeader><CardContent className="grid min-h-0 flex-1 content-start grid-cols-2 gap-2 p-3 sm:grid-cols-3">{Array.from({ length: panel === 1 ? 8 : 5 }, (_, index) => <TvSkeleton key={index} className={panel === 1 ? "h-16 w-full" : "h-10 w-full"} />)}</CardContent></Card>)}</div>
+    <div className={`grid shrink-0 gap-2.5 ${stacked ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3 xl:grid-cols-5"}`}>{Array.from({ length: 5 }, (_, index) => <Card key={index} className="border border-border/70 bg-card shadow-none ring-0"><CardContent className="space-y-2 p-3"><TvSkeleton className="h-2.5 w-2/3" /><TvSkeleton className="h-6 w-full" /><TvSkeleton className="h-3 w-4/5" /></CardContent></Card>)}</div>
+    <div className={`grid min-h-0 flex-1 gap-3 ${stacked ? "grid-cols-1 overflow-y-auto" : "grid-cols-1 xl:grid-cols-[minmax(0,3fr)_minmax(0,5.5fr)_minmax(0,3.5fr)]"}`}>{[0, 1, 2].map((panel) => <Card key={panel} className={`min-h-0 border border-border/70 bg-card shadow-none ring-0 ${stacked ? "min-h-64" : "xl:min-h-0"}`}><CardHeader className="border-b border-border/70 px-3 py-2.5"><TvSkeleton className="h-3.5 w-2/3" /></CardHeader><CardContent className="grid min-h-0 flex-1 content-start grid-cols-2 gap-2.5 p-3 sm:grid-cols-3">{Array.from({ length: panel === 1 ? 8 : 5 }, (_, index) => <TvSkeleton key={index} className={panel === 1 ? "h-16 w-full" : "h-10 w-full"} />)}</CardContent></Card>)}</div>
   </div>
 
   const summary = record(data["tv_makro_summary"])
@@ -168,7 +168,7 @@ export function TvOverviewSlide({ data, stacked = false, loading = false }: { da
   const topCosts = summary.top_5_biaya
 
   return <div className={`grid min-h-0 flex-1 gap-3 overflow-y-auto ${stacked ? "grid-rows-[auto_auto]" : "grid-rows-[auto_auto] xl:grid-rows-[auto_minmax(0,1fr)] xl:overflow-hidden"}`}>
-    <div className={`grid gap-2 ${stacked ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3 xl:grid-cols-5"}`}>
+    <div className={`grid gap-2.5 ${stacked ? "grid-cols-2" : "grid-cols-2 sm:grid-cols-3 xl:grid-cols-5"}`}>
       <KpiCard title="Total Baki Debet (OS)" value={compactMoney(osActual)}>
         <span className="text-muted-foreground">Closing: {compactMoney(osPrevious)}</span><span className="ml-2"><Delta value={numeric(osActual) !== null && numeric(osPrevious) !== null ? Number(osActual) - Number(osPrevious) : null} /></span>
       </KpiCard>
@@ -190,7 +190,7 @@ export function TvOverviewSlide({ data, stacked = false, loading = false }: { da
 
     <div className={`grid min-h-0 gap-3 ${stacked ? "grid-cols-1" : "grid-cols-1 xl:grid-cols-[minmax(0,3fr)_minmax(0,5.5fr)_minmax(0,3.5fr)]"}`}>
       <Panel title="Ringkasan Keuangan (Actual)" section="Bank" className={stacked ? "min-h-72" : "min-h-72 xl:min-h-0"}>
-        <div className="grid min-h-0 flex-1 grid-rows-4 gap-2">
+        <div className="grid min-h-0 flex-1 grid-rows-4 gap-2.5">
           <FinancialRow title="Total Aset" actual={record(macro.aset).nominal_aktual} previous={record(macro.aset).nominal_bulan_lalu} growth={record(macro.aset).growth_mom} />
           <FinancialRow title="Laba Rugi" actual={record(macro.laba_rugi).nominal_aktual} previous={record(macro.laba_rugi).nominal_bulan_lalu} growth={record(macro.laba_rugi).growth_mom} />
           <FinancialRow title="Pendapatan" actual={record(macro.pendapatan).nominal_aktual} previous={record(macro.pendapatan).nominal_bulan_lalu} growth={record(macro.pendapatan).growth_mom} />
@@ -199,7 +199,7 @@ export function TvOverviewSlide({ data, stacked = false, loading = false }: { da
       </Panel>
 
       <Panel title="Indikator Kesehatan Bank (Actual)" section="Rasio" className={stacked ? "min-h-72" : "min-h-72 xl:min-h-0"}>
-        <div className="grid min-h-0 flex-1 content-start grid-cols-2 gap-2 sm:grid-cols-3">
+        <div className="grid min-h-0 flex-1 content-start grid-cols-2 gap-2.5 sm:grid-cols-3">
           {ratioConfig.map((ratio) => {
             const compare = record(ratioSummary[ratio.key])
             return <RatioCard key={ratio.key} label={ratio.label} value={ratios[ratio.value]} previous={compare.persen_bulan_lalu} delta={compare.delta_mom} invert={"invert" in ratio ? ratio.invert : false} />

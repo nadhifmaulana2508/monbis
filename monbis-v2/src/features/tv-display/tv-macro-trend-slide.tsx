@@ -159,11 +159,11 @@ export function TvMacroTrendSlide({ data, loading }: { data: unknown; loading: b
   const result = record(data)
   const hasWeeks = Array.isArray(result.weeks) && result.weeks.length > 0
 
-  if (!hasWeeks && loading) return <div role="status" aria-label="Memuat tren makro" className="grid min-h-0 flex-1 grid-cols-1 gap-x-3 gap-y-1 md:grid-cols-2 md:grid-rows-2">{series.map((config) => <TrendSkeleton key={config.key} />)}</div>
-  if (!hasWeeks) return <div className="grid min-h-0 flex-1 place-items-center rounded-lg border border-dashed border-border text-sm text-muted-foreground">Data tren makro belum tersedia untuk periode ini.</div>
+  if (!hasWeeks && loading) return <div role="status" aria-label="Memuat tren makro" className="tv-macro-trend-panels grid min-h-0 flex-1 grid-cols-1 gap-x-3 gap-y-1 md:grid-cols-2 md:grid-rows-2">{series.map((config) => <TrendSkeleton key={config.key} />)}</div>
+  if (!hasWeeks) return <div className="tv-macro-trend-empty grid min-h-0 flex-1 place-items-center rounded-lg border border-dashed border-border text-sm text-muted-foreground">Data tren makro belum tersedia untuk periode ini.</div>
 
   return <div className="flex min-h-0 flex-1 flex-col overflow-y-auto">
-    <div className="grid min-h-0 flex-1 grid-cols-1 gap-x-3 gap-y-1 md:grid-cols-2 md:grid-rows-2">
+    <div className="tv-macro-trend-panels grid min-h-0 flex-1 grid-cols-1 gap-x-3 gap-y-1 md:grid-cols-2 md:grid-rows-2">
       {series.map((config, index) => <TrendChart key={config.key} config={config} points={makePoints(result, config.key)} index={index} />)}
     </div>
   </div>

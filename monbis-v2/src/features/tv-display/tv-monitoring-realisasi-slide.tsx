@@ -83,7 +83,7 @@ function PeriodCard({ config, value }: { config: PeriodConfig; value: DataRecord
       </div>
       <span className="shrink-0 rounded-full border border-border bg-muted/40 px-2 py-1 text-[0.6rem] font-medium text-muted-foreground">{badgeText}</span>
     </CardHeader>
-    <CardContent className="tv-period-list min-h-0 flex-1 space-y-1 overflow-y-auto px-1.5 pb-1.5 pt-1.5">
+    <CardContent className="tv-period-list min-h-0 flex-1 space-y-2 overflow-y-auto px-1.5 pb-1.5 pt-1.5">
       {rows.length ? rows.map((row, index) => {
         const realisasi = numberValue(row.total_realisasi)
         const isZero = realisasi <= 0
@@ -117,7 +117,7 @@ export function TvMonitoringRealisasiSlide({ data, location, loading, profile }:
   const weeklyGrid = profile === "mobile" ? "grid-cols-2" : profile === "tablet" ? "grid-cols-2" : "grid-cols-4"
   const periodsGrid = profile === "mobile" ? "grid-cols-1 overflow-y-auto" : profile === "tablet" ? "grid-cols-2 overflow-y-auto" : "grid-cols-4 overflow-hidden"
 
-  return <Card className="flex h-full min-h-0 flex-col gap-0 border border-border/70 bg-card py-0 shadow-sm ring-0">
+  return <Card className="tv-monitoring-shell flex h-full min-h-0 flex-col gap-0 border border-border/70 bg-card py-0 shadow-sm ring-0">
     <CardHeader className="flex shrink-0 flex-row flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-border/70 px-2.5 !py-1 sm:px-3">
       <div className="min-w-0">
         <CardTitle className="truncate text-sm font-semibold sm:text-base">Monitoring Realisasi Cabang</CardTitle>
@@ -130,17 +130,17 @@ export function TvMonitoringRealisasiSlide({ data, location, loading, profile }:
         </div>
       </div>
     </CardHeader>
-    <CardContent className="flex min-h-0 flex-1 flex-col gap-1.5 overflow-hidden p-1.5 sm:p-2">
+    <CardContent className="flex min-h-0 flex-1 flex-col gap-2.5 overflow-hidden p-1.5 sm:p-2">
       {!hasPeriods && loading ? <div role="status" aria-label="Memuat monitoring realisasi" className="flex min-h-0 flex-1 flex-col gap-2">
-      <div className={`grid shrink-0 gap-1.5 ${weeklyGrid}`}>{Array.from({ length: 4 }, (_, index) => <Card key={index} className="gap-0 border border-border/60 bg-card py-0 shadow-none ring-0"><CardContent className="space-y-1.5 p-1.5"><TvSkeleton className="h-2.5 w-1/2" /><TvSkeleton className="h-4 w-3/4" /></CardContent></Card>)}</div>
-      <div className={`grid min-h-0 flex-1 gap-1.5 ${periodsGrid}`}>{periods.map((period) => <Card key={period.key} className="flex min-h-0 flex-col gap-0 border border-border/70 bg-card py-0 shadow-none ring-0"><CardHeader className="border-b border-border/60 px-2.5 !py-1.5"><TvSkeleton className="h-3.5 w-1/2" /></CardHeader><CardContent className="min-h-0 flex-1 space-y-1 p-1.5">{Array.from({ length: 5 }, (_, index) => <TvSkeleton key={index} className="h-11 w-full" />)}</CardContent></Card>)}</div>
+      <div className={`grid shrink-0 gap-2.5 ${weeklyGrid}`}>{Array.from({ length: 4 }, (_, index) => <Card key={index} className="gap-0 border border-border/60 bg-card py-0 shadow-none ring-0"><CardContent className="space-y-1.5 p-1.5"><TvSkeleton className="h-2.5 w-1/2" /><TvSkeleton className="h-4 w-3/4" /></CardContent></Card>)}</div>
+      <div className={`grid min-h-0 flex-1 gap-2.5 ${periodsGrid}`}>{periods.map((period) => <Card key={period.key} className="flex min-h-0 flex-col gap-0 border border-border/70 bg-card py-0 shadow-none ring-0"><CardHeader className="border-b border-border/60 px-2.5 !py-1.5"><TvSkeleton className="h-3.5 w-1/2" /></CardHeader><CardContent className="min-h-0 flex-1 space-y-1 p-1.5">{Array.from({ length: 5 }, (_, index) => <TvSkeleton key={index} className="h-11 w-full" />)}</CardContent></Card>)}</div>
       </div> : null}
       {!hasPeriods && !loading ? <div className="grid min-h-0 flex-1 place-items-center rounded-lg border border-dashed border-border px-4 text-center text-sm text-muted-foreground">Data monitoring realisasi belum tersedia untuk filter ini.</div> : null}
       {hasPeriods ? <>
-        <div className={`grid shrink-0 gap-1.5 ${weeklyGrid}`}>
+        <div className={`grid shrink-0 gap-2.5 ${weeklyGrid}`}>
           {weekly.map((week, index) => <WeeklySummaryCard key={String(week.key || index)} week={week} index={index} />)}
         </div>
-        <div className={`grid min-h-0 flex-1 gap-1.5 ${periodsGrid}`}>
+        <div className={`grid min-h-0 flex-1 gap-2.5 ${periodsGrid}`}>
           {periods.map((period) => <PeriodCard key={period.key} config={period} value={record(resultPeriods[period.key])} />)}
         </div>
       </> : null}

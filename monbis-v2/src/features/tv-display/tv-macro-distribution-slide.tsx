@@ -1,4 +1,5 @@
 import { useState } from "react"
+import { ChartNoAxesColumn, Table2 } from "lucide-react"
 
 import { Button } from "@/components/ui/button"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card"
@@ -28,6 +29,11 @@ function asRows(value: unknown): Row[] {
 function number(value: unknown) {
   const result = Number(value ?? 0)
   return Number.isFinite(result) ? result : 0
+}
+
+function rowDifference(row: Row) {
+  const net = Number(row.net)
+  return Number.isFinite(net) ? net : number(row.aktual) - number(row.bulan_lalu)
 }
 
 function compactMoney(value: unknown) {
@@ -108,24 +114,28 @@ function DistributionChart({ rows, metric, branchTrend }: { rows: Row[]; metric:
   const low = minimum - padding
   const high = maximum + padding
   const range = high - low || 1
+  const chartLeft = 130
+  const chartRight = 980
+  const chartTop = 100
+  const chartBottom = 430
   const points = rows.map((row, index) => ({
-    x: rows.length < 2 ? 500 : 60 + index * (900 / (rows.length - 1)),
-    y: 430 - ((number(row[metric]) - low) / range) * 320,
+    x: rows.length < 2 ? (chartLeft + chartRight) / 2 : chartLeft + index * ((chartRight - chartLeft) / (rows.length - 1)),
+    y: chartBottom - ((number(row[metric]) - low) / range) * (chartBottom - chartTop),
     value: number(row[metric]),
     label: monthLabel(row),
     date: String(row.tanggal || ""),
   }))
   const line = points.map((point, index) => `${index === 0 ? "M" : "L"} ${point.x} ${point.y}`).join(" ")
-  const area = `${line} L ${points.at(-1)?.x} 450 L ${points[0].x} 450 Z`
+  const area = `${line} L ${points.at(-1)?.x} ${chartBottom + 20} L ${points[0].x} ${chartBottom + 20} Z`
 
   return <div className="flex min-h-40 flex-1 items-stretch">
     <svg className="h-full min-h-[20rem] w-full" viewBox="0 0 1000 560" role="img" aria-label={`Tren ${metricConfig[metric].title}: ${points.map((point) => `${point.label} ${rupiah(point.value)}`).join(", ")}`} preserveAspectRatio="xMidYMid meet">
       {[0, 1, 2, 3].map((index) => {
-        const y = 70 + index * 115
+        const y = chartTop + (chartBottom - chartTop) * index / 3
         const tick = high - (range * index) / 3
         return <g key={index}>
-          <line x1="54" x2="980" y1={y} y2={y} className="stroke-border" strokeDasharray="3 5" />
-          <text x="48" y={y - 4} textAnchor="end" className="fill-muted-foreground" fontSize="14">{compactMoney(tick)}</text>
+          <line x1={chartLeft - 12} x2={chartRight} y1={y} y2={y} className="stroke-border" strokeDasharray="3 5" />
+          <text x={chartLeft - 20} y={y - 4} textAnchor="end" className="fill-muted-foreground" fontSize="14">{compactMoney(tick)}</text>
         </g>
       })}
       <path d={area} className="fill-foreground/5" />
@@ -141,7 +151,7 @@ function DistributionChart({ rows, metric, branchTrend }: { rows: Row[]; metric:
 function DistributionTable({ rows, metric, branchTrend }: { rows: Row[]; metric: MetricKey; branchTrend: boolean }) {
   const tableRows = branchTrend
     ? [...rows].sort((a, b) => String(b.tanggal || "").localeCompare(String(a.tanggal || "")))
-    : [...rows].sort((a, b) => Math.abs(number(b.nominal)) - Math.abs(number(a.nominal)))
+    : [...rows].sort((a, b) => Math.abs(rowDifference(b)) - Math.abs(rowDifference(a)))
 
   if (!tableRows.length) return <div className="grid min-h-40 flex-1 place-items-center text-sm text-muted-foreground">Data belum tersedia.</div>
 
@@ -149,11 +159,11 @@ function DistributionTable({ rows, metric, branchTrend }: { rows: Row[]; metric:
     <table className="w-full min-w-[32rem] table-fixed border-collapse text-left text-xs whitespace-nowrap">
       <colgroup>{(branchTrend ? ["14%", "22%", "32%", "32%"] : ["27%", "18.25%", "18.25%", "18.25%", "18.25%"]).map((width, index) => <col key={index} style={{ width }} />)}</colgroup>
       <thead className="sticky top-0 bg-muted text-muted-foreground">
-        <tr>{branchTrend ? <><th className="px-3 py-2 font-medium">Bulan</th><th className="px-3 py-2 font-medium">Tanggal</th><th className="px-3 py-2 text-right font-medium">{metric === "aset" ? "Posisi" : "Nominal bulanan"}</th><th className="px-3 py-2 text-right font-medium">Perubahan</th></> : <><th className="px-3 py-2 font-medium">Kantor</th><th className="px-3 py-2 text-right font-medium">{metric === "aset" ? "Nominal" : "Selisih"}</th><th className="px-3 py-2 text-right font-medium">Aktual</th><th className="px-3 py-2 text-right font-medium">Bulan lalu</th><th className="px-3 py-2 text-right font-medium">Growth</th></>}</tr>
+        <tr>{branchTrend ? <><th className="px-3 py-2 font-medium">Bulan</th><th className="px-3 py-2 font-medium">Tanggal</th><th className="px-3 py-2 text-right font-medium">{metric === "aset" ? "Posisi" : "Nominal bulanan"}</th><th className="px-3 py-2 text-right font-medium">Perubahan</th></> : <><th className="px-3 py-2 font-medium">Kantor</th><th className="px-3 py-2 text-right font-medium">Aktual</th><th className="px-3 py-2 text-right font-medium">Bulan lalu</th><th className="px-3 py-2 text-right font-medium">Selisih</th><th className="px-3 py-2 text-right font-medium">Growth</th></>}</tr>
       </thead>
       <tbody>
         {tableRows.map((row, index) => <tr key={`${String(row.kode_kantor || row.tanggal || "row")}-${index}`} className="border-t border-border/60 odd:bg-muted/15">
-          {branchTrend ? <><td className="px-3 py-2 font-medium">{monthLabel(row)}</td><td className="px-3 py-2 text-muted-foreground">{String(row.tanggal || "—")}</td><td className="px-3 py-2 text-right font-semibold tabular-nums">{rupiah(row[metric])}</td><td className="px-3 py-2 text-right tabular-nums">{growthLabel(row.growth)}</td></> : <><td className="px-3 py-2"><span className="font-medium">{String(row.kode_kantor || "—")}</span><span className="ml-2 text-muted-foreground">{branchName(row)}</span></td><td className="px-3 py-2 text-right font-semibold tabular-nums">{rupiah(row.nominal)}</td><td className="px-3 py-2 text-right tabular-nums">{rupiah(row.aktual)}</td><td className="px-3 py-2 text-right tabular-nums">{rupiah(row.bulan_lalu)}</td><td className="px-3 py-2 text-right tabular-nums">{growthLabel(row.growth)}</td></>}
+          {branchTrend ? <><td className="px-3 py-2 font-medium">{monthLabel(row)}</td><td className="px-3 py-2 text-muted-foreground">{String(row.tanggal || "—")}</td><td className="px-3 py-2 text-right font-semibold tabular-nums">{rupiah(row[metric])}</td><td className="px-3 py-2 text-right tabular-nums">{growthLabel(row.growth)}</td></> : <><td className="px-3 py-2"><span className="font-medium">{String(row.kode_kantor || "—")}</span><span className="ml-2 text-muted-foreground">{branchName(row)}</span></td><td className="px-3 py-2 text-right tabular-nums">{rupiah(row.aktual)}</td><td className="px-3 py-2 text-right tabular-nums">{rupiah(row.bulan_lalu)}</td><td className="px-3 py-2 text-right font-semibold tabular-nums">{rupiah(rowDifference(row))}</td><td className="px-3 py-2 text-right tabular-nums">{growthLabel(row.growth)}</td></>}
         </tr>)}
       </tbody>
     </table>
@@ -175,6 +185,11 @@ function MetricPanel({ data, metric, loading, branchTrend, branchInfo, period }:
   const branchRows = asRows(asRecord(data.branch_ytd).items)
   const rows = branchTrend ? addBranchGrowth(branchRows, metric) : normalRows
   const view = selectedView ?? (branchTrend ? "table" : config.defaultView)
+  const viewToggle = <div className="inline-flex shrink-0 rounded-md border border-border/70 bg-muted/35 p-0.5" role="group" aria-label={`Tampilan ${config.title}`}>
+    {(["chart", "table"] as const).map((option) => <Button key={option} type="button" size="icon-xs" variant={view === option ? "secondary" : "ghost"} aria-label={`${option === "chart" ? "Tampilkan grafik" : "Tampilkan tabel"} ${config.title}`} title={option === "chart" ? "Grafik" : "Tabel"} aria-pressed={view === option} onClick={() => setSelectedView(option)}>
+      {option === "chart" ? <ChartNoAxesColumn aria-hidden="true" /> : <Table2 aria-hidden="true" />}
+    </Button>)}
+  </div>
   const summary = asRecord(metricData.summary)
   const total = branchTrend
     ? metric === "aset" ? number(branchRows.at(-1)?.aset) : branchRows.reduce((sum, row) => sum + number(row[metric]), 0)
@@ -210,26 +225,22 @@ function MetricPanel({ data, metric, loading, branchTrend, branchInfo, period }:
     : `Posisi ${String(data.tanggal || "—")} · Pembanding ${String(data.tanggal_bulan_lalu || "—")}`
 
   return <Card className="flex min-h-[28rem] min-w-0 flex-col gap-0 border border-border/70 bg-card/95 py-0 shadow-sm ring-0 xl:min-h-0">
-    {!branchTrend ? <CardHeader className="shrink-0 border-b border-border/70 px-3 py-2.5 sm:px-4">
+    {!branchTrend ? <CardHeader className="flex shrink-0 flex-row items-center justify-between gap-2 border-b border-border/70 px-3 py-2.5 sm:px-4">
       <div className="min-w-0">
         <CardTitle className="truncate text-base font-semibold sm:text-lg">{panelTitle}</CardTitle>
         <CardDescription className="truncate text-[0.65rem] sm:text-xs">{periodLabel}</CardDescription>
       </div>
+      {viewToggle}
     </CardHeader> : null}
     <CardContent className="flex min-h-0 flex-1 flex-col gap-2.5 p-2.5 sm:p-3">
-      {branchTrend ? <p className="shrink-0 text-[0.58rem] font-semibold uppercase tracking-wide text-muted-foreground">{config.title}</p> : null}
-      <div className={`grid shrink-0 gap-1.5 ${branchTrend ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2"}`}>
+      {branchTrend ? <div className="flex shrink-0 items-center justify-between gap-2"><p className="text-[0.58rem] font-semibold uppercase tracking-wide text-muted-foreground">{config.title}</p>{viewToggle}</div> : null}
+      <div className={`grid shrink-0 gap-2.5 ${branchTrend ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-2"}`}>
         {summaryCards.map((item, index) => <div key={`${item.label}-${index}`} className={`min-w-0 rounded-md border border-border/60 bg-muted/25 px-2.5 py-2 ${index === 2 ? "col-span-2 sm:col-span-1" : ""}`}>
           <p className="truncate text-[0.58rem] text-muted-foreground">{item.label}</p>
           {loading ? <TvSkeleton className="mt-1 h-4 w-3/4" /> : <p className="mt-0.5 truncate text-[0.72rem] font-semibold tabular-nums sm:text-sm" title={typeof item.value === "string" ? item.value : undefined}>{item.value}</p>}
         </div>)}
       </div>
-      <div className="flex shrink-0 items-center justify-between gap-2">
-        <p className="text-[0.65rem] font-medium text-muted-foreground">{branchTrend ? "Perkembangan bulanan" : `${rows.length.toLocaleString("id-ID")} kantor`}</p>
-        <div className="inline-flex rounded-md border border-border/70 bg-muted/35 p-0.5" role="group" aria-label={`Tampilan ${config.title}`}>
-          {(["chart", "table"] as const).map((option) => <Button key={option} type="button" size="sm" variant={view === option ? "secondary" : "ghost"} aria-pressed={view === option} className="h-7 px-2.5 text-[0.65rem]" onClick={() => setSelectedView(option)}>{option === "chart" ? "Grafik" : "Tabel"}</Button>)}
-        </div>
-      </div>
+      {branchTrend ? <p className="shrink-0 text-[0.65rem] font-medium text-muted-foreground">Perkembangan bulanan</p> : null}
       {loading && rows.length === 0 ? <div role="status" aria-label={`Memuat ${config.title}`} className="min-h-0 flex-1 space-y-3 overflow-hidden py-1">{Array.from({ length: 7 }, (_, index) => <div key={index} className="space-y-1.5"><TvSkeleton className="h-3 w-2/3" /><TvSkeleton className="h-1.5 w-full" /></div>)}</div>
         : view === "chart" ? <DistributionChart rows={rows} metric={metric} branchTrend={branchTrend} />
           : <DistributionTable rows={rows} metric={metric} branchTrend={branchTrend} />}

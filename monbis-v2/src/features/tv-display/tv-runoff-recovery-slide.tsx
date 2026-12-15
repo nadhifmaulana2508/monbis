@@ -106,7 +106,7 @@ function ComparisonCard({ config, source, loading }: { config: ComparisonConfig;
       <CardTitle className="min-w-0 truncate text-sm font-semibold sm:text-base">{config.accent} {config.title}</CardTitle>
       <p className="shrink-0 text-right text-[0.6rem] font-semibold text-muted-foreground sm:text-xs">{config.deltaLabel}: <span className={`inline-flex rounded border px-1.5 py-0.5 ${deltaTone}`}>{delta < 0 ? "−" : "+"} Rp {money(Math.abs(delta))}</span></p>
     </CardHeader>
-    <CardContent className="flex min-h-0 flex-1 flex-col gap-1.5 p-1.5 sm:p-2">
+    <CardContent className="flex min-h-0 flex-1 flex-col gap-2.5 p-1.5 sm:p-2">
       <div className="grid shrink-0 grid-cols-2 gap-2">
         {[{ key: config.totalA, label: config.totalALabel, value: total[config.totalA], color: config.totalATone }, { key: config.totalB, label: config.totalBLabel, value: total[config.totalB], color: config.totalBTone }].map((item) => {
           const style = tone(item.color)
@@ -116,7 +116,7 @@ function ComparisonCard({ config, source, loading }: { config: ComparisonConfig;
           </div>
         })}
       </div>
-      <div className="grid min-h-0 flex-1 grid-cols-2 auto-rows-fr gap-1.5">
+      <div className="grid min-h-0 flex-1 grid-cols-2 auto-rows-fr gap-2.5">
         {loading && detail.length === 0 ? Array.from({ length: 4 }, (_, index) => <div key={index} className="space-y-2 rounded-lg border border-border/60 bg-muted/20 p-2"><TvSkeleton className="h-3 w-2/3" /><TvSkeleton className="h-2 w-full" /><TvSkeleton className="h-2 w-3/4" /></div>) : detail.length ? detail.map((row, index) => {
           const valueA = number(row[config.rowA])
           const valueB = number(row[config.rowB])
@@ -165,7 +165,7 @@ function RunoffTrendChart({ source, date, loading }: { source: unknown; date: st
         </div>)}
       </div>
     </CardHeader>
-    <CardContent className="flex min-h-0 flex-1 flex-col gap-1.5 p-2 sm:p-3">
+    <CardContent className="flex min-h-0 flex-1 flex-col gap-2.5 p-2 sm:p-3">
       <div className="flex shrink-0 items-center justify-center gap-4 text-[0.65rem] font-medium text-muted-foreground">
         {series.map((item) => <span key={item.key} className="flex items-center gap-1.5"><span className={`size-2.5 ${item.key === "total_realisasi" ? "rounded-full bg-foreground" : "rounded-sm bg-muted-foreground"}`} />{item.label}</span>)}
       </div>

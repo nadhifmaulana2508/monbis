@@ -60,7 +60,7 @@ function ListColumn({ config, loading }: { config: ListConfig; loading: boolean 
         <div className="flex items-center justify-between gap-3"><TvSkeleton className="h-2.5 w-1/3" /><TvSkeleton className="h-3 w-1/4" /></div>
         <TvSkeleton className="h-1.5 w-full" />
       </div>)}
-    </div> : config.rows.length ? <ol className="space-y-1.5 sm:space-y-2 xl:space-y-1.5">
+    </div> : config.rows.length ? <ol className="space-y-2">
       {config.rows.slice(0, 5).map((row, index) => {
         const value = Math.abs(number(row[config.valueKey]))
         const width = value > 0 ? Math.max(2, (value / maximum) * 100) : 0
@@ -102,8 +102,8 @@ function ProductSavingsPanel({ data, mode, loading }: { data: unknown; mode: Mod
   ]
 
   return <Card aria-label={deposit ? "Data deposito" : "Data tabungan"} className="flex min-h-[22rem] min-w-0 flex-col gap-0 overflow-hidden border border-border/70 bg-card/95 py-0 shadow-sm ring-0 xl:min-h-0">
-    <CardContent className="grid min-h-0 flex-1 grid-cols-1 gap-y-2 overflow-auto p-1.5 sm:grid-cols-2 sm:gap-y-0 sm:p-2 xl:overflow-hidden">
-        {config.map((column, index) => <div key={column.title} className={`${index % 2 === 1 ? "border-border/60 sm:border-l" : ""} ${index >= 2 ? "border-t border-border/60 sm:border-t-0" : ""}`}>
+    <CardContent className="grid min-h-0 flex-1 grid-cols-1 gap-2.5 overflow-auto p-1.5 sm:grid-cols-2 sm:gap-3 sm:p-2 xl:overflow-hidden">
+        {config.map((column) => <div key={column.title} className="min-w-0 rounded-lg border border-border/60 bg-muted/20">
           <ListColumn config={column} loading={loading} />
         </div>)}
     </CardContent>

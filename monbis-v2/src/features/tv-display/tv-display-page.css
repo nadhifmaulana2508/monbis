@@ -1,3 +1,174 @@
+.tv-display[data-theme="light"] {
+  --background: #191816;
+  --foreground: #f8f7f4;
+  --card: #ffffff;
+  --card-foreground: #20201e;
+  --popover: #ffffff;
+  --popover-foreground: #20201e;
+  --primary: #bc7829;
+  --primary-foreground: #21170c;
+  --secondary: #2b2926;
+  --secondary-foreground: #f8f7f4;
+  --muted: #262422;
+  --muted-foreground: #c7c1b8;
+  --accent: #3a3021;
+  --accent-foreground: #f3c675;
+  --border: #403b34;
+  --input: #514a40;
+  --ring: #c99144;
+  --chart-1: #bc7829;
+  --chart-2: #292724;
+  --chart-3: #9d6729;
+  --chart-4: #817a70;
+  --chart-5: #d2c9bb;
+  color-scheme: light;
+}
+
+.tv-display[data-theme="light"] [data-slot="card"] {
+  --background: #ffffff;
+  --foreground: #20201e;
+  --card: #ffffff;
+  --card-foreground: #20201e;
+  --popover: #ffffff;
+  --popover-foreground: #20201e;
+  --secondary: #eee9e0;
+  --secondary-foreground: #30271c;
+  --muted: #f0eeea;
+  --muted-foreground: #6d6962;
+  --accent: #f6ead7;
+  --accent-foreground: #774b1c;
+  --border: #ded9d0;
+  --input: #d5cfc5;
+  --ring: #c99144;
+  border-color: #e1ddd5;
+  background-color: #ffffff;
+  box-shadow: 0 2px 7px rgb(49 38 22 / 6%);
+}
+
+.tv-display[data-theme="light"][data-current-slide="2"] {
+  --background: #191816;
+  --foreground: #f8f7f4;
+  --secondary: #2b2926;
+  --secondary-foreground: #f8f7f4;
+  --muted: #262422;
+  --muted-foreground: #c7c1b8;
+  --accent: #3a3021;
+  --accent-foreground: #f3c675;
+  --border: #403b34;
+  --input: #514a40;
+}
+
+.tv-display[data-theme="light"][data-current-slide="2"] .tv-macro-trend-panels > section {
+  --background: #f4f2ee;
+  --foreground: #20201e;
+  --muted: #f0eeea;
+  --muted-foreground: #6d6962;
+  --border: #ded9d0;
+  padding: 0.65rem 0.8rem !important;
+  border: 1px solid #ded9d0 !important;
+  border-radius: 0.75rem;
+  background: #f4f2ee;
+  color: #20201e;
+}
+
+.tv-display[data-theme="light"][data-current-slide="2"] .tv-macro-trend-panels {
+  column-gap: clamp(0.625rem, 0.85vw, 1rem);
+  row-gap: clamp(0.625rem, 0.85vw, 1rem);
+}
+
+.tv-display[data-theme="light"][data-current-slide="2"] .tv-macro-trend-empty {
+  border-color: #403b34;
+  background: #191816;
+  color: #c7c1b8;
+}
+
+.tv-display[data-theme="light"][data-current-slide="2"] .tv-macro-trend-panels [class*="border-green-800"] {
+  border-color: #86efac;
+  background: #dcfce7;
+  color: #166534;
+}
+
+.tv-display[data-theme="light"][data-current-slide="2"] .tv-macro-trend-panels [class*="border-red-800"] {
+  border-color: #fca5a5;
+  background: #fee2e2;
+  color: #991b1b;
+}
+
+.tv-display[data-theme="light"] .tv-slide-grid {
+  padding: 0.55rem;
+  border: 1px solid #37332d;
+  border-radius: 0.85rem;
+  background: #191816;
+}
+
+.tv-display .tv-slide-grid {
+  column-gap: clamp(0.625rem, 0.85vw, 1rem) !important;
+  row-gap: clamp(0.625rem, 0.85vw, 1rem) !important;
+}
+
+.tv-display .tv-macro-trend-panels {
+  column-gap: clamp(0.625rem, 0.85vw, 1rem) !important;
+  row-gap: clamp(0.625rem, 0.85vw, 1rem) !important;
+}
+
+.tv-display[data-theme="light"] [data-slot="card"].tv-monitoring-shell {
+  --background: #191816;
+  --foreground: #f8f7f4;
+  --card: #191816;
+  --card-foreground: #f8f7f4;
+  --secondary: #2b2926;
+  --secondary-foreground: #f8f7f4;
+  --muted: #262422;
+  --muted-foreground: #c7c1b8;
+  --border: #403b34;
+  --input: #514a40;
+  background-color: #191816 !important;
+  border-color: #403b34;
+  box-shadow: none;
+}
+
+.tv-display[data-theme="light"] > header {
+  --background: #191816;
+  --foreground: #f8f7f4;
+  --primary: #e6b15e;
+  --primary-foreground: #261a0b;
+  --secondary: #2b2926;
+  --secondary-foreground: #f8f7f4;
+  --muted: #2b2926;
+  --muted-foreground: #c7c1b8;
+  --accent: #3a3021;
+  --accent-foreground: #f3c675;
+  --border: #403b34;
+  --input: #514a40;
+  background-color: #191816 !important;
+  border-bottom: 1px solid #a9702c !important;
+  box-shadow: 0 2px 12px rgb(24 19 12 / 16%);
+  color: #f8f7f4;
+}
+
+.tv-display[data-theme="light"] .tv-slide-heading {
+  --foreground: #fffdfa;
+  --muted-foreground: #d2cbc1;
+  --primary: #f0bd68;
+  align-items: center;
+  padding: 0.55rem 0.8rem !important;
+  border: 1px solid #39352f;
+  border-left: 3px solid #c18436;
+  border-radius: 0.65rem;
+  background: linear-gradient(105deg, #1e1c19, #29251f);
+  color: #fffdfa;
+}
+
+.tv-display[data-theme="light"] .tv-compact-controls {
+  border-color: #4c4438;
+  background: #191816;
+  color: #f8f7f4;
+}
+
+.tv-display[data-theme="light"] .tv-compact-controls [data-slot="button"] {
+  color: #f8f7f4;
+}
+
 .tv-display[data-screen-profile="tv_nhd"] {
   font-size: 13px;
 }

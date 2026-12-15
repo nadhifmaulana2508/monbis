@@ -105,6 +105,7 @@ const screenProfiles = [
   { value: "tablet", label: "Tablet" },
   { value: "mobile", label: "Mobile" },
 ]
+const TV_POSTER_DURATION_MS = 60_000
 
 function localDate() {
   const now = new Date()
@@ -476,7 +477,7 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
 
   useEffect(() => {
     if (access !== "ready" || !posterVisible) return
-    const timer = window.setTimeout(() => setPosterVisible(false), 10_000)
+    const timer = window.setTimeout(() => setPosterVisible(false), TV_POSTER_DURATION_MS)
     return () => window.clearTimeout(timer)
   }, [access, posterCycle, posterVisible])
 
@@ -734,13 +735,13 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
   if (access === "checking") return <main className="grid min-h-dvh place-items-center bg-background text-sm text-muted-foreground"><div className="flex items-center gap-2"><LoaderCircle className="size-4 animate-spin" />Memverifikasi akses TV Cabang…</div></main>
   if (access === "error") return <TvAccessCard mode={mode} error={accessError || "Akses TV tidak dapat diverifikasi."} onRetry={startTvAccess} />
 
-  return <main data-screen-profile={effectiveScreenProfile} data-tv-layout={mobileFlowLayout ? "mobile" : "desktop"} data-theme={theme} onPointerDownCapture={(event) => {
+  return <main data-screen-profile={effectiveScreenProfile} data-tv-layout={mobileFlowLayout ? "mobile" : "desktop"} data-theme={theme} data-current-slide={currentSlide} onPointerDownCapture={(event) => {
     if (mode !== "cabang" || document.fullscreenElement) return
     if (event.target instanceof Element && event.target.closest("button[aria-label='Layar penuh'], button[aria-label='Tutup sesi TV']")) return
     void document.documentElement.requestFullscreen().catch(() => {})
   }} className={`tv-display ${theme === "dark" ? "dark" : ""} flex min-h-0 flex-col bg-background text-foreground ${mobileFlowLayout ? "relative w-full overflow-visible" : "fixed left-1/2 top-1/2 overflow-hidden"}`} style={{ colorScheme: theme, fontSize: effectiveScreenProfile === "tv_nhd" ? "13px" : effectiveScreenProfile === "tv_sd" || effectiveScreenProfile === "tv_xga" || effectiveScreenProfile === "tablet" ? "14px" : effectiveScreenProfile === "tv_hd" ? "15px" : effectiveScreenProfile === "tv_qhd" ? "18px" : effectiveScreenProfile === "tv_4k" ? "21px" : "16px", width: `${displayWidth}px`, height: mobileFlowLayout ? "auto" : `${viewport.height}px`, minHeight: mobileFlowLayout ? "100vh" : undefined, position: mobileFlowLayout ? "relative" : "fixed", left: mobileFlowLayout ? "auto" : "50%", top: mobileFlowLayout ? "auto" : "50%", transform: mobileFlowLayout ? "none" : "translate(-50%, -50%)", overflow: mobileFlowLayout ? "visible" : "hidden", marginInline: mobileFlowLayout ? "auto" : undefined }}>
     {!controlsVisible ? <button type="button" tabIndex={-1} aria-label="Tampilkan header kontrol TV" title="Arahkan pointer ke sini untuk menampilkan header" className="fixed inset-x-0 top-0 z-50 h-5 cursor-default bg-transparent" onPointerEnter={showControls} onPointerDown={showControls} /> : null}
-    {!controlsVisible && !compactControlsHidden ? <div className="fixed left-1/2 top-3 z-40 flex max-w-[min(92vw,22rem)] -translate-x-1/2 items-center gap-0.5 rounded-full border border-border/80 bg-background/95 p-1 shadow-lg backdrop-blur">
+    {!controlsVisible && !compactControlsHidden ? <div className="tv-compact-controls fixed left-1/2 top-3 z-40 flex max-w-[min(92vw,22rem)] -translate-x-1/2 items-center gap-0.5 rounded-full border border-border/80 bg-background/95 p-1 shadow-lg backdrop-blur">
       <Button variant="ghost" size="icon" className="size-9 shrink-0 rounded-full" aria-label={theme === "dark" ? "Gunakan tema terang" : "Gunakan tema gelap"} title="Ganti tema" onClick={toggleTheme}>{theme === "dark" ? <Sun /> : <Moon />}</Button>
       <Button variant="ghost" size="icon" className="size-9 shrink-0 rounded-full" aria-label="Buka pengaturan TV" title="Pengaturan TV" onClick={() => { setDraftFilters(filters); setDraftZoom(zoom); setDraftSlideDurationSeconds(slideDurationSeconds); setDraftTextScale(textScale); setDraftScreenProfile(screenProfile); showControls(); setShowSettings(true) }}><Settings2 /></Button>
       <span className="truncate pr-3 text-xs font-semibold text-primary sm:text-sm">{compactOfficeLabel(filters.office, offices)}</span>
@@ -841,17 +842,7 @@ export function TvDisplayPage({ mode }: TvDisplayPageProps) {
 
     <section ref={fitStageRef} className={`flex flex-col ${mobileFlowLayout ? "w-full flex-none overflow-visible" : "min-h-0 flex-1 overflow-hidden"} ${currentSlide === 2 ? "px-3 pb-1 pt-1 sm:px-5 sm:pb-1 sm:pt-1.5 lg:px-7" : "px-3 pb-1.5 pt-2 sm:px-5 sm:pb-2 sm:pt-2.5 lg:px-7"}`} aria-label="Tampilan presentasi TV MONBIS">
       <div ref={fitContentRef} className={`tv-slide-fit flex min-w-0 flex-col ${mobileFlowLayout ? "w-full flex-none overflow-visible" : "h-full min-h-0 shrink-0 overflow-hidden"} origin-top-left`} style={mobileFlowLayout ? { width: "100%", height: "auto", transform: "none" } : { width: `calc(100% / ${slideFitScale})`, height: `calc(100% / ${slideFitScale})`, transform: `scale(${slideFitScale})` }}>
-      {currentSlide === 2 ? <div className="flex shrink-0 items-center justify-between gap-2 pb-1">
-        <div className="flex min-w-0 items-baseline gap-2">
-          <p className="shrink-0 text-[0.56rem] font-medium uppercase tracking-[0.1em] text-muted-foreground">{String(currentSlide + 1).padStart(2, "0")} / {String(slides.length).padStart(2, "0")}</p>
-          <h1 className="truncate text-sm font-semibold tracking-tight sm:text-base">{selectedSlide.title}</h1>
-          <p className="hidden truncate text-[0.68rem] text-muted-foreground lg:block">{selectedSlide.caption}</p>
-        </div>
-        <div className="hidden shrink-0 items-center gap-3 text-[0.6rem] text-muted-foreground sm:flex">
-          <span>{filters.closingDate ? `Closing ${filters.closingDate}` : "Closing —"}</span>
-          <span>{loading ? "Memperbarui…" : lastUpdated ? `Diperbarui ${lastUpdated}` : "Menunggu data"}</span>
-        </div>
-      </div> : currentSlide !== 1 && currentSlide !== 3 && (distributionBranchMode || (currentSlide !== 8 && currentSlide !== 9)) ? <div className="flex shrink-0 items-end justify-between gap-3 pb-1.5 sm:pb-2">
+      {currentSlide !== 1 && currentSlide !== 2 && currentSlide !== 3 && (distributionBranchMode || (currentSlide !== 8 && currentSlide !== 9)) ? <div className="tv-slide-heading flex shrink-0 items-end justify-between gap-3 pb-1.5 sm:pb-2">
         <div className="min-w-0">
           <p className="text-[0.58rem] font-medium uppercase tracking-[0.12em] text-muted-foreground">{String(currentSlide + 1).padStart(2, "0")} / {String(slides.length).padStart(2, "0")}</p>
           <h1 className="truncate text-base font-semibold tracking-tight sm:text-lg">{slideTitle}</h1>

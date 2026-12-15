@@ -1,6 +1,10 @@
 {
   "private": true,
   "scripts": {
+    "build": "node ./tools/build-react-apps.mjs",
+    "build:kpi-tukin": "npm --prefix ./kpi-tukin run build",
+    "build:monbis-v2": "npm --prefix ./monbis-v2 run build",
+    "build:rbb-bisnis": "npm --prefix ./rbb-bisnis run build",
     "build:tv": "npm --prefix ./monbis-v2 run build:tv"
   }
 }
