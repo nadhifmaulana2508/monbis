@@ -2271,7 +2271,7 @@ class KreditController {
         $rekap_by = $b['rekap_by'] ?? 'bulan'; 
         
         // Panggil Helper Filter (PENTING: pakai prefix 'n' karena kita mau JOIN)
-        $filterData = buildBankFilters($b, 'n');
+        $filterData = buildBankFilters($b, 'n', true);
         $filterSql  = $filterData['sql'];
         $paramsBind = $filterData['params'];
         $statusJatuhTempo = strtoupper(trim((string)($b['status_jatuh_tempo'] ?? 'ALL')));
@@ -2415,7 +2415,7 @@ class KreditController {
             });
 
             // Ambil Dropdown Data dari Helper
-            $dropdownData = getDropdownKankasAo($this->pdo, $b);
+            $dropdownData = getDropdownKankasAo($this->pdo, $b, true);
 
             return sendResponse(200, "Rekap MOB (Group by: $rekap_by)", [
                 'posisi_data'     => $harian_date,
@@ -2471,7 +2471,7 @@ class KreditController {
         }
 
         // 1. Panggil Helper Filter (Gunakan prefix 'n' karena query JOIN)
-        $filterData = buildBankFilters($b, 'n');
+        $filterData = buildBankFilters($b, 'n', true);
         $filterSql  = $filterData['sql'];
         $paramsBind = $filterData['params'];
         $statusJatuhTempo = strtoupper(trim((string)($b['status_jatuh_tempo'] ?? 'ALL')));

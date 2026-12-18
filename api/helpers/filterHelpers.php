@@ -5,7 +5,7 @@
  * Meracik query filter untuk Korwil, Cabang, Kankas, dan AO
  * Mendukung prefix alias (misal: 'n.' untuk nominatif n)
  */
-function buildBankFilters($input, $prefix = '') {
+function buildBankFilters($input, $prefix = '', bool $matchAoEmployeeId = false) {
     $sql = "";
     $params = [];
     $pfx = $prefix ? $prefix . '.' : '';
@@ -40,8 +40,29 @@ function buildBankFilters($input, $prefix = '') {
 
     // 3. Filter AO (Group 2)
     if (!empty($ao)) {
-        $sql .= " AND {$pfx}kode_group2 = :ao";
-        $params[':ao'] = $ao;
+        if ($matchAoEmployeeId) {
+            $sql .= " AND EXISTS (
+                SELECT 1
+                FROM ao_kredit ao_filter
+                WHERE NULLIF(TRIM(CAST(ao_filter.kode_kantor AS CHAR)), '') IS NOT NULL
+                  AND TRIM(LEADING '0' FROM TRIM(CAST(ao_filter.kode_kantor AS CHAR))) =
+                      TRIM(LEADING '0' FROM TRIM(CAST({$pfx}kode_cabang AS CHAR)))
+                  AND NULLIF(TRIM(CAST({$pfx}kode_group2 AS CHAR)), '') IS NOT NULL
+                  AND (
+                      TRIM(CAST(ao_filter.kode_group2 AS CHAR)) = TRIM(CAST({$pfx}kode_group2 AS CHAR))
+                      OR TRIM(CAST(ao_filter.id_peg AS CHAR)) = TRIM(CAST({$pfx}kode_group2 AS CHAR))
+                  )
+                  AND (
+                      TRIM(CAST(ao_filter.kode_group2 AS CHAR)) = :ao_group
+                      OR TRIM(CAST(ao_filter.id_peg AS CHAR)) = :ao_id
+                  )
+            )";
+            $params[':ao_group'] = trim((string)$ao);
+            $params[':ao_id'] = trim((string)$ao);
+        } else {
+            $sql .= " AND {$pfx}kode_group2 = :ao";
+            $params[':ao'] = $ao;
+        }
     }
 
     return [
@@ -53,7 +74,7 @@ function buildBankFilters($input, $prefix = '') {
 /**
  * Mengambil list Kankas & AO berdasarkan Cabang/Korwil (Membaca Master Tabel)
  */
-function getDropdownKankasAo($pdo, $input) {
+function getDropdownKankasAo($pdo, $input, bool $includeAoEmployeeId = false) {
     $kode_kantor = $input['kode_kantor'] ?? null;
     $korwil      = strtoupper($input['korwil'] ?? '');
 
@@ -90,10 +111,20 @@ function getDropdownKankasAo($pdo, $input) {
         $listKankas = $stmtK->fetchAll(PDO::FETCH_ASSOC);
 
         // Eksekusi Master AO (mengacu ke gambar ke-1)
-        $sqlAo = "SELECT kode_group2 as kode, nama_ao as nama 
-                  FROM ao_kredit 
-                  WHERE 1=1 {$sqlFilter} 
-                  ORDER BY kode_kantor ASC, nama_ao ASC";
+        if ($includeAoEmployeeId) {
+            $aoKey = "COALESCE(NULLIF(TRIM(CAST(kode_group2 AS CHAR)), ''), NULLIF(TRIM(CAST(id_peg AS CHAR)), ''))";
+            $sqlAo = "SELECT {$aoKey} AS kode, MAX(NULLIF(TRIM(nama_ao), '')) AS nama
+                      FROM ao_kredit
+                      WHERE 1=1 {$sqlFilter}
+                        AND {$aoKey} IS NOT NULL
+                      GROUP BY {$aoKey}
+                      ORDER BY MIN(kode_kantor) ASC, nama ASC";
+        } else {
+            $sqlAo = "SELECT kode_group2 as kode, nama_ao as nama
+                      FROM ao_kredit
+                      WHERE 1=1 {$sqlFilter}
+                      ORDER BY kode_kantor ASC, nama_ao ASC";
+        }
         
         $stmtA = $pdo->prepare($sqlAo);
         foreach ($params as $key => $val) { $stmtA->bindValue($key, $val); }
