@@ -89,6 +89,93 @@ class RepaymentRateController {
         return $mode === 'baki_debet' ? 'baki_debet' : 'saldo_bank';
     }
 
+    private function getAoIdentityMapForOffice(string $kodeKantor): array {
+        $stmt = $this->pdo->prepare("SELECT
+                TRIM(CAST(kode_group2 AS CHAR)) AS kode_group2,
+                TRIM(CAST(id_peg AS CHAR)) AS id_peg,
+                TRIM(CAST(nama_ao AS CHAR)) AS nama_ao
+            FROM ao_kredit
+            WHERE NULLIF(TRIM(CAST(kode_kantor AS CHAR)), '') IS NOT NULL
+              AND TRIM(LEADING '0' FROM TRIM(CAST(kode_kantor AS CHAR))) =
+                  TRIM(LEADING '0' FROM TRIM(:kode_kantor))
+            ORDER BY TRIM(CAST(id_peg AS CHAR)), TRIM(CAST(kode_group2 AS CHAR)), TRIM(CAST(nama_ao AS CHAR))");
+        $stmt->bindValue(':kode_kantor', $kodeKantor);
+        $stmt->execute();
+
+        $candidatesBySource = [];
+        $namesByCanonical = [];
+        $sourcesByCanonical = [];
+        foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+            $groupCode = trim((string)($row['kode_group2'] ?? ''));
+            $employeeId = trim((string)($row['id_peg'] ?? ''));
+            $name = trim((string)($row['nama_ao'] ?? ''));
+            $canonical = $employeeId !== '' ? $employeeId : $groupCode;
+            if ($canonical === '') continue;
+
+            if ($name !== '' && !isset($namesByCanonical[$canonical])) {
+                $namesByCanonical[$canonical] = $name;
+            }
+
+            foreach (array_unique(array_filter([$groupCode, $employeeId], static function ($value) {
+                return $value !== '';
+            })) as $sourceCode) {
+                $candidatesBySource[$sourceCode][$canonical] = true;
+                $sourcesByCanonical[$canonical][$sourceCode] = true;
+            }
+        }
+
+        $canonicalBySource = [];
+        foreach ($candidatesBySource as $sourceCode => $candidates) {
+            // Ambiguous master mappings stay as their raw code so totals are
+            // never silently assigned to the wrong AO.
+            if (count($candidates) === 1) {
+                $canonicalBySource[$sourceCode] = (string)array_key_first($candidates);
+            }
+        }
+
+        return [
+            'canonical_by_source' => $canonicalBySource,
+            'names_by_canonical' => $namesByCanonical,
+            'sources_by_canonical' => array_map(static function ($sources) {
+                return array_keys($sources);
+            }, $sourcesByCanonical),
+        ];
+    }
+
+    private function getAoFilterExistsSql(string $nominatifAlias, string $prefix): string {
+        $masterAlias = $prefix . '_master';
+        $groupParam = ':' . $prefix . '_group';
+        $employeeParam = ':' . $prefix . '_id';
+
+        return "EXISTS (
+            SELECT 1
+            FROM ao_kredit {$masterAlias}
+            WHERE NULLIF(TRIM(CAST({$masterAlias}.kode_kantor AS CHAR)), '') IS NOT NULL
+              AND TRIM(LEADING '0' FROM TRIM(CAST({$masterAlias}.kode_kantor AS CHAR))) =
+                  TRIM(LEADING '0' FROM TRIM(CAST({$nominatifAlias}.kode_cabang AS CHAR)))
+              AND NULLIF(TRIM(CAST({$nominatifAlias}.kode_group2 AS CHAR)), '') IS NOT NULL
+              AND (
+                  TRIM(CAST({$masterAlias}.kode_group2 AS CHAR)) = TRIM(CAST({$nominatifAlias}.kode_group2 AS CHAR))
+                  OR TRIM(CAST({$masterAlias}.id_peg AS CHAR)) = TRIM(CAST({$nominatifAlias}.kode_group2 AS CHAR))
+              )
+              AND (
+                  TRIM(CAST({$masterAlias}.kode_group2 AS CHAR)) = {$groupParam}
+                  OR TRIM(CAST({$masterAlias}.id_peg AS CHAR)) = {$employeeParam}
+              )
+        )";
+    }
+
+    private function bindAoFilter($stmt, $aoCode, string $prefix): void {
+        if ($aoCode === null || trim((string)$aoCode) === '') return;
+        $groupParam = ':' . $prefix . '_group';
+        $employeeParam = ':' . $prefix . '_id';
+        foreach ([$groupParam, $employeeParam] as $placeholder) {
+            if (preg_match('/' . preg_quote($placeholder, '/') . '(?![A-Za-z0-9_])/', $stmt->queryString)) {
+                $stmt->bindValue($placeholder, trim((string)$aoCode), PDO::PARAM_STR);
+            }
+        }
+    }
+
     private function getDueDaysForRequest(string $harian, $tglTagih = 'ALL'): array {
         $curTime = strtotime($harian);
         $month = (int)date('n', $curTime);
@@ -166,7 +253,7 @@ class RepaymentRateController {
             $kc      = !empty($b['kode_kantor']) ? str_pad($b['kode_kantor'], 3, '0', STR_PAD_LEFT) : null;
             $korwil  = !empty($b['korwil']) ? strtoupper($b['korwil']) : null;
             $kankas  = !empty($b['kode_kankas']) ? $b['kode_kankas'] : null;
-            $ao      = !empty($b['kode_ao']) ? $b['kode_ao'] : null;
+            $ao      = !empty($b['kode_ao']) ? trim((string)$b['kode_ao']) : null;
             $dpdBucket = $b['dpd_bucket'] ?? 'dpd0'; // dpd0, dpd1-30, all
             
             // 🔥 Tangkap parameter include_127 dari FE
@@ -183,6 +270,7 @@ class RepaymentRateController {
                 'closing' => $closing, 'harian' => $harian, 'kantor' => $kc,
                 'korwil' => $korwil, 'kankas' => $kankas, 'ao' => $ao,
                  'dpd' => $dpdBucket, 'include_127' => $include127, 'saldo' => $saldoCol,
+                 'ao_identity_match' => 1,
                  'split_lancar_due' => 6,
             ]);
             $cachedReport = $this->getReportCache($reportCacheKey, filter_var($b['refresh'] ?? false, FILTER_VALIDATE_BOOLEAN));
@@ -245,7 +333,7 @@ class RepaymentRateController {
                 if ($kc && $kc !== '000') $sqlTargetFast .= " AND t1.kode_cabang = :kc_fast";
                 elseif ($korwil && $kw_start && $kw_end) $sqlTargetFast .= " AND t1.kode_cabang BETWEEN :kw_start_fast AND :kw_end_fast";
                 if ($kankas) $sqlTargetFast .= " AND t1.kode_group1 = :kankas_fast";
-                if ($ao) $sqlTargetFast .= " AND t1.kode_group2 = :ao_fast";
+                if ($ao) $sqlTargetFast .= " AND " . $this->getAoFilterExistsSql('t1', 'ao_fast');
 
                 $stmtTargetFast = $this->pdo->prepare($sqlTargetFast);
                 $stmtTargetFast->bindValue(':s1_fast', $s1);
@@ -256,7 +344,7 @@ class RepaymentRateController {
                     $stmtTargetFast->bindValue(':kw_end_fast', $kw_end);
                 }
                 if ($kankas) $stmtTargetFast->bindValue(':kankas_fast', $kankas);
-                if ($ao) $stmtTargetFast->bindValue(':ao_fast', $ao);
+                if ($ao) $this->bindAoFilter($stmtTargetFast, $ao, 'ao_fast');
                 $stmtTargetFast->execute();
                 $targetRowsFast = $stmtTargetFast->fetchAll(PDO::FETCH_ASSOC);
 
@@ -651,7 +739,7 @@ class RepaymentRateController {
             if ($kc && $kc !== '000') $sqlRows .= " AND t1.kode_cabang = :kc";
             elseif ($korwil && $kw_start && $kw_end) $sqlRows .= " AND t1.kode_cabang BETWEEN :kw_start AND :kw_end";
             if ($kankas) $sqlRows .= " AND t1.kode_group1 = :kankas";
-            if ($ao) $sqlRows .= " AND t1.kode_group2 = :ao";
+            if ($ao) $sqlRows .= " AND " . $this->getAoFilterExistsSql('t1', 'ao_main');
 
             $stmtRows = $this->pdo->prepare($sqlRows);
             $stmtRows->bindValue(':s1', $s1); $stmtRows->bindValue(':e1', $e1);
@@ -659,7 +747,7 @@ class RepaymentRateController {
             if ($kc && $kc !== '000') $stmtRows->bindValue(':kc', $kc);
             elseif ($korwil && $kw_start && $kw_end) { $stmtRows->bindValue(':kw_start', $kw_start); $stmtRows->bindValue(':kw_end', $kw_end); }
             if ($kankas) $stmtRows->bindValue(':kankas', $kankas);
-            if ($ao) $stmtRows->bindValue(':ao', $ao);
+            if ($ao) $this->bindAoFilter($stmtRows, $ao, 'ao_main');
             $stmtRows->execute();
             $otpRows = $stmtRows->fetchAll(PDO::FETCH_ASSOC);
 
@@ -938,7 +1026,7 @@ class RepaymentRateController {
             if ($kc && $kc !== '000') $sqlTarget .= " AND t1.kode_cabang = :kc";
             elseif ($korwil && $kw_start && $kw_end) $sqlTarget .= " AND t1.kode_cabang BETWEEN :kw_start AND :kw_end";
             if ($kankas) $sqlTarget .= " AND t1.kode_group1 = :kankas";
-            if ($ao) $sqlTarget .= " AND t1.kode_group2 = :ao";
+            if ($ao) $sqlTarget .= " AND " . $this->getAoFilterExistsSql('t1', 'ao_area');
             $sqlTarget .= " ORDER BY kode_area ASC";
 
             $stmtTarget = $this->pdo->prepare($sqlTarget);
@@ -946,7 +1034,7 @@ class RepaymentRateController {
             if ($kc && $kc !== '000') $stmtTarget->bindValue(':kc', $kc);
             elseif ($korwil && $kw_start && $kw_end) { $stmtTarget->bindValue(':kw_start', $kw_start); $stmtTarget->bindValue(':kw_end', $kw_end); }
             if ($kankas) $stmtTarget->bindValue(':kankas', $kankas);
-            if ($ao) $stmtTarget->bindValue(':ao', $ao);
+            if ($ao) $this->bindAoFilter($stmtTarget, $ao, 'ao_area');
             $stmtTarget->execute();
             $targetRows = $stmtTarget->fetchAll(PDO::FETCH_ASSOC);
 
@@ -1100,7 +1188,7 @@ class RepaymentRateController {
             if ($kc && $kc !== '000') $sqlTarget .= " AND t1.kode_cabang = :kc";
             elseif ($korwil && $kw_start && $kw_end) $sqlTarget .= " AND t1.kode_cabang BETWEEN :kw_start AND :kw_end";
             if ($kankas) $sqlTarget .= " AND t1.kode_group1 = :kankas";
-            if ($ao) $sqlTarget .= " AND t1.kode_group2 = :ao";
+            if ($ao) $sqlTarget .= " AND " . $this->getAoFilterExistsSql('t1', 'ao_collection');
             $timingStart = microtime(true);
             $timing = [];
 
@@ -1113,7 +1201,7 @@ class RepaymentRateController {
                 $stmtTarget->bindValue(':kw_end', $kw_end);
             }
             if ($kankas) $stmtTarget->bindValue(':kankas', $kankas);
-            if ($ao) $stmtTarget->bindValue(':ao', $ao);
+            if ($ao) $this->bindAoFilter($stmtTarget, $ao, 'ao_collection');
             $stmtTarget->execute();
             $targetRows = $stmtTarget->fetchAll(PDO::FETCH_ASSOC);
             $areaNameMap = [];
@@ -1271,7 +1359,7 @@ class RepaymentRateController {
         $kc      = !empty($b['kode_kantor']) ? str_pad($b['kode_kantor'], 3, '0', STR_PAD_LEFT) : null;
         $korwil  = !empty($b['korwil']) ? strtoupper($b['korwil']) : null;
         $kankas  = $b['kode_kankas'] ?? null; 
-        $ao      = $b['kode_ao'] ?? null;     
+        $ao      = isset($b['kode_ao']) && trim((string)$b['kode_ao']) !== '' ? trim((string)$b['kode_ao']) : null;
         $search  = trim($b['search'] ?? '');
         $dpdBucket = $b['dpd_bucket'] ?? 'dpd0'; // dpd0, dpd1-30, all
         $statusBayar = strtolower(trim((string)($b['status_bayar'] ?? 'all')));
@@ -1372,7 +1460,7 @@ class RepaymentRateController {
             if ($kc && $kc !== '000') $sqlFastTarget .= " AND t1.kode_cabang = :kc_fast_detail";
             elseif ($korwil && $kw_start && $kw_end) $sqlFastTarget .= " AND t1.kode_cabang BETWEEN :kw_start_fast_detail AND :kw_end_fast_detail";
             if ($kankas) $sqlFastTarget .= " AND t1.kode_group1 = :kankas_fast_detail";
-            if ($ao) $sqlFastTarget .= " AND t1.kode_group2 = :ao_fast_detail";
+            if ($ao) $sqlFastTarget .= " AND " . $this->getAoFilterExistsSql('t1', 'ao_fast_detail');
             if ($search !== '') $sqlFastTarget .= " AND (t1.no_rekening LIKE :search_fast_detail OR t1.nama_nasabah LIKE :search2_fast_detail OR t1.hp LIKE :search3_fast_detail)";
             $sqlFastTarget .= " ORDER BY {$t1Saldo} DESC";
 
@@ -1388,7 +1476,7 @@ class RepaymentRateController {
                     $stmt->bindValue(':kw_end_fast_detail', $kw_end);
                 }
                 if ($kankas) $stmt->bindValue(':kankas_fast_detail', $kankas);
-                if ($ao) $stmt->bindValue(':ao_fast_detail', $ao);
+                if ($ao) $this->bindAoFilter($stmt, $ao, 'ao_fast_detail');
                 if ($search !== '') {
                     $stmt->bindValue(':search_fast_detail', "%$search%");
                     $stmt->bindValue(':search2_fast_detail', "%$search%");
@@ -1527,23 +1615,13 @@ class RepaymentRateController {
             $pageReks = array_values(array_filter(array_column($pageRows, 'no_rekening')));
             $trxMap = [];
             $tabunganMap = [];
-            $aoMap = [];
+            $aoIdentityByOffice = [];
             $kankasMap = [];
 
-            $aoCodes = array_values(array_unique(array_filter(array_column($pageRows, 'kode_ao'))));
-            if ($aoCodes) {
-                $aoPh = [];
-                $aoParams = [];
-                foreach ($aoCodes as $idx => $code) {
-                    $key = ':ao_fast_detail_' . $idx;
-                    $aoPh[] = $key;
-                    $aoParams[$key] = $code;
-                }
-                $stmtAoFast = $this->pdo->prepare("SELECT kode_group2, nama_ao FROM ao_kredit WHERE kode_group2 IN (" . implode(',', $aoPh) . ")");
-                foreach ($aoParams as $key => $value) $stmtAoFast->bindValue($key, $value);
-                $stmtAoFast->execute();
-                foreach ($stmtAoFast->fetchAll(PDO::FETCH_ASSOC) as $aoRow) {
-                    $aoMap[$aoRow['kode_group2']] = $aoRow['nama_ao'];
+            foreach ($pageRows as $pageRow) {
+                $officeCode = trim((string)($pageRow['kode_kantor'] ?? ''));
+                if ($officeCode !== '' && !isset($aoIdentityByOffice[$officeCode])) {
+                    $aoIdentityByOffice[$officeCode] = $this->getAoIdentityMapForOffice($officeCode);
                 }
             }
             $kankasCodes = array_values(array_unique(array_filter(array_column($pageRows, 'kode_kankas'))));
@@ -1640,7 +1718,11 @@ class RepaymentRateController {
                 $tabungan = (float)($tabunganMap[$rowFast['norek_tabungan'] ?? ''] ?? 0);
 
                 $rowFast['kankas'] = $kankasMap[$rowFast['kode_kankas']] ?? $rowFast['kode_kankas'];
-                $rowFast['nama_ao'] = $aoMap[$rowFast['kode_ao']] ?? $rowFast['kode_ao'];
+                $officeCode = trim((string)($rowFast['kode_kantor'] ?? ''));
+                $aoIdentity = $aoIdentityByOffice[$officeCode] ?? ['canonical_by_source' => [], 'names_by_canonical' => []];
+                $rawAoCode = trim((string)($rowFast['kode_ao'] ?? ''));
+                $canonicalAoCode = $aoIdentity['canonical_by_source'][$rawAoCode] ?? $rawAoCode;
+                $rowFast['nama_ao'] = $aoIdentity['names_by_canonical'][$canonicalAoCode] ?? 'AO belum terpetakan';
                 $rowFast['tabungan'] = $tabungan;
                 $rowFast['os_m1'] = $osM1;
                 $rowFast['os_curr'] = $osCur;
@@ -1722,7 +1804,6 @@ class RepaymentRateController {
         $baseQuery = "FROM nominatif t1 
                       $joinType nominatif t2 ON t1.no_rekening = t2.no_rekening 
                           AND (t2.created BETWEEN :s2 AND :e2)
-                      LEFT JOIN ao_kredit ao ON t1.kode_group2 = ao.kode_group2
                       LEFT JOIN tabungan tb ON t1.norek_tabungan = tb.no_rekening
                       LEFT JOIN kankas kn ON t1.kode_group1 = kn.kode_group1
                       LEFT JOIN (
@@ -1768,7 +1849,7 @@ class RepaymentRateController {
         if ($kc && $kc !== '000') $baseQuery .= " AND t1.kode_cabang = :kc";
         elseif ($korwil && $kw_start && $kw_end) $baseQuery .= " AND t1.kode_cabang BETWEEN :kw_start AND :kw_end";
         if ($kankas) $baseQuery .= " AND t1.kode_group1 = :kankas"; 
-        if ($ao) $baseQuery .= " AND t1.kode_group2 = :ao";
+        if ($ao) $baseQuery .= " AND " . $this->getAoFilterExistsSql('t1', 'ao_detail');
         if ($search !== '') $baseQuery .= " AND (t1.no_rekening LIKE :search OR t1.nama_nasabah LIKE :search2 OR t1.hp LIKE :search3)";
         if ($collectionStatus === 'CALL') $baseQuery .= " AND komit.rekening IS NOT NULL";
         elseif ($collectionStatus !== 'ALL') $baseQuery .= " AND ($collectionCase) = :collection_status";
@@ -1792,7 +1873,7 @@ class RepaymentRateController {
         if ($kc && $kc !== '000') $stmtCnt->bindValue(':kc', $kc);
         elseif ($korwil && $kw_start && $kw_end) { $stmtCnt->bindValue(':kw_start', $kw_start); $stmtCnt->bindValue(':kw_end', $kw_end); }
         if ($kankas) $stmtCnt->bindValue(':kankas', $kankas); 
-        if ($ao) $stmtCnt->bindValue(':ao', $ao); 
+        if ($ao) $this->bindAoFilter($stmtCnt, $ao, 'ao_detail');
         if ($search !== '') {
             $stmtCnt->bindValue(':search', "%$search%");
             $stmtCnt->bindValue(':search2', "%$search%");
@@ -1810,7 +1891,15 @@ class RepaymentRateController {
                  COALESCE(kn.deskripsi_group1, t1.kode_group1) as kankas,
                  t1.kode_group1 as kode_kankas,
                  COALESCE(tb.saldo_akhir, 0) as tabungan,
-                 COALESCE(ao.nama_ao, t1.kode_group2) as nama_ao,
+                 COALESCE((SELECT ak.nama_ao
+                     FROM ao_kredit ak
+                     WHERE TRIM(LEADING '0' FROM TRIM(CAST(ak.kode_kantor AS CHAR))) =
+                           TRIM(LEADING '0' FROM TRIM(CAST(t1.kode_cabang AS CHAR)))
+                       AND (TRIM(CAST(ak.kode_group2 AS CHAR)) = TRIM(CAST(t1.kode_group2 AS CHAR))
+                            OR TRIM(CAST(ak.id_peg AS CHAR)) = TRIM(CAST(t1.kode_group2 AS CHAR)))
+                     ORDER BY CASE WHEN TRIM(CAST(ak.kode_group2 AS CHAR)) = TRIM(CAST(t1.kode_group2 AS CHAR)) THEN 0 ELSE 1 END,
+                              ak.id_peg ASC
+                     LIMIT 1), 'AO belum terpetakan') as nama_ao,
                  t1.kode_group2 as kode_ao,
                  t1.tgl_jatuh_tempo, t1.jml_pinjaman,
                  t1.{$saldoCol} as os_m1, 
@@ -1846,7 +1935,7 @@ class RepaymentRateController {
         if ($kc && $kc !== '000') $stmt->bindValue(':kc', $kc);
         elseif ($korwil && $kw_start && $kw_end) { $stmt->bindValue(':kw_start', $kw_start); $stmt->bindValue(':kw_end', $kw_end); }
         if ($kankas) $stmt->bindValue(':kankas', $kankas); 
-        if ($ao) $stmt->bindValue(':ao', $ao); 
+        if ($ao) $this->bindAoFilter($stmt, $ao, 'ao_detail');
         if ($search !== '') {
             $stmt->bindValue(':search', "%$search%");
             $stmt->bindValue(':search2', "%$search%");
@@ -1920,7 +2009,7 @@ class RepaymentRateController {
             default: $korwil = '';
         }
         $kankas  = $b['kode_kankas'] ?? null;
-        $ao      = $b['kode_ao'] ?? null;
+        $ao      = isset($b['kode_ao']) ? trim((string)$b['kode_ao']) : '';
         $search  = trim($b['search'] ?? '');
         $status  = strtoupper(trim((string)($b['status'] ?? 'ALL')));
         $statusBayar = strtolower(trim((string)($b['status_bayar'] ?? 'all')));
@@ -1931,6 +2020,34 @@ class RepaymentRateController {
         $offset  = ($page - 1) * $limit;
         $skipCount = filter_var($b['skip_count'] ?? false, FILTER_VALIDATE_BOOLEAN);
         $total = 0;
+
+        $aoFilterCodes = $ao !== '' ? [$ao] : [];
+        if ($ao !== '' && $kc) {
+            $aoIdentity = $this->getAoIdentityMapForOffice($kc);
+            $canonicalAo = $aoIdentity['canonical_by_source'][$ao] ?? $ao;
+            $aoFilterCodes = array_values(array_unique(array_merge(
+                $aoFilterCodes,
+                [$canonicalAo],
+                $aoIdentity['sources_by_canonical'][$canonicalAo] ?? []
+            )));
+        }
+        $buildAoFilterClause = static function (string $column, string $prefix) use ($aoFilterCodes): string {
+            $placeholders = [];
+            foreach ($aoFilterCodes as $index => $_code) {
+                $placeholders[] = ':' . $prefix . '_' . $index;
+            }
+            return $column . ' IN (' . implode(', ', $placeholders) . ')';
+        };
+        $bindAoFilterValues = static function ($stmt) use ($aoFilterCodes): void {
+            foreach (['ao_filter', 'ao_key_m1', 'ao_key_cur'] as $prefix) {
+                foreach ($aoFilterCodes as $index => $code) {
+                    $placeholder = ':' . $prefix . '_' . $index;
+                    if (preg_match('/' . preg_quote($placeholder, '/') . '(?![A-Za-z0-9_])/', $stmt->queryString)) {
+                        $stmt->bindValue($placeholder, $code, PDO::PARAM_STR);
+                    }
+                }
+            }
+        };
 
         if (!$closing || !$harian) return $this->send(400, "Tanggal wajib diisi.");
 
@@ -1993,7 +2110,7 @@ class RepaymentRateController {
         if ($statusPembayaran === 'BELUM_JATUH_TEMPO') $detailExtraWhere .= " AND COALESCE(trx.trx_bulan_ini, 0) <= 0 AND DAY(:harian_status_rr) <= {$dueDaySql}";
         if ($statusPembayaran === 'BELUM_BAYAR') $detailExtraWhere .= " AND COALESCE(trx.trx_bulan_ini, 0) <= 0 AND DAY(:harian_status_rr) > {$dueDaySql}";
 
-        $bind = function($stmt) use ($s1, $e1, $s2, $e2, $txStart, $txEnd, $harian, $kc, $kwStart, $kwEnd, $kankas, $ao, $search) {
+        $bind = function($stmt) use ($s1, $e1, $s2, $e2, $txStart, $txEnd, $harian, $kc, $kwStart, $kwEnd, $kankas, $search, $bindAoFilterValues) {
             if (preg_match('/\\:s1(?![A-Za-z0-9_])/', $stmt->queryString)) $stmt->bindValue(':s1', $s1);
             if (preg_match('/\\:e1(?![A-Za-z0-9_])/', $stmt->queryString)) $stmt->bindValue(':e1', $e1);
             if (preg_match('/\\:s2(?![A-Za-z0-9_])/', $stmt->queryString)) $stmt->bindValue(':s2', $s2);
@@ -2012,14 +2129,14 @@ class RepaymentRateController {
                 if (preg_match('/\\:kw_end(?![A-Za-z0-9_])/', $stmt->queryString)) $stmt->bindValue(':kw_end', $kwEnd);
             }
             if ($kankas) $stmt->bindValue(':kankas', $kankas);
-            if ($ao) $stmt->bindValue(':ao', $ao);
+            $bindAoFilterValues($stmt);
             if ($search !== '') {
                 $stmt->bindValue(':search', "%$search%");
                 $stmt->bindValue(':search2', "%$search%");
                 $stmt->bindValue(':search3', "%$search%");
             }
         };
-        $bindActualOnly = function($stmt) use ($s1, $e1, $s2, $e2, $txStart, $txEnd, $harian, $kc, $kwStart, $kwEnd, $kankas, $ao, $search) {
+        $bindActualOnly = function($stmt) use ($s1, $e1, $s2, $e2, $txStart, $txEnd, $harian, $kc, $kwStart, $kwEnd, $kankas, $search, $bindAoFilterValues) {
             $stmt->bindValue(':s2', $s2);
             $stmt->bindValue(':e2', $e2);
             if (strpos($stmt->queryString, ':tx_start') !== false) $stmt->bindValue(':tx_start', $txStart);
@@ -2034,7 +2151,7 @@ class RepaymentRateController {
                 if (preg_match('/\\:kw_end(?![A-Za-z0-9_])/', $stmt->queryString)) $stmt->bindValue(':kw_end', $kwEnd);
             }
             if ($kankas) $stmt->bindValue(':kankas', $kankas);
-            if ($ao) $stmt->bindValue(':ao', $ao);
+            $bindAoFilterValues($stmt);
             if ($search !== '') {
                 $stmt->bindValue(':search', "%$search%");
                 $stmt->bindValue(':search2', "%$search%");
@@ -2095,7 +2212,7 @@ class RepaymentRateController {
             if ($kc && $kc !== '000') $filters .= " AND t2.kode_cabang = :kc";
             elseif ($kwStart && $kwEnd) $filters .= " AND t2.kode_cabang BETWEEN :kw_start AND :kw_end";
             if ($kankas) $filters .= " AND t2.kode_group1 = :kankas";
-            if ($ao) $filters .= " AND t2.kode_group2 = :ao";
+            if ($aoFilterCodes) $filters .= " AND " . $buildAoFilterClause("TRIM(CAST(t2.kode_group2 AS CHAR))", 'ao_filter');
             if ($search !== '') {
                 $filters .= " AND (t2.no_rekening LIKE :search
                     OR t2.nama_nasabah LIKE :search2
@@ -2147,7 +2264,7 @@ class RepaymentRateController {
             if ($kc && $kc !== '000') $actualFilters .= " AND t2.kode_cabang = :kc";
             elseif ($kwStart && $kwEnd) $actualFilters .= " AND t2.kode_cabang BETWEEN :kw_start AND :kw_end";
             if ($kankas) $actualFilters .= " AND t2.kode_group1 = :kankas";
-            if ($ao) $actualFilters .= " AND t2.kode_group2 = :ao";
+            if ($aoFilterCodes) $actualFilters .= " AND " . $buildAoFilterClause("TRIM(CAST(t2.kode_group2 AS CHAR))", 'ao_filter');
             if ($search !== '') {
                 $actualFilters .= " AND (t2.no_rekening LIKE :search OR t2.nama_nasabah LIKE :search2 OR t2.hp LIKE :search3)";
             }
@@ -2199,7 +2316,7 @@ class RepaymentRateController {
             if ($kc && $kc !== '000') $filters .= " AND COALESCE(t2.kode_cabang, t1.kode_cabang) = :kc";
             elseif ($kwStart && $kwEnd) $filters .= " AND COALESCE(t2.kode_cabang, t1.kode_cabang) BETWEEN :kw_start AND :kw_end";
             if ($kankas) $filters .= " AND COALESCE(t2.kode_group1, t1.kode_group1) = :kankas";
-            if ($ao) $filters .= " AND COALESCE(t2.kode_group2, t1.kode_group2) = :ao";
+            if ($aoFilterCodes) $filters .= " AND " . $buildAoFilterClause("TRIM(CAST(COALESCE(t2.kode_group2, t1.kode_group2) AS CHAR))", 'ao_filter');
             if ($search !== '') {
                 $filters .= " AND (COALESCE(t2.no_rekening, t1.no_rekening) LIKE :search
                     OR COALESCE(t2.nama_nasabah, t1.nama_nasabah) LIKE :search2
@@ -2221,9 +2338,9 @@ class RepaymentRateController {
                 $keyFilterM1 .= ' AND kode_group1 = :kankas_key_m1';
                 $keyFilterCur .= ' AND kode_group1 = :kankas_key_cur';
             }
-            if ($ao) {
-                $keyFilterM1 .= ' AND kode_group2 = :ao_key_m1';
-                $keyFilterCur .= ' AND kode_group2 = :ao_key_cur';
+            if ($aoFilterCodes) {
+                $keyFilterM1 .= ' AND ' . $buildAoFilterClause('TRIM(CAST(kode_group2 AS CHAR))', 'ao_key_m1');
+                $keyFilterCur .= ' AND ' . $buildAoFilterClause('TRIM(CAST(kode_group2 AS CHAR))', 'ao_key_cur');
             }
             $selectColumnsDelta = str_replace(
                 ["{$t1Saldo} AS os_m1", "{$t2Saldo} AS os_curr", "({$t2Saldo} - {$t1Saldo}) AS delta_os"],
@@ -2254,7 +2371,7 @@ class RepaymentRateController {
                         LEFT JOIN nominatif t2 ON t2.no_rekening = rr_keys.no_rekening AND t2.created BETWEEN :s2 AND :e2
                         {$deltaJoinForFilter}";
 
-            $bindDelta = function($stmt) use ($bind, $s1, $e1, $s2, $e2, $kc, $kankas, $ao) {
+            $bindDelta = function($stmt) use ($bind, $s1, $e1, $s2, $e2, $kc, $kankas) {
                 $stmt->bindValue(':s1_keys', $s1);
                 $stmt->bindValue(':e1_keys', $e1);
                 $stmt->bindValue(':s2_keys', $s2);
@@ -2266,10 +2383,6 @@ class RepaymentRateController {
                 if ($kankas) {
                     $stmt->bindValue(':kankas_key_m1', $kankas);
                     $stmt->bindValue(':kankas_key_cur', $kankas);
-                }
-                if ($ao) {
-                    $stmt->bindValue(':ao_key_m1', $ao);
-                    $stmt->bindValue(':ao_key_cur', $ao);
                 }
                 if (preg_match('/\:s1_join(?![A-Za-z0-9_])/', $stmt->queryString)) $stmt->bindValue(':s1_join', $s1);
                 if (preg_match('/\:e1_join(?![A-Za-z0-9_])/', $stmt->queryString)) $stmt->bindValue(':e1_join', $e1);
@@ -2442,7 +2555,6 @@ class RepaymentRateController {
         $baseQuery = "FROM nominatif t1 
                       LEFT JOIN nominatif t2 ON t1.no_rekening = t2.no_rekening 
                           AND (t2.created BETWEEN :s2 AND :e2)
-                      LEFT JOIN ao_kredit ao ON t1.kode_group2 = ao.kode_group2
                       LEFT JOIN kankas kn ON t1.kode_group1 = kn.kode_group1
                       WHERE (t1.created BETWEEN :s1 AND :e1)
                       AND t1.kolektibilitas = 'L' 
@@ -2455,7 +2567,7 @@ class RepaymentRateController {
         if ($kc && $kc !== '000') $baseQuery .= " AND t1.kode_cabang = :kc";
         elseif ($korwil && $kw_start && $kw_end) $baseQuery .= " AND t1.kode_cabang BETWEEN :kw_start AND :kw_end";
         if ($kankas) $baseQuery .= " AND t1.kode_group1 = :kankas"; 
-        if ($ao) $baseQuery .= " AND t1.kode_group2 = :ao"; 
+        if ($ao) $baseQuery .= " AND " . $this->getAoFilterExistsSql('t1', 'ao_lunas');
         if ($search !== '') $baseQuery .= " AND (t1.no_rekening LIKE :search OR t1.nama_nasabah LIKE :search2 OR t1.nasabah_id LIKE :search3)";
 
         // Count
@@ -2465,7 +2577,7 @@ class RepaymentRateController {
         if ($kc && $kc !== '000') $stmtCnt->bindValue(':kc', $kc);
         elseif ($korwil && $kw_start && $kw_end) { $stmtCnt->bindValue(':kw_start', $kw_start); $stmtCnt->bindValue(':kw_end', $kw_end); }
         if ($kankas) $stmtCnt->bindValue(':kankas', $kankas); 
-        if ($ao) $stmtCnt->bindValue(':ao', $ao); 
+        if ($ao) $this->bindAoFilter($stmtCnt, $ao, 'ao_lunas');
         if ($search !== '') {
             $stmtCnt->bindValue(':search', "%$search%");
             $stmtCnt->bindValue(':search2', "%$search%");
@@ -2478,7 +2590,15 @@ class RepaymentRateController {
                            t1.alamat, t1.hp as no_hp, 
                            COALESCE(kn.deskripsi_group1, t1.kode_group1) as kankas,
                            t1.kode_group1 as kode_kankas,
-                           COALESCE(ao.nama_ao, t1.kode_group2) as nama_ao,
+                           COALESCE((SELECT ak.nama_ao
+                               FROM ao_kredit ak
+                               WHERE TRIM(LEADING '0' FROM TRIM(CAST(ak.kode_kantor AS CHAR))) =
+                                     TRIM(LEADING '0' FROM TRIM(CAST(t1.kode_cabang AS CHAR)))
+                                 AND (TRIM(CAST(ak.kode_group2 AS CHAR)) = TRIM(CAST(t1.kode_group2 AS CHAR))
+                                      OR TRIM(CAST(ak.id_peg AS CHAR)) = TRIM(CAST(t1.kode_group2 AS CHAR)))
+                               ORDER BY CASE WHEN TRIM(CAST(ak.kode_group2 AS CHAR)) = TRIM(CAST(t1.kode_group2 AS CHAR)) THEN 0 ELSE 1 END,
+                                        ak.id_peg ASC
+                               LIMIT 1), 'AO belum terpetakan') as nama_ao,
                            t1.kode_group2 as kode_ao,
                            t1.jml_pinjaman as plafon_lama, 
                            {$t1Saldo} as os_lunas, t1.tgl_realisasi as tgl_lama
@@ -2492,7 +2612,7 @@ class RepaymentRateController {
         if ($kc && $kc !== '000') $stmt->bindValue(':kc', $kc);
         elseif ($korwil && $kw_start && $kw_end) { $stmt->bindValue(':kw_start', $kw_start); $stmt->bindValue(':kw_end', $kw_end); }
         if ($kankas) $stmt->bindValue(':kankas', $kankas); 
-        if ($ao) $stmt->bindValue(':ao', $ao); 
+        if ($ao) $this->bindAoFilter($stmt, $ao, 'ao_lunas');
         if ($search !== '') {
             $stmt->bindValue(':search', "%$search%");
             $stmt->bindValue(':search2', "%$search%");
@@ -2715,18 +2835,37 @@ class RepaymentRateController {
 
         // 3. FETCH MASTER NAMA
         $namaMap = [];
+        $aoIdentity = ['canonical_by_source' => [], 'names_by_canonical' => []];
         if ($isPusat) {
             try {
                 $stmtN = $this->pdo->query("SELECT kode_kantor, nama_kantor FROM kode_kantor");
                 while ($r = $stmtN->fetch(PDO::FETCH_ASSOC)) $namaMap[$r['kode_kantor']] = $r['nama_kantor'];
             } catch (Exception $e) {}
         } elseif ($effectiveBreakdown === 'AO') {
-            try {
-                $stmtN = $this->pdo->prepare("SELECT kode_group2, nama_ao FROM ao_kredit WHERE kode_kantor = :kc ORDER BY nama_ao");
-                $stmtN->bindValue(':kc', $kc);
-                $stmtN->execute();
-                while ($r = $stmtN->fetch(PDO::FETCH_ASSOC)) $namaMap[$r['kode_group2']] = $r['nama_ao'];
-            } catch (Exception $e) {}
+            $aoIdentity = $this->getAoIdentityMapForOffice((string)$kc);
+            $namaMap = $aoIdentity['names_by_canonical'];
+
+            // Snapshot yang berbeda bisa menyimpan group2 sebagai kode AO
+            // lama atau id_peg. Rekey agregatnya sebelum menghitung delta agar
+            // satu AO tetap menjadi satu baris tanpa join yang menggandakan saldo.
+            $canonicalizeAoGroups = static function (array $groups, array $canonicalBySource): array {
+                $merged = [];
+                foreach ($groups as $sourceCode => $metrics) {
+                    $source = trim((string)$sourceCode);
+                    $canonical = $canonicalBySource[$source] ?? $source;
+                    if (!isset($merged[$canonical])) {
+                        $merged[$canonical] = $metrics;
+                        continue;
+                    }
+                    foreach ($metrics as $field => $value) {
+                        $merged[$canonical][$field] = (float)($merged[$canonical][$field] ?? 0) + (float)$value;
+                    }
+                }
+                return $merged;
+            };
+            $dataM1 = $canonicalizeAoGroups($dataM1, $aoIdentity['canonical_by_source']);
+            $dataCur = $canonicalizeAoGroups($dataCur, $aoIdentity['canonical_by_source']);
+            $dataMigrasi = $canonicalizeAoGroups($dataMigrasi, $aoIdentity['canonical_by_source']);
         } else {
             try {
                 $stmtN = $this->pdo->prepare("SELECT kode_group1, deskripsi_group1 FROM kankas WHERE kode_group1 LIKE ?");
