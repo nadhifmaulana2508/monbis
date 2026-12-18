@@ -1564,9 +1564,9 @@ class KreditController {
         $korwilRange = $korwilRanges[$korwil] ?? null;
 
         /*
-        * Bulan berjalan:
-        * - Kalau harian_date masih bulan berjalan, AO yang tampil hanya status = 1.
-        * - Kalau tarik history / bulan lampau, semua AO boleh tampil.
+        * AO aktif tampil sebagai daftar master. AO nonaktif atau yang sudah
+        * tidak ada di master hanya ditampilkan jika ada transaksi pada periode
+        * yang dipilih di update_realisasi_kredit.
         */
         $is_bulan_berjalan = date('Y-m', strtotime($harian_date)) === date('Y-m');
 
@@ -1590,14 +1590,12 @@ class KreditController {
             }
 
             if (!empty($kode_ao) && strtoupper((string)$kode_ao) !== 'ALL') {
-                $aoWhere[] = "(ao.kode_group2 = :ao_kode_ao OR TRIM(ao.id_peg) = TRIM(:ao_id_peg))";
+                $aoWhere[] = "(TRIM(CAST(ao.kode_group2 AS CHAR)) = TRIM(CAST(:ao_kode_ao AS CHAR)) OR TRIM(CAST(ao.id_peg AS CHAR)) = TRIM(CAST(:ao_id_peg AS CHAR)))";
                 $aoParams[':ao_kode_ao'] = $kode_ao;
                 $aoParams[':ao_id_peg'] = $kode_ao;
             }
 
-            if ($is_bulan_berjalan) {
-                $aoWhere[] = "ao.status = 1";
-            }
+            $aoWhere[] = "ao.status = 1";
 
             $aoWhereSql = '';
             if (!empty($aoWhere)) {
@@ -1616,27 +1614,28 @@ class KreditController {
             $trxWhere[] = "t1.tanggal_realisasi > :closing_date";
             $trxWhere[] = "t1.tanggal_realisasi <= :harian_date";
             $trxWhere[] = "t1.kode_trans = 110";
+            $trxAoSourceSql = "COALESCE(NULLIF(TRIM(n.kode_group2), ''), NULLIF(TRIM(t1.kode_group2), ''))";
+            $trxBranchSql = "COALESCE(LPAD(CAST(n.kode_cabang AS CHAR), 3, '0'), LPAD(CAST(t1.kode_kantor AS CHAR), 3, '0'))";
 
             if (!$is_konsolidasi) {
-                $trxWhere[] = "LPAD(CAST(n.kode_cabang AS CHAR), 3, '0') = :trx_kode_kantor";
+                $trxWhere[] = "{$trxBranchSql} = :trx_kode_kantor";
                 $trxParams[':trx_kode_kantor'] = $kode_kantor_norm;
             } elseif ($korwilRange) {
-                $trxWhere[] = "LPAD(CAST(n.kode_cabang AS CHAR), 3, '0') BETWEEN :trx_korwil_awal AND :trx_korwil_akhir";
+                $trxWhere[] = "{$trxBranchSql} BETWEEN :trx_korwil_awal AND :trx_korwil_akhir";
                 $trxParams[':trx_korwil_awal'] = $korwilRange[0];
                 $trxParams[':trx_korwil_akhir'] = $korwilRange[1];
             }
 
             if (!empty($kode_ao) && strtoupper((string)$kode_ao) !== 'ALL') {
-                $trxAoSourceSql = "COALESCE(NULLIF(TRIM(n.kode_group2), ''), NULLIF(TRIM(t1.kode_group2), ''))";
-                $trxAoOfficeSql = "COALESCE(LPAD(CAST(n.kode_cabang AS CHAR), 3, '0'), LPAD(CAST(t1.kode_kantor AS CHAR), 3, '0'))";
                 $trxWhere[] = "(
-                    {$trxAoSourceSql} = :trx_kode_ao
+                    TRIM(CAST({$trxAoSourceSql} AS CHAR)) = TRIM(CAST(:trx_kode_ao AS CHAR))
                     OR EXISTS (
                         SELECT 1
                         FROM ao_kredit ao_filter
-                        WHERE (ao_filter.kode_group2 = :trx_kode_ao_master OR TRIM(ao_filter.id_peg) = TRIM(:trx_kode_ao_id_peg))
-                          AND (TRIM(ao_filter.id_peg) = TRIM({$trxAoSourceSql}) OR TRIM(ao_filter.kode_group2) = TRIM({$trxAoSourceSql}))
-                          AND LPAD(CAST(ao_filter.kode_kantor AS CHAR), 3, '0') = {$trxAoOfficeSql}
+                        WHERE (TRIM(CAST(ao_filter.kode_group2 AS CHAR)) = TRIM(:trx_kode_ao_master)
+                               OR TRIM(CAST(ao_filter.id_peg AS CHAR)) = TRIM(:trx_kode_ao_id_peg))
+                          AND (TRIM(CAST(ao_filter.id_peg AS CHAR)) = TRIM(CAST({$trxAoSourceSql} AS CHAR))
+                               OR TRIM(CAST(ao_filter.kode_group2 AS CHAR)) = TRIM(CAST({$trxAoSourceSql} AS CHAR)))
                     )
                 )";
                 $trxParams[':trx_kode_ao'] = $kode_ao;
@@ -1646,58 +1645,126 @@ class KreditController {
 
             $trxWhereSql = implode(" AND ", $trxWhere);
 
+            $realisasiVisibilitySql = $is_bulan_berjalan
+                ? " WHERE total_realisasi > 0 AND (is_active = 1 OR has_master = 0)"
+                : '';
+            // AO aktif tetap muncul di actual meskipun belum punya realisasi.
+            $masterListSql = 'SELECT kode_kantor, ao_key FROM ao_master_scope UNION';
+
             /*
             * =========================
-            * DATA REKAP AO + TRANSAKSI
+            * IDENTITAS AO + TRANSAKSI
             * =========================
-            * AO aktif dari master tetap tampil meski belum punya realisasi.
-            * AO nonaktif atau belum terdaftar hanya tampil jika realisasinya
-            * positif, agar total tetap mengikuti transaksi yang benar-benar ada.
+            * Kode cabang hanya untuk lokasi transaksi. Identitas AO dipetakan
+            * dari kode_group2/id_peg supaya riwayat tetap cocok setelah pindah.
             */
             $sqlCte = "
-                WITH ao_master AS (
+                WITH ao_identity_candidates AS (
+                    SELECT
+                        TRIM(CAST(ao.kode_group2 AS CHAR)) AS source_key,
+                        COALESCE(NULLIF(TRIM(CAST(ao.id_peg AS CHAR)), ''), TRIM(CAST(ao.kode_group2 AS CHAR))) AS ao_key,
+                        NULLIF(TRIM(CAST(ao.kode_group2 AS CHAR)), '') AS kode_ao,
+                        NULLIF(TRIM(CAST(ao.id_peg AS CHAR)), '') AS id_peg,
+                        NULLIF(TRIM(ao.nama_ao), '') AS nama_ao,
+                        CASE WHEN ao.status = 1 THEN 1 ELSE 0 END AS is_active,
+                        0 AS source_priority,
+                        ao.id AS master_id
+                    FROM ao_kredit ao
+                    WHERE NULLIF(TRIM(CAST(ao.kode_group2 AS CHAR)), '') IS NOT NULL
+                    UNION ALL
+                    SELECT
+                        TRIM(CAST(ao.id_peg AS CHAR)) AS source_key,
+                        COALESCE(NULLIF(TRIM(CAST(ao.id_peg AS CHAR)), ''), NULLIF(TRIM(CAST(ao.kode_group2 AS CHAR)), '')) AS ao_key,
+                        NULLIF(TRIM(CAST(ao.kode_group2 AS CHAR)), '') AS kode_ao,
+                        NULLIF(TRIM(CAST(ao.id_peg AS CHAR)), '') AS id_peg,
+                        NULLIF(TRIM(ao.nama_ao), '') AS nama_ao,
+                        CASE WHEN ao.status = 1 THEN 1 ELSE 0 END AS is_active,
+                        1 AS source_priority,
+                        ao.id AS master_id
+                    FROM ao_kredit ao
+                    WHERE NULLIF(TRIM(CAST(ao.id_peg AS CHAR)), '') IS NOT NULL
+                ), ao_identity_ranked AS (
+                    SELECT
+                        candidates.*,
+                        ROW_NUMBER() OVER (
+                            PARTITION BY source_key
+                            ORDER BY
+                                is_active DESC,
+                                source_priority ASC,
+                                CASE WHEN id_peg IS NOT NULL THEN 0 ELSE 1 END ASC,
+                                master_id DESC
+                        ) AS identity_rank
+                    FROM ao_identity_candidates candidates
+                ), ao_identity AS (
+                    SELECT source_key, ao_key, kode_ao, id_peg, nama_ao, is_active
+                    FROM ao_identity_ranked
+                    WHERE identity_rank = 1
+                ), ao_master_scope AS (
                     SELECT
                         LPAD(CAST(ao.kode_kantor AS CHAR), 3, '0') AS kode_kantor,
-                        ao.kode_group2 AS kode_ao,
-                        MAX(NULLIF(TRIM(ao.id_peg), '')) AS id_peg,
-                        MAX(NULLIF(TRIM(ao.nama_ao), '')) AS nama_ao,
-                        MAX(CASE WHEN ao.status = 1 THEN 1 ELSE 0 END) AS is_active
+                        COALESCE(
+                            ai.ao_key,
+                            NULLIF(TRIM(CAST(ao.id_peg AS CHAR)), ''),
+                            NULLIF(TRIM(CAST(ao.kode_group2 AS CHAR)), '')
+                        ) AS ao_key,
+                        MAX(NULLIF(TRIM(CAST(ao.kode_group2 AS CHAR)), '')) AS kode_ao,
+                        MAX(NULLIF(TRIM(CAST(ao.id_peg AS CHAR)), '')) AS id_peg,
+                        MAX(NULLIF(TRIM(ao.nama_ao), '')) AS nama_ao
                     FROM ao_kredit ao
+                    LEFT JOIN ao_identity ai
+                        ON ai.source_key = TRIM(CAST(ao.kode_group2 AS CHAR))
                     {$aoWhereSql}
-                    GROUP BY LPAD(CAST(ao.kode_kantor AS CHAR), 3, '0'), ao.kode_group2
+                    GROUP BY
+                        LPAD(CAST(ao.kode_kantor AS CHAR), 3, '0'),
+                        COALESCE(
+                            ai.ao_key,
+                            NULLIF(TRIM(CAST(ao.id_peg AS CHAR)), ''),
+                            NULLIF(TRIM(CAST(ao.kode_group2 AS CHAR)), '')
+                        )
                 ), realisasi_ao AS (
                     SELECT
-                        COALESCE(
-                            LPAD(CAST(n.kode_cabang AS CHAR), 3, '0'),
-                            LPAD(CAST(t1.kode_kantor AS CHAR), 3, '0')
-                        ) AS kode_kantor,
-                        COALESCE(a.kode_ao, COALESCE(NULLIF(TRIM(n.kode_group2), ''), NULLIF(TRIM(t1.kode_group2), ''))) AS kode_ao,
+                        {$trxBranchSql} AS kode_kantor,
+                        COALESCE(ai.ao_key, {$trxAoSourceSql}) AS ao_key,
+                        MAX(ai.kode_ao) AS kode_ao,
+                        MAX(ai.id_peg) AS id_peg,
+                        MAX(ai.nama_ao) AS nama_ao,
+                        MAX(CASE WHEN ai.source_key IS NULL THEN 0 ELSE 1 END) AS has_master,
+                        MAX(COALESCE(ai.is_active, 0)) AS is_active,
                         COUNT(*) AS total_noa,
                         COALESCE(SUM(t1.realisasi_pokok), 0) AS total_realisasi
                     FROM update_realisasi_kredit t1
                     LEFT JOIN nominatif n
                         ON t1.no_rekening = n.no_rekening
                         AND DATE(n.created) = :posisi_date
-                    LEFT JOIN ao_master a
-                        ON a.kode_kantor = COALESCE(
-                            LPAD(CAST(n.kode_cabang AS CHAR), 3, '0'),
-                            LPAD(CAST(t1.kode_kantor AS CHAR), 3, '0')
-                        )
-                        AND (
-                            TRIM(a.kode_ao) = COALESCE(NULLIF(TRIM(n.kode_group2), ''), NULLIF(TRIM(t1.kode_group2), ''))
-                            OR TRIM(a.id_peg) = COALESCE(NULLIF(TRIM(n.kode_group2), ''), NULLIF(TRIM(t1.kode_group2), ''))
-                        )
+                    LEFT JOIN ao_identity ai
+                        ON ai.source_key = TRIM(CAST({$trxAoSourceSql} AS CHAR))
                     WHERE {$trxWhereSql}
                     GROUP BY
-                        COALESCE(
-                            LPAD(CAST(n.kode_cabang AS CHAR), 3, '0'),
-                            LPAD(CAST(t1.kode_kantor AS CHAR), 3, '0')
-                        ),
-                        COALESCE(a.kode_ao, COALESCE(NULLIF(TRIM(n.kode_group2), ''), NULLIF(TRIM(t1.kode_group2), '')))
+                        {$trxBranchSql},
+                        COALESCE(ai.ao_key, {$trxAoSourceSql})
                 ), daftar_ao AS (
-                    SELECT kode_kantor, kode_ao FROM ao_master WHERE is_active = 1
-                    UNION
-                    SELECT kode_kantor, kode_ao FROM realisasi_ao WHERE total_realisasi > 0
+                    {$masterListSql}
+                    SELECT kode_kantor, ao_key FROM realisasi_ao
+                    {$realisasiVisibilitySql}
+                ), ao_rows AS (
+                    SELECT
+                        d.kode_kantor,
+                        MAX(COALESCE(kk.nama_kantor, d.kode_kantor)) AS nama_kantor,
+                        COALESCE(NULLIF(a.kode_ao, ''), NULLIF(r.kode_ao, ''), d.ao_key) AS kode_ao,
+                        MAX(COALESCE(NULLIF(a.nama_ao, ''), NULLIF(r.nama_ao, ''), d.ao_key)) AS nama_ao,
+                        MAX(COALESCE(NULLIF(a.id_peg, ''), NULLIF(r.id_peg, ''), d.ao_key)) AS id_peg,
+                        MAX(CASE WHEN a.ao_key IS NOT NULL OR COALESCE(r.has_master, 0) = 1 THEN 1 ELSE 0 END) AS is_ao_master,
+                        SUM(COALESCE(r.total_noa, 0)) AS total_noa,
+                        SUM(COALESCE(r.total_realisasi, 0)) AS total_realisasi
+                    FROM daftar_ao d
+                    LEFT JOIN ao_master_scope a
+                        ON a.kode_kantor = d.kode_kantor AND a.ao_key = d.ao_key
+                    LEFT JOIN realisasi_ao r
+                        ON r.kode_kantor <=> d.kode_kantor AND r.ao_key <=> d.ao_key
+                    LEFT JOIN kode_kantor kk ON kk.kode_kantor = d.kode_kantor
+                    GROUP BY
+                        d.kode_kantor,
+                        COALESCE(NULLIF(a.kode_ao, ''), NULLIF(r.kode_ao, ''), d.ao_key)
                 )
             ";
 
@@ -1709,27 +1776,22 @@ class KreditController {
                 foreach ($aoParams as $key => $val) $stmt->bindValue($key, $val);
             };
 
-            $stmtCount = $this->pdo->prepare($sqlCte . " SELECT COUNT(*) AS total FROM daftar_ao");
+            $stmtCount = $this->pdo->prepare($sqlCte . " SELECT COUNT(*) AS total FROM ao_rows");
             $bindTopRealisasiParams($stmtCount);
             $stmtCount->execute();
             $totalData = (int)($stmtCount->fetch(PDO::FETCH_ASSOC)['total'] ?? 0);
 
             $sqlBase = $sqlCte . "
                 SELECT
-                    d.kode_kantor,
-                    COALESCE(kk.nama_kantor, d.kode_kantor) AS nama_kantor,
-                    d.kode_ao,
-                    COALESCE(NULLIF(a.nama_ao, ''), d.kode_ao) AS nama_ao,
-                    NULLIF(TRIM(a.id_peg), '') AS id_peg,
-                    CASE WHEN a.kode_ao IS NULL THEN 0 ELSE 1 END AS is_ao_master,
-                    COALESCE(r.total_noa, 0) AS total_noa,
-                    COALESCE(r.total_realisasi, 0) AS total_realisasi
-                FROM daftar_ao d
-                LEFT JOIN ao_master a
-                    ON a.kode_kantor = d.kode_kantor AND a.kode_ao = d.kode_ao
-                LEFT JOIN realisasi_ao r
-                    ON r.kode_kantor <=> d.kode_kantor AND r.kode_ao <=> d.kode_ao
-                LEFT JOIN kode_kantor kk ON kk.kode_kantor = d.kode_kantor
+                    kode_kantor,
+                    nama_kantor,
+                    kode_ao,
+                    nama_ao,
+                    id_peg,
+                    is_ao_master,
+                    total_noa,
+                    total_realisasi
+                FROM ao_rows
             ";
 
             /*
@@ -1739,11 +1801,9 @@ class KreditController {
             $sqlSummary = $sqlCte . "
                 SELECT
                     COUNT(*) AS total_ao,
-                    COALESCE(SUM(r.total_noa), 0) AS total_noa,
-                    COALESCE(SUM(r.total_realisasi), 0) AS total_realisasi
-                FROM daftar_ao d
-                LEFT JOIN realisasi_ao r
-                    ON r.kode_kantor <=> d.kode_kantor AND r.kode_ao <=> d.kode_ao
+                    COALESCE(SUM(total_noa), 0) AS total_noa,
+                    COALESCE(SUM(total_realisasi), 0) AS total_realisasi
+                FROM ao_rows
             ";
 
             $stmtSummary = $this->pdo->prepare($sqlSummary);
@@ -1767,6 +1827,83 @@ class KreditController {
             $bindTopRealisasiParams($stmt);
             $stmt->execute();
             $data = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+            // Gabungkan alias identitas AO yang tampil dengan kode_group2/id_peg sama.
+            $rowsByIdentity = [];
+            $identityAliases = [];
+            foreach ($data as $index => $row) {
+                $branchKey = strtoupper(trim((string)($row['kode_kantor'] ?? '')));
+                $codeKey = strtoupper(trim((string)($row['kode_ao'] ?? '')));
+                $idPegKey = strtoupper(trim((string)($row['id_peg'] ?? '')));
+                $aliases = [];
+                if ($codeKey !== '') $aliases[] = $branchKey . '|CODE:' . $codeKey;
+                if ($idPegKey !== '') $aliases[] = $branchKey . '|ID:' . $idPegKey;
+
+                $identityKey = null;
+                foreach ($aliases as $alias) {
+                    if (isset($identityAliases[$alias])) {
+                        $identityKey = $identityAliases[$alias];
+                        break;
+                    }
+                }
+                if ($identityKey === null) {
+                    $identityKey = $aliases[0] ?? ($branchKey . '|ROW:' . $index);
+                    $rowsByIdentity[$identityKey] = $row;
+                    $rowsByIdentity[$identityKey]['total_noa'] = (int)($row['total_noa'] ?? 0);
+                    $rowsByIdentity[$identityKey]['total_realisasi'] = (float)($row['total_realisasi'] ?? 0);
+                } else {
+                    $rowsByIdentity[$identityKey]['total_noa'] += (int)($row['total_noa'] ?? 0);
+                    $rowsByIdentity[$identityKey]['total_realisasi'] += (float)($row['total_realisasi'] ?? 0);
+
+                    $currentName = trim((string)($rowsByIdentity[$identityKey]['nama_ao'] ?? ''));
+                    $candidateName = trim((string)($row['nama_ao'] ?? ''));
+                    $currentAliases = array_filter([
+                        strtoupper(trim((string)($rowsByIdentity[$identityKey]['kode_ao'] ?? ''))),
+                        strtoupper(trim((string)($rowsByIdentity[$identityKey]['id_peg'] ?? ''))),
+                    ]);
+                    $candidateAliases = array_filter([$codeKey, $idPegKey]);
+                    $currentNameIsCode = $currentName === '' || in_array(strtoupper($currentName), $currentAliases, true);
+                    $candidateNameIsCode = $candidateName === '' || in_array(strtoupper($candidateName), $candidateAliases, true);
+                    if ($currentNameIsCode && !$candidateNameIsCode) {
+                        $rowsByIdentity[$identityKey]['nama_ao'] = $row['nama_ao'];
+                    }
+                    if (empty($rowsByIdentity[$identityKey]['id_peg']) && !empty($row['id_peg'])) {
+                        $rowsByIdentity[$identityKey]['id_peg'] = $row['id_peg'];
+                    }
+                    $rowsByIdentity[$identityKey]['is_ao_master'] = max(
+                        (int)($rowsByIdentity[$identityKey]['is_ao_master'] ?? 0),
+                        (int)($row['is_ao_master'] ?? 0)
+                    );
+                }
+                foreach ($aliases as $alias) {
+                    $identityAliases[$alias] = $identityKey;
+                }
+            }
+            $data = array_values($rowsByIdentity);
+            usort($data, static function ($left, $right) use ($sortColumn, $sortDirection) {
+                if (in_array($sortColumn, ['total_noa', 'total_realisasi'], true)) {
+                    $comparison = (float)($left[$sortColumn] ?? 0) <=> (float)($right[$sortColumn] ?? 0);
+                } else {
+                    $comparison = strcasecmp((string)($left[$sortColumn] ?? ''), (string)($right[$sortColumn] ?? ''));
+                }
+                if ($sortDirection === 'DESC') $comparison *= -1;
+                if ($comparison !== 0) return $comparison;
+
+                $nameComparison = strcasecmp((string)($left['nama_ao'] ?? ''), (string)($right['nama_ao'] ?? ''));
+                return $nameComparison !== 0
+                    ? $nameComparison
+                    : strcmp((string)($left['kode_kantor'] ?? ''), (string)($right['kode_kantor'] ?? ''));
+            });
+
+            // Cabang/Korwil tidak dipaginasi, jadi ringkasan ikut memakai baris yang sudah digabung.
+            if (!($is_konsolidasi && !$korwilRange)) {
+                $totalData = count($data);
+                $summary = [
+                    'total_ao' => $totalData,
+                    'total_noa' => array_sum(array_map(static fn($row) => (int)($row['total_noa'] ?? 0), $data)),
+                    'total_realisasi' => array_sum(array_map(static fn($row) => (float)($row['total_realisasi'] ?? 0), $data)),
+                ];
+            }
 
             $dropdownData = [];
             if (function_exists('getDropdownKankasAo')) {
@@ -2103,27 +2240,16 @@ class KreditController {
                 FROM ao_kredit ao
                 LEFT JOIN kode_kantor kk
                     ON LPAD(CAST(ao.kode_kantor AS CHAR), 3, '0') = kk.kode_kantor
-                WHERE (ao.kode_group2 = :master_kode_ao OR TRIM(ao.id_peg) = TRIM(:master_id_peg))
+                WHERE (TRIM(CAST(ao.kode_group2 AS CHAR)) = TRIM(CAST(:master_kode_ao AS CHAR))
+                       OR TRIM(CAST(ao.id_peg AS CHAR)) = TRIM(CAST(:master_id_peg AS CHAR)))
             ";
 
-            if (!$is_konsolidasi) {
-                $sqlAo .= " AND LPAD(CAST(ao.kode_kantor AS CHAR), 3, '0') = :master_kode_kantor";
-            } elseif ($korwilRange) {
-                $sqlAo .= " AND LPAD(CAST(ao.kode_kantor AS CHAR), 3, '0') BETWEEN :master_korwil_awal AND :master_korwil_akhir";
-            }
-
-            $sqlAo .= " LIMIT 1";
+            // Identitas AO lintas kantor; kode_kantor hanya untuk lokasi transaksi.
+            $sqlAo .= " ORDER BY (ao.status = 1) DESC, ao.id DESC LIMIT 1";
 
             $stmtAo = $this->pdo->prepare($sqlAo);
             $stmtAo->bindValue(':master_kode_ao', $kode_ao);
             $stmtAo->bindValue(':master_id_peg', $kode_ao);
-
-            if (!$is_konsolidasi) {
-                $stmtAo->bindValue(':master_kode_kantor', $kode_kantor_norm);
-            } elseif ($korwilRange) {
-                $stmtAo->bindValue(':master_korwil_awal', $korwilRange[0]);
-                $stmtAo->bindValue(':master_korwil_akhir', $korwilRange[1]);
-            }
 
             $stmtAo->execute();
             $masterAo = $stmtAo->fetch(PDO::FETCH_ASSOC) ?: null;
@@ -2141,14 +2267,15 @@ class KreditController {
             $where[] = "t1.tanggal_realisasi <= :harian_date";
             $where[] = "t1.kode_trans = 110";
             $aoSourceSql = "COALESCE(NULLIF(TRIM(n.kode_group2), ''), NULLIF(TRIM(t1.kode_group2), ''))";
-            $aoOfficeSql = "COALESCE(LPAD(CAST(n.kode_cabang AS CHAR), 3, '0'), LPAD(CAST(t1.kode_kantor AS CHAR), 3, '0'))";
+            $branchSourceSql = "COALESCE(LPAD(CAST(n.kode_cabang AS CHAR), 3, '0'), LPAD(CAST(t1.kode_kantor AS CHAR), 3, '0'))";
             $where[] = "(
-                {$aoSourceSql} = :kode_ao
+                TRIM(CAST({$aoSourceSql} AS CHAR)) = TRIM(CAST(:kode_ao AS CHAR))
                 OR EXISTS (
                     SELECT 1 FROM ao_kredit ao_filter
-                    WHERE (ao_filter.kode_group2 = :kode_ao_master OR TRIM(ao_filter.id_peg) = TRIM(:kode_ao_id_peg))
-                      AND (TRIM(ao_filter.id_peg) = TRIM({$aoSourceSql}) OR TRIM(ao_filter.kode_group2) = TRIM({$aoSourceSql}))
-                      AND LPAD(CAST(ao_filter.kode_kantor AS CHAR), 3, '0') = {$aoOfficeSql}
+                    WHERE (TRIM(CAST(ao_filter.kode_group2 AS CHAR)) = TRIM(:kode_ao_master)
+                           OR TRIM(CAST(ao_filter.id_peg AS CHAR)) = TRIM(:kode_ao_id_peg))
+                      AND (TRIM(CAST(ao_filter.id_peg AS CHAR)) = TRIM(CAST({$aoSourceSql} AS CHAR))
+                           OR TRIM(CAST(ao_filter.kode_group2 AS CHAR)) = TRIM(CAST({$aoSourceSql} AS CHAR)))
                 )
             )";
 
@@ -2159,10 +2286,10 @@ class KreditController {
             $params[':kode_ao_id_peg'] = $kode_ao;
 
             if (!$is_konsolidasi) {
-                $where[] = "LPAD(CAST(n.kode_cabang AS CHAR), 3, '0') = :kode_kantor";
+                $where[] = "{$branchSourceSql} = :kode_kantor";
                 $params[':kode_kantor'] = $kode_kantor_norm;
             } elseif ($korwilRange) {
-                $where[] = "LPAD(CAST(n.kode_cabang AS CHAR), 3, '0') BETWEEN :korwil_awal AND :korwil_akhir";
+                $where[] = "{$branchSourceSql} BETWEEN :korwil_awal AND :korwil_akhir";
                 $params[':korwil_awal'] = $korwilRange[0];
                 $params[':korwil_akhir'] = $korwilRange[1];
             }
@@ -2177,14 +2304,14 @@ class KreditController {
                     t1.realisasi_pokok AS plafond,
                     t1.tanggal_realisasi,
 
-                    LPAD(CAST(n.kode_cabang AS CHAR), 3, '0') AS kode_kantor,
-                    COALESCE(k.nama_kantor, LPAD(CAST(n.kode_cabang AS CHAR), 3, '0')) AS nama_kantor,
+                    {$branchSourceSql} AS kode_kantor,
+                    COALESCE(k.nama_kantor, {$branchSourceSql}) AS nama_kantor,
 
                     n.kode_group1 AS kode_kankas,
                     COALESCE(kks.deskripsi_group1, n.kode_group1) AS nama_kankas,
 
-                    COALESCE(ao.kode_group2, {$aoSourceSql}) AS kode_ao,
-                    COALESCE(NULLIF(TRIM(ao.nama_ao), ''), NULLIF(TRIM(:kode_ao_nama_fallback), ''), {$aoSourceSql}) AS nama_ao,
+                    COALESCE(NULLIF(TRIM(:kode_ao_display), ''), {$aoSourceSql}) AS kode_ao,
+                    COALESCE(NULLIF(TRIM(:kode_ao_nama_fallback), ''), {$aoSourceSql}) AS nama_ao,
 
                     n.kode_produk,
                  
@@ -2195,14 +2322,7 @@ class KreditController {
                     ON t1.no_rekening = n.no_rekening
                     AND DATE(n.created) = :posisi_date
                 LEFT JOIN kode_kantor k
-                    ON LPAD(CAST(n.kode_cabang AS CHAR), 3, '0') = k.kode_kantor
-                LEFT JOIN ao_kredit ao
-                    ON (ao.kode_group2 = :ao_master_join OR TRIM(ao.id_peg) = TRIM(:ao_master_id_peg))
-                    AND (
-                        {$aoSourceSql} = TRIM(ao.kode_group2)
-                        OR {$aoSourceSql} = TRIM(ao.id_peg)
-                    )
-                    AND {$aoOfficeSql} = LPAD(CAST(ao.kode_kantor AS CHAR), 3, '0')
+                    ON {$branchSourceSql} = k.kode_kantor
                 LEFT JOIN kankas kks
                     ON n.kode_group1 = kks.kode_group1
                     AND LPAD(CAST(n.kode_cabang AS CHAR), 3, '0') = LPAD(CAST(kks.kode_kantor AS CHAR), 3, '0')
@@ -2216,9 +2336,8 @@ class KreditController {
             $stmt = $this->pdo->prepare($sql);
 
             $stmt->bindValue(':posisi_date', $harian_date);
+            $stmt->bindValue(':kode_ao_display', $masterAo['kode_ao'] ?? $kode_ao);
             $stmt->bindValue(':kode_ao_nama_fallback', $masterAo['nama_ao'] ?? $kode_ao);
-            $stmt->bindValue(':ao_master_join', $kode_ao);
-            $stmt->bindValue(':ao_master_id_peg', $kode_ao);
 
             foreach ($params as $key => $val) {
                 $stmt->bindValue($key, $val);
