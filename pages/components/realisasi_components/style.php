@@ -86,6 +86,29 @@
   #modalDetailReal .custom-scrollbar::-webkit-scrollbar-thumb { background:#cbd5e1; border-radius:999px; }
   #realisasiGrowthPage .rkg-page-header { min-height:66px; }
   #realisasiGrowthPage .rkg-page-header__icon { flex:0 0 auto; }
+  #realisasiGrowthPage .rkg-title-info { overflow:visible; }
+  #realisasiGrowthPage .rkg-info-toggle {
+    display:inline-flex; flex:0 0 auto; width:20px; height:20px; align-items:center; justify-content:center;
+    padding:0; border:0; border-radius:999px; background:transparent; color:#2563eb; cursor:pointer;
+  }
+  #realisasiGrowthPage .rkg-info-toggle svg { width:18px; height:18px; }
+  #realisasiGrowthPage .rkg-info-toggle:hover { background:#eff6ff; }
+  #realisasiGrowthPage .rkg-info-toggle:focus-visible { outline:2px solid #60a5fa; outline-offset:2px; }
+  #realisasiGrowthPage .rkg-info-popover {
+    position:absolute; z-index:80; top:calc(100% + 8px); left:0; width:min(360px, calc(100vw - 40px));
+    padding:12px 14px; border:1px solid #dbe4f0; border-radius:12px; background:#fff; color:#334155;
+    box-shadow:0 16px 34px rgba(15,23,42,.16); font-size:12px; line-height:1.55;
+  }
+  #realisasiGrowthPage .rkg-info-popover.hidden { display:none; }
+  #realisasiGrowthPage .rkg-info-popover strong { display:block; margin-bottom:4px; color:#0f172a; font-size:12px; }
+  #realisasiGrowthPage .rkg-info-popover p { margin:0; }
+  #modalDetailReal .rkg-detail-status {
+    display:inline-flex; align-items:center; justify-content:center; white-space:nowrap;
+    border:1px solid; border-radius:999px; padding:2px 8px; font-size:8px; font-weight:800; letter-spacing:.03em;
+  }
+  #modalDetailReal .rkg-detail-status--topup { border-color:#a7f3d0; background:#ecfdf5; color:#047857; }
+  #modalDetailReal .rkg-detail-status--new { border-color:#bfdbfe; background:#eff6ff; color:#1d4ed8; }
+  #modalDetailReal .rkg-detail-status--restruct { border-color:#ddd6fe; background:#f5f3ff; color:#6d28d9; }
   #realisasiGrowthPage .rkg-table-scroll { overscroll-behavior:contain; }
 
   @keyframes rkg-skeleton-shimmer {
@@ -144,6 +167,13 @@
   :root[data-monbis-theme="dark"] #realisasiGrowthPage .head-lapis-2 th { background-color:#172554 !important; color:#dbeafe !important; }
   :root[data-monbis-theme="dark"] #realisasiGrowthPage .mob-row-tot th { background-color:#1e3a8a !important; color:#dbeafe !important; }
   :root[data-monbis-theme="dark"] #realisasiGrowthPage #bodyUtama tr:hover td { background-color:#1f2937 !important; }
+  :root[data-monbis-theme="dark"] #realisasiGrowthPage .rkg-info-toggle { color:#93c5fd; }
+  :root[data-monbis-theme="dark"] #realisasiGrowthPage .rkg-info-toggle:hover { background:#1e293b; }
+  :root[data-monbis-theme="dark"] #realisasiGrowthPage .rkg-info-popover { border-color:#334155; background:#111827; color:#cbd5e1; }
+  :root[data-monbis-theme="dark"] #realisasiGrowthPage .rkg-info-popover strong { color:#f8fafc; }
+  :root[data-monbis-theme="dark"] #modalDetailReal .rkg-detail-status--topup { border-color:#065f46; background:#052e2b; color:#6ee7b7; }
+  :root[data-monbis-theme="dark"] #modalDetailReal .rkg-detail-status--new { border-color:#1e40af; background:#172554; color:#93c5fd; }
+  :root[data-monbis-theme="dark"] #modalDetailReal .rkg-detail-status--restruct { border-color:#5b21b6; background:#2e1065; color:#c4b5fd; }
 
   @media (max-width:640px) {
     #realisasiGrowthPage { padding:10px !important; gap:10px; }

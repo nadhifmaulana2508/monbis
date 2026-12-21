@@ -116,6 +116,30 @@ function closeGrowthNavbarFilter() {
     toggle?.setAttribute('aria-expanded', 'false');
 }
 
+function setGrowthInfoOpen(open) {
+    const panel = document.getElementById('rkgGrowthInfoPanel');
+    const button = document.getElementById('rkgGrowthInfoToggle');
+    if (!panel || !button) return;
+    panel.classList.toggle('hidden', !open);
+    button.setAttribute('aria-expanded', String(open));
+}
+
+window.toggleGrowthInfo = function() {
+    const panel = document.getElementById('rkgGrowthInfoPanel');
+    setGrowthInfoOpen(Boolean(panel?.classList.contains('hidden')));
+};
+
+document.addEventListener('click', event => {
+    const panel = document.getElementById('rkgGrowthInfoPanel');
+    const button = document.getElementById('rkgGrowthInfoToggle');
+    if (!panel || panel.classList.contains('hidden')) return;
+    if (!panel.contains(event.target) && !button?.contains(event.target)) setGrowthInfoOpen(false);
+});
+
+document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') setGrowthInfoOpen(false);
+});
+
 function bindGrowthNavbarFilters() {
     const panel = document.getElementById('realisasiGrowthNavbarFilterPanel');
     const toggle = document.getElementById('realisasiGrowthNavbarFilterToggle');
@@ -215,7 +239,6 @@ function getMainSkeletonColumns() {
         { classes: 'rkg-growth-col', kind: 'value' }
     ];
 
-    if (nominalFieldReal !== 'baki_debet') columns.splice(4, 1);
     return columns;
 }
 
@@ -243,6 +266,7 @@ function renderDetailSkeletonRows(rowCount = 8) {
         { classes: 'hidden sm:table-cell px-2 md:px-4 py-1.5 md:py-2 w-[170px] md:w-[245px]', kind: 'wide' },
         { classes: 'hidden md:table-cell px-2 md:px-3 py-1.5 md:py-2 w-[105px] md:w-[120px]', kind: 'value' },
         { classes: 'hidden md:table-cell px-2 md:px-3 py-1.5 md:py-2 w-[140px] md:w-[180px]', kind: 'name' },
+        { classes: 'px-2 md:px-3 py-1.5 md:py-2 w-[108px] md:w-[125px]', kind: 'short' },
         { classes: 'px-2 md:px-4 py-1.5 md:py-2 w-[95px] md:w-[135px]', kind: 'short' },
         { classes: 'px-2 md:px-4 py-1.5 md:py-2 w-[100px] md:w-[140px]', kind: 'value' }
     ];
@@ -367,7 +391,7 @@ async function fetchRekap() {
     const nominalField = document.getElementById('realisasiGrowthNominalField')?.value === 'baki_debet'
         ? 'baki_debet'
         : 'saldo_bank';
-    const visibleColumnCount = nominalField === 'baki_debet' ? 10 : 9;
+    const visibleColumnCount = 10;
 
     if (!tbody) return;
 
@@ -440,8 +464,8 @@ function renderHeaderClickable() {
     const thead = document.getElementById('headUtama');
     if (!thead) return;
 
-    const hideRestruck = nominalFieldReal !== 'baki_debet';
     const nominalLabel = nominalFieldReal === 'baki_debet' ? 'BAKI DEBET' : 'SALDO BANK';
+    const restruckLabel = nominalFieldReal === 'saldo_bank' ? 'RESTRUCK / TOP UP' : 'KAPITALISASI RESTRUCK';
     const closingLabel = formatHeaderDate(document.getElementById('closing_date')?.value);
     const actualLabel = formatHeaderDate(document.getElementById('harian_date')?.value);
 
@@ -457,7 +481,7 @@ function renderHeaderClickable() {
 
             <th class="rkg-balance-col py-1.5 border-b border-r border-slate-200 text-cyan-800 bg-cyan-50/50 cursor-pointer hover:bg-cyan-100 transition" onclick="sortMainData('nominal_closing')">${nominalLabel}<br><span class="font-semibold normal-case">(${closingLabel})</span>${getSortIcon('nominal_closing')}</th>
             <th class="rkg-amount-col py-1.5 border-b border-r border-slate-200 text-blue-800 bg-blue-50/40 cursor-pointer hover:bg-blue-100 transition" onclick="sortMainData('total_realisasi')">REALISASI<br><span class="font-semibold normal-case">Nominal · NOA</span>${getSortIcon('total_realisasi')}</th>
-            <th class="rkg-amount-col py-1.5 border-b border-r border-slate-200 text-purple-800 bg-purple-50/40 cursor-pointer hover:bg-purple-100 transition" onclick="sortMainData('total_restruck')">KAPITALISASI RESTRUCK<br><span class="font-semibold normal-case">Nominal · NOA</span>${getSortIcon('total_restruck')}</th>
+            <th class="rkg-amount-col py-1.5 border-b border-r border-slate-200 text-purple-800 bg-purple-50/40 cursor-pointer hover:bg-purple-100 transition" onclick="sortMainData('total_restruck')">${restruckLabel}<br><span class="font-semibold normal-case">Nominal · NOA</span>${getSortIcon('total_restruck')}</th>
             <th class="rkg-amount-col py-1.5 border-b border-r border-slate-200 text-emerald-800 bg-emerald-50/40 cursor-pointer hover:bg-emerald-100 transition" onclick="sortMainData('pelunasan')">PELUNASAN<br><span class="font-semibold normal-case">Nominal · NOA</span>${getSortIcon('pelunasan')}</th>
             <th class="rkg-amount-col py-1.5 border-b border-r border-slate-200 text-sky-800 bg-sky-50/40 cursor-pointer hover:bg-sky-100 transition" onclick="sortMainData('angsuran_murni')">ANGSURAN<br><span class="font-semibold normal-case">Nominal · NOA</span>${getSortIcon('angsuran_murni')}</th>
             <th class="rkg-balance-col py-1.5 border-b border-r border-slate-200 text-orange-800 bg-orange-50/40 cursor-pointer hover:bg-orange-100 transition" onclick="sortMainData('total_run_off')">RUN OFF${getSortIcon('total_run_off')}</th>
@@ -470,7 +494,6 @@ function renderHeaderClickable() {
 
         <tr id="rowTotalAtas" class="mob-row-tot text-[9px] md:text-xs font-extrabold tracking-wide"></tr>
     `;
-    if (hideRestruck) thead.querySelector('tr:first-child')?.children[4]?.remove();
 }
 
 
@@ -516,8 +539,7 @@ window.sortMainData = function(column) {
 function processAndRenderTable(rows, gt) {
     const tbody = document.getElementById('bodyUtama');
     if (!tbody) return;
-    const hideRestruck = nominalFieldReal !== 'baki_debet';
-    const visibleColumnCount = hideRestruck ? 9 : 10;
+    const visibleColumnCount = 10;
 
     if (!rows || rows.length === 0) {
         tbody.innerHTML = `<tr><td colspan="${visibleColumnCount}" class="py-12 text-center text-slate-400 italic">Tidak ada transaksi.</td></tr>`;
@@ -563,7 +585,6 @@ function processAndRenderTable(rows, gt) {
     });
 
     tbody.innerHTML = html;
-    if (hideRestruck) Array.from(tbody.rows).forEach(row => row.children[4]?.remove());
 
     if (!gt) return;
 
@@ -600,7 +621,6 @@ function processAndRenderTable(rows, gt) {
         <th class="rkg-balance-col rkg-amount text-cyan-900 bg-cyan-100/40 font-mono font-bold pr-1.5 border-r border-blue-300" title="${fmt(gtNominalActual)}">${fmtCellNominal(gtNominalActual)}</th>
         <th class="rkg-growth-col rkg-amount font-mono font-black pr-2 ${gtColor}" title="${fmt(gtGrowth)}">${fmtGrowth(gtGrowth)}</th>
     `;
-    if (hideRestruck) rowTotalAtas.children[4]?.remove();
 }
 
 
@@ -610,7 +630,7 @@ function processAndRenderTable(rows, gt) {
 window.exportExcelRekap = function() {
     if (rekapDataCache.length === 0) return alert("Tidak ada data untuk diexport.");
 
-    const hideRestruck = nominalFieldReal !== 'baki_debet';
+    const restruckLabel = nominalFieldReal === 'saldo_bank' ? 'Restruck / Top Up' : 'Kapitalisasi Restruck';
     let tableRows = '';
 
     rekapDataCache.forEach(r => {
@@ -622,7 +642,7 @@ window.exportExcelRekap = function() {
                 <td>${escapeExcel(r.nama_kantor || '')}</td>
                 <td class="count">${escapeExcel(fmtCellCount(r.noa_realisasi))}</td>
                 <td class="amount">${escapeExcel(fmtCellNominal(r.total_realisasi))}</td>
-                ${hideRestruck ? '' : `<td class="count">${escapeExcel(fmtCellCount(r.noa_restruck))}</td><td class="amount">${escapeExcel(fmtCellNominal(r.total_restruck))}</td>`}
+                <td class="count">${escapeExcel(fmtCellCount(r.noa_restruck))}</td><td class="amount">${escapeExcel(fmtCellNominal(r.total_restruck))}</td>
                 <td class="amount">${escapeExcel(fmtCellNominal(r.pelunasan))}</td>
                 <td class="amount">${escapeExcel(fmtCellNominal(r.angsuran_murni))}</td>
                 <td class="amount">${escapeExcel(fmtCellNominal(r.total_run_off))}</td>
@@ -653,7 +673,7 @@ window.exportExcelRekap = function() {
                             <th>Nama Kantor</th>
                             <th>NOA Realisasi</th>
                             <th>Nominal Realisasi</th>
-                            ${hideRestruck ? '' : '<th>NOA Restruck</th><th>Nominal Restruck</th>'}
+                            <th>NOA ${escapeExcel(restruckLabel)}</th><th>Nominal ${escapeExcel(restruckLabel)}</th>
                             <th>Pelunasan</th>
                             <th>Angsuran Murni</th>
                             <th>Total Run Off</th>
@@ -725,6 +745,9 @@ window.openDetailModal = function(kode_area, kode_trans, nama_area, kode_kankas 
         if (String(kode_trans) === '110') {
             badge.innerText = 'REALISASI BARU';
             badge.className = 'text-[9px] md:text-sm bg-blue-600 text-white px-2 py-0.5 md:px-2.5 rounded-md shadow-sm ml-1 shrink-0';
+        } else if (nominalFieldReal === 'saldo_bank') {
+            badge.innerText = 'RESTRUCK / TOP UP';
+            badge.className = 'text-[9px] md:text-sm bg-purple-600 text-white px-2 py-0.5 md:px-2.5 rounded-md shadow-sm ml-1 shrink-0';
         } else {
             badge.innerText = 'RESTRUKTURISASI';
             badge.className = 'text-[9px] md:text-sm bg-purple-600 text-white px-2 py-0.5 md:px-2.5 rounded-md shadow-sm ml-1 shrink-0';
@@ -784,9 +807,28 @@ function getRowTglRealisasi(row) {
     return row.tgl_realisasi || row.tanggal_realisasi || '-';
 }
 
+function getRowTransactionStatus(row) {
+    const code = String(row?.kode_trans ?? '').trim().padStart(3, '0');
+    if (code === '080') return 'TOP UP';
+    if (code === '110') return 'REALISASI BARU';
+    if (code === '109') return 'RESTRUCK';
+    return '-';
+}
+
+function renderTransactionStatusBadge(row) {
+    const status = getRowTransactionStatus(row);
+    const tone = status === 'TOP UP'
+        ? 'rkg-detail-status--topup'
+        : (status === 'RESTRUCK'
+            ? 'rkg-detail-status--restruct'
+            : 'rkg-detail-status--new');
+    return `<span class="rkg-detail-status ${tone}">${escapeHtml(status)}</span>`;
+}
+
 function getSortValueDetail(row, column) {
     if (column === 'nama_ao') return getRowAoNama(row);
     if (column === 'tgl_realisasi') return getRowTglRealisasi(row);
+    if (column === 'status_transaksi') return getRowTransactionStatus(row);
     return row[column];
 }
 
@@ -808,6 +850,7 @@ function getFilteredDetailRows() {
             row.nama_kankas,
             getRowAoNama(row),
             getRowTglRealisasi(row),
+            getRowTransactionStatus(row),
             row.plafond
         ].join(' '));
 
@@ -896,6 +939,10 @@ function renderDetailHeaderClickable() {
                 <div class="flex justify-start items-center">AO${getSortIconDetail('nama_ao')}</div>
             </th>
 
+            <th class="px-2 md:px-3 py-1.5 md:py-2 border-b border-r border-slate-300 w-[108px] md:w-[125px] text-center cursor-pointer hover:bg-slate-200 transition" onclick="sortDetailData('status_transaksi')">
+                <div class="flex justify-center items-center">Status${getSortIconDetail('status_transaksi')}</div>
+            </th>
+
             <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[95px] md:w-[135px] text-center cursor-pointer hover:bg-slate-200 transition" onclick="sortDetailData('tgl_realisasi')">
                 <div class="flex justify-center items-center">Tgl Realisasi${getSortIconDetail('tgl_realisasi')}</div>
             </th>
@@ -924,6 +971,7 @@ function renderTableDetailBody(list) {
 
         const tgl = getRowTglRealisasi(row);
         const namaAo = getRowAoNama(row);
+        const statusBadge = renderTransactionStatusBadge(row);
         const lunasBadge = row.is_lunas_actual
             ? '<span class="inline-block mt-0.5 rounded bg-rose-100 px-1 py-0.5 text-[8px] font-bold tracking-wide text-rose-700">LUNAS</span>'
             : '';
@@ -952,6 +1000,10 @@ function renderTableDetailBody(list) {
 
                 <td class="hidden md:table-cell px-2 md:px-3 py-1.5 md:py-2 text-left text-[9px] md:text-[11px] text-slate-600 border-r border-slate-100 truncate max-w-[170px]" title="${escapeHtml(namaAo)}">
                     <div class="font-bold truncate">${escapeHtml(namaAo)}</div>
+                </td>
+
+                <td class="px-2 md:px-3 py-1.5 md:py-2 text-center border-r border-slate-100">
+                    ${statusBadge}
                 </td>
 
                 <td class="px-2 md:px-4 py-1.5 md:py-2 text-center font-mono text-[9.5px] md:text-[11px] text-blue-700 bg-blue-50/30 border-r border-blue-100">
@@ -1203,6 +1255,7 @@ window.exportExcelDetailReal = async function(e) {
         rows.forEach((x, i) => {
             const tgl = getRowTglRealisasi(x);
             const namaAo = getRowAoNama(x);
+            const status = getRowTransactionStatus(x);
 
             tableRows += `
                 <tr>
@@ -1212,6 +1265,7 @@ window.exportExcelDetailReal = async function(e) {
                     <td>${escapeExcel(x.alamat || '')}</td>
                     <td>${escapeExcel(x.nama_kankas || '')}</td>
                     <td>${escapeExcel(namaAo)}</td>
+                    <td>${escapeExcel(status)}</td>
                     <td style="mso-number-format:'\\@';">${escapeExcel(tgl)}</td>
                     <td style="text-align:right;">${Math.round(Number(x.plafond || 0))}</td>
                 </tr>
@@ -1232,20 +1286,20 @@ window.exportExcelDetailReal = async function(e) {
                 <body>
                     <table>
                         <tr>
-                            <td colspan="8" class="title">Detail Realisasi</td>
+                            <td colspan="9" class="title">Detail Realisasi</td>
                         </tr>
                         <tr>
-                            <td colspan="8">
+                            <td colspan="9">
                                 Periode: ${escapeExcel(detailParamsReal.closing_date)} s/d ${escapeExcel(detailParamsReal.harian_date)}
                             </td>
                         </tr>
                         <tr>
-                            <td colspan="8">
+                            <td colspan="9">
                                 Filter AO: ${escapeExcel(document.getElementById('filter_ao_modal')?.selectedOptions?.[0]?.text || 'SEMUA AO')}
                             </td>
                         </tr>
                         <tr>
-                            <td colspan="8">
+                            <td colspan="9">
                                 Search: ${escapeExcel(document.getElementById('search_nasabah')?.value || '-')}
                             </td>
                         </tr>
@@ -1257,6 +1311,7 @@ window.exportExcelDetailReal = async function(e) {
                             <th>Alamat</th>
                             <th>Kankas</th>
                             <th>AO</th>
+                            <th>Status</th>
                             <th>Tgl Realisasi</th>
                             <th>${detailNominalLabel}</th>
                         </tr>

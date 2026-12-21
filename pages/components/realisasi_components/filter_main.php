@@ -5,8 +5,18 @@
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M4 19V5m0 14h16M8 16v-4m4 4V8m4 8v-7"></path>
             </svg>
         </span>
-        <div class="min-w-0">
+        <div class="rkg-title-info relative flex min-w-0 items-center gap-2">
             <h1 class="truncate text-base font-black tracking-tight text-slate-900 md:text-xl">Realisasi Kredit &amp; Growth</h1>
+            <button id="rkgGrowthInfoToggle" type="button" class="rkg-info-toggle" onclick="toggleGrowthInfo()" aria-label="Penjelasan perhitungan saldo bank" aria-controls="rkgGrowthInfoPanel" aria-expanded="false" title="Penjelasan perhitungan saldo bank">
+                <svg viewBox="0 0 20 20" fill="none" aria-hidden="true">
+                    <circle cx="10" cy="10" r="8" stroke="currentColor" stroke-width="1.7"></circle>
+                    <path d="M10 9v4m0-6h.01" stroke="currentColor" stroke-width="2" stroke-linecap="round"></path>
+                </svg>
+            </button>
+            <div id="rkgGrowthInfoPanel" class="rkg-info-popover hidden" role="note">
+                <strong>Perhitungan mode Saldo Bank</strong>
+                <p>Growth dihitung dari saldo bank tanggal Harian / Actual dikurangi saldo bank tanggal Closing (M-1). Karena membandingkan dua snapshot saldo, hasilnya dapat berbeda dari akumulasi transaksi realisasi, restruck / top up, pelunasan, dan angsuran selama periode.</p>
+            </div>
         </div>
     </div>
 

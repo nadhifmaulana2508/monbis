@@ -24,6 +24,12 @@
   :root[data-monbis-theme="dark"] #realisasiAoPage .bg-sky-50,
   :root[data-monbis-theme="dark"] #modalDetail .bg-sky-50 { background:#172554 !important; color:#dbeafe !important; }
   :root[data-monbis-theme="dark"] #realisasiAoPage .bg-blue-100 { background:#1e3a8a !important; color:#dbeafe !important; }
+  :root[data-monbis-theme="dark"] #realisasiAoPage .bg-purple-50 { background:#2e1d45 !important; color:#f3e8ff !important; }
+  :root[data-monbis-theme="dark"] #realisasiAoPage .bg-purple-100 { background:#3b2850 !important; color:#f3e8ff !important; }
+  :root[data-monbis-theme="dark"] #realisasiAoPage .text-purple-800 { color:#e9d5ff !important; }
+  :root[data-monbis-theme="dark"] #realisasiAoPage .text-purple-700 { color:#d8b4fe !important; }
+  :root[data-monbis-theme="dark"] #modalDetail .bg-purple-50 { background:#38264b !important; color:#e9d5ff !important; }
+  :root[data-monbis-theme="dark"] #modalDetail .bg-blue-50 { background:#1e3a8a !important; color:#dbeafe !important; }
   :root[data-monbis-theme="dark"] #realisasiAoPage .text-slate-900,
   :root[data-monbis-theme="dark"] #realisasiAoPage .text-slate-800,
   :root[data-monbis-theme="dark"] #modalDetail .text-slate-900,
@@ -321,24 +327,24 @@
         </p>
 
         <p>
-          <b class="text-slate-800">NOA:</b>
-          jumlah rekening / debitur yang melakukan realisasi kredit baru.
+          <b class="text-slate-800">Realisasi Kredit:</b>
+          transaksi dengan <b>kode_trans 110</b>.
         </p>
 
         <p>
-          <b class="text-slate-800">Nominal:</b>
-          total nominal pencairan kredit dari transaksi realisasi dengan <b>kode_trans 110</b>.
+          <b class="text-slate-800">Top Up:</b>
+          transaksi dengan <b>kode_trans 080</b>. NOA dan nominalnya ditampilkan terpisah.
         </p>
 
         <p>
           <b class="text-slate-800">Nama AO:</b>
-          nama hanya sebagai identitas. Klik NOA atau Nominal untuk membuka detail rekening realisasi.
+          klik angka NOA atau nominal pada kategori transaksi untuk membuka detailnya.
         </p>
 
         <div class="rounded-lg border border-blue-200 bg-blue-50 p-3 text-blue-900">
-          <div class="mb-1 text-[11px] font-black">Formula Nominal Realisasi</div>
+          <div class="mb-1 text-[11px] font-black">Sumber Perhitungan</div>
           <div class="text-[10px]">
-            SUM(realisasi_pokok) dari update_realisasi_kredit dengan kode_trans = 110
+            Jumlah NOA dan SUM(realisasi_pokok) dihitung terpisah untuk kode_trans 110 dan 080.
           </div>
         </div>
       </div>
@@ -349,7 +355,7 @@
 
       <!-- MAIN TABLE -->
       <div class="rao-scroll min-h-0 flex-1 overflow-auto">
-        <table class="w-full min-w-[430px] border-separate border-spacing-0 text-[11px] md:min-w-[760px]">
+        <table class="w-full min-w-[600px] border-separate border-spacing-0 text-[11px] md:min-w-[980px]">
 
           <thead>
             <tr>
@@ -369,15 +375,26 @@
                 </button>
               </th>
 
-              <th class="sticky right-[112px] top-0 z-40 w-[58px] border-b border-r border-slate-200 bg-sky-50 px-2 py-3 text-center text-[10px] font-black uppercase tracking-wider text-blue-950 md:right-auto md:w-auto md:px-3" aria-sort="none">
+              <th class="sticky top-0 z-30 w-[68px] border-b border-r border-slate-200 bg-sky-50 px-2 py-3 text-center text-[10px] font-black uppercase tracking-wider text-blue-950 md:w-auto md:px-3" aria-sort="none">
                 <button type="button" class="rao-sort justify-center" data-sort-key="total_noa" aria-label="Urutkan berdasarkan NOA">
-                  <span>NOA</span><span class="rao-sort-icon" aria-hidden="true">↕</span>
+                  <span>NOA REALISASI</span><span class="rao-sort-icon" aria-hidden="true">↕</span>
                 </button>
               </th>
 
-              <th class="sticky right-0 top-0 z-40 w-[112px] border-b border-slate-200 bg-sky-50 px-2 py-3 text-right text-[10px] font-black uppercase tracking-wider text-blue-950 md:right-auto md:w-auto md:px-3" aria-sort="descending">
+              <th class="sticky top-0 z-30 w-[112px] border-b border-r border-slate-200 bg-sky-50 px-2 py-3 text-right text-[10px] font-black uppercase tracking-wider text-blue-950 md:w-auto md:px-3" aria-sort="descending">
                 <button type="button" class="rao-sort justify-end" data-sort-key="total_realisasi" aria-label="Urutkan berdasarkan nominal">
-                  <span>NOMINAL</span><span class="rao-sort-icon is-active" aria-hidden="true">↓</span>
+                  <span>NOMINAL REALISASI</span><span class="rao-sort-icon is-active" aria-hidden="true">↓</span>
+                </button>
+              </th>
+              <th class="sticky top-0 z-30 w-[68px] border-b border-r border-slate-200 bg-purple-50 px-2 py-3 text-center text-[10px] font-black uppercase tracking-wider text-purple-950 md:w-auto md:px-3" aria-sort="none">
+                <button type="button" class="rao-sort justify-center" data-sort-key="total_noa_topup" aria-label="Urutkan berdasarkan NOA Top Up">
+                  <span>NOA TOP UP</span><span class="rao-sort-icon" aria-hidden="true">&#8597;</span>
+                </button>
+              </th>
+
+              <th class="sticky top-0 z-30 w-[112px] border-b border-slate-200 bg-purple-50 px-2 py-3 text-right text-[10px] font-black uppercase tracking-wider text-purple-950 md:w-auto md:px-3" aria-sort="none">
+                <button type="button" class="rao-sort justify-end" data-sort-key="total_topup" aria-label="Urutkan berdasarkan nominal Top Up">
+                  <span>NOMINAL TOP UP</span><span class="rao-sort-icon" aria-hidden="true">&#8597;</span>
                 </button>
               </th>
             </tr>
@@ -396,12 +413,20 @@
                 <span id="totalAO">0 AO</span>
               </th>
 
-              <th class="sticky right-[112px] top-[41px] z-30 w-[58px] border-b border-r border-blue-300 bg-blue-100 px-2 py-3 text-center text-[11px] font-black text-blue-700 md:right-auto md:w-auto md:px-3">
+              <th class="sticky top-[41px] z-20 w-[68px] border-b border-r border-blue-300 bg-blue-100 px-2 py-3 text-center text-[11px] font-black text-blue-700 md:w-auto md:px-3">
                 <span id="totalNOA">0</span>
               </th>
 
-              <th class="sticky right-0 top-[41px] z-30 w-[112px] border-b border-blue-300 bg-blue-100 px-2 py-3 text-right text-[11px] font-black text-blue-700 md:right-auto md:w-auto md:px-3">
+              <th class="sticky top-[41px] z-20 w-[112px] border-b border-r border-blue-300 bg-blue-100 px-2 py-3 text-right text-[11px] font-black text-blue-700 md:w-auto md:px-3">
                 <span id="totalRealisasi">0</span>
+              </th>
+
+              <th class="sticky top-[41px] z-20 w-[68px] border-b border-r border-blue-300 bg-purple-100 px-2 py-3 text-center text-[11px] font-black text-purple-800 md:w-auto md:px-3">
+                <span id="totalNOATopUp">0</span>
+              </th>
+
+              <th class="sticky top-[41px] z-20 w-[112px] border-b border-blue-300 bg-purple-100 px-2 py-3 text-right text-[11px] font-black text-purple-800 md:w-auto md:px-3">
+                <span id="totalTopUp">0</span>
               </th>
             </tr>
           </thead>
@@ -450,7 +475,7 @@
     </div>
 
     <div class="rao-scroll overflow-auto">
-      <table class="w-full min-w-[390px] border-separate border-spacing-0 text-xs md:min-w-[700px]">
+      <table class="w-full min-w-[520px] border-separate border-spacing-0 text-xs md:min-w-[800px]">
         <thead>
           <tr>
             <th class="hidden md:table-cell sticky top-0 z-20 border-b bg-sky-50 px-4 py-3 text-center text-[10px] font-black uppercase text-blue-950">
@@ -459,6 +484,10 @@
 
             <th class="sticky left-0 top-0 z-30 w-[170px] max-w-[170px] border-b border-r border-slate-200 bg-sky-50 px-3 py-3 text-left text-[10px] font-black uppercase text-blue-950 md:left-auto md:w-auto md:max-w-none md:px-4">
               NAMA
+            </th>
+
+            <th class="sticky top-0 z-20 border-b border-r border-slate-200 bg-sky-50 px-3 py-3 text-center text-[10px] font-black uppercase text-blue-950 md:px-4">
+              STATUS
             </th>
 
             <th class="hidden md:table-cell sticky top-0 z-20 border-b bg-sky-50 px-4 py-3 text-center text-[10px] font-black uppercase text-blue-950">
@@ -770,13 +799,16 @@
         <td class="hidden md:table-cell border-r border-slate-100 bg-white px-3 py-3"><span class="rao-skeleton-bar mx-auto w-4"></span></td>
         <td class="hidden md:table-cell border-r border-slate-100 bg-white px-3 py-3"><span class="rao-skeleton-bar w-24"></span><span class="rao-skeleton-bar mt-2 w-8"></span></td>
         <td class="sticky left-0 z-10 w-[190px] max-w-[190px] border-r border-slate-100 bg-white px-3 py-3 md:static md:z-auto md:w-auto md:max-w-none"><span class="rao-skeleton-bar h-3 w-3/4"></span><span class="rao-skeleton-bar mt-2 w-1/3"></span></td>
-        <td class="sticky right-[112px] z-10 w-[58px] border-r border-slate-100 bg-white px-2 py-3 md:static md:z-auto md:w-auto md:px-3"><span class="rao-skeleton-bar mx-auto w-5"></span></td>
-        <td class="sticky right-0 z-10 w-[112px] bg-white px-2 py-3 md:static md:z-auto md:w-auto md:px-3"><span class="rao-skeleton-bar ml-auto w-20"></span></td>
+        <td class="w-[68px] border-r border-slate-100 bg-white px-2 py-3 md:w-auto md:px-3"><span class="rao-skeleton-bar mx-auto w-5"></span></td>
+        <td class="w-[112px] border-r border-slate-100 bg-white px-2 py-3 md:w-auto md:px-3"><span class="rao-skeleton-bar ml-auto w-20"></span></td>
+        <td class="w-[68px] border-r border-slate-100 bg-white px-2 py-3 md:w-auto md:px-3"><span class="rao-skeleton-bar mx-auto w-5"></span></td>
+        <td class="w-[112px] bg-white px-2 py-3 md:w-auto md:px-3"><span class="rao-skeleton-bar ml-auto w-20"></span></td>
       </tr>`;
     const detailRow = `
       <tr aria-hidden="true">
         <td class="hidden md:table-cell px-4 py-3"><span class="rao-skeleton-bar mx-auto w-4"></span></td>
         <td class="sticky left-0 z-10 w-[170px] max-w-[170px] border-r border-slate-100 bg-white px-3 py-3 md:static md:z-auto md:w-auto md:max-w-none md:px-4"><span class="rao-skeleton-bar h-3 w-3/4"></span><span class="rao-skeleton-bar mt-2 w-1/2 md:hidden"></span></td>
+        <td class="border-r border-slate-100 px-3 py-3 md:px-4"><span class="rao-skeleton-bar mx-auto w-16"></span></td>
         <td class="hidden md:table-cell px-4 py-3"><span class="rao-skeleton-bar mx-auto w-28"></span></td>
         <td class="sticky right-[105px] z-10 w-[95px] border-r border-slate-100 bg-white px-2 py-3 md:static md:z-auto md:w-auto md:px-4"><span class="rao-skeleton-bar mx-auto w-16"></span></td>
         <td class="sticky right-0 z-10 w-[105px] bg-white px-2 py-3 md:static md:z-auto md:w-auto md:px-4"><span class="rao-skeleton-bar ml-auto w-20"></span></td>
@@ -827,7 +859,7 @@
       if (e.name === "AbortError" || requestId !== topRequestSequence) return;
       id("tbodyAO").innerHTML = `
         <tr>
-          <td colspan="5" class="py-16 text-center text-xs font-black text-red-500">
+          <td colspan="7" class="py-16 text-center text-xs font-black text-red-500">
             Gagal load data
           </td>
         </tr>
@@ -849,7 +881,7 @@
     if (!rows.length) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="5" class="py-16 text-center text-xs font-black text-slate-500">
+          <td colspan="7" class="py-16 text-center text-xs font-black text-slate-500">
             DATA KOSONG
           </td>
         </tr>
@@ -871,7 +903,8 @@
       const namaAO = aoTerdaftar && namaAOMaster && !namaAOIsCode ? namaAOMaster : (kodeAO || "TANPA AO");
       const aoIdentifier = idPegValid ? idPeg : kodeAO;
       const aoIdentifierInline = aoIdentifier ? `<span>${escapeExcel(aoIdentifier)}</span>` : "";
-      const detailAction = `openDetailAO('${escapeAttr(kodeAO)}', '${escapeAttr(namaAO)}')`;
+      const realisasiDetailAction = `openDetailAO('${escapeAttr(kodeAO)}', '${escapeAttr(namaAO)}', '110')`;
+      const topUpDetailAction = `openDetailAO('${escapeAttr(kodeAO)}', '${escapeAttr(namaAO)}', '080')`;
 
       tbody.insertAdjacentHTML("beforeend", `
         <tr class="transition hover:bg-blue-50/40">
@@ -901,15 +934,27 @@
             </div>
           </td>
 
-          <td class="sticky right-[112px] z-10 w-[58px] border-r border-slate-100 bg-white px-2 py-3 text-center font-mono text-[11px] font-black text-blue-700 md:static md:z-auto md:w-auto md:px-3">
-            <button type="button" onclick="${detailAction}" class="rao-detail-trigger text-blue-700" aria-label="Lihat detail ${escapeAttr(namaAO)} berdasarkan NOA" title="Klik untuk melihat detail rekening">
+          <td class="w-[68px] border-r border-slate-100 bg-white px-2 py-3 text-center font-mono text-[11px] font-black text-blue-700 md:w-auto md:px-3">
+            <button type="button" onclick="${realisasiDetailAction}" class="rao-detail-trigger text-blue-700" aria-label="Lihat detail realisasi ${escapeAttr(namaAO)} berdasarkan NOA" title="Lihat detail realisasi kredit">
               ${fmt(row.total_noa || 0)}
             </button>
           </td>
 
-          <td class="sticky right-0 z-10 w-[112px] bg-white px-2 py-3 text-right font-mono text-[11px] font-black text-blue-700 md:static md:z-auto md:w-auto md:px-3">
-            <button type="button" onclick="${detailAction}" class="rao-detail-trigger text-blue-700 text-right" aria-label="Lihat detail ${escapeAttr(namaAO)} berdasarkan nominal" title="Klik untuk melihat detail rekening">
+          <td class="w-[112px] border-r border-slate-100 bg-white px-2 py-3 text-right font-mono text-[11px] font-black text-blue-700 md:w-auto md:px-3">
+            <button type="button" onclick="${realisasiDetailAction}" class="rao-detail-trigger text-blue-700 text-right" aria-label="Lihat nominal realisasi ${escapeAttr(namaAO)}" title="Lihat detail realisasi kredit">
               ${fmt(row.total_realisasi || 0)}
+            </button>
+          </td>
+
+          <td class="w-[68px] border-r border-slate-100 bg-white px-2 py-3 text-center font-mono text-[11px] font-black text-purple-700 md:w-auto md:px-3">
+            <button type="button" onclick="${topUpDetailAction}" class="rao-detail-trigger text-purple-700" aria-label="Lihat detail Top Up ${escapeAttr(namaAO)} berdasarkan NOA" title="Lihat detail Top Up">
+              ${fmt(row.total_noa_topup || 0)}
+            </button>
+          </td>
+
+          <td class="w-[112px] bg-white px-2 py-3 text-right font-mono text-[11px] font-black text-purple-700 md:w-auto md:px-3">
+            <button type="button" onclick="${topUpDetailAction}" class="rao-detail-trigger text-purple-700 text-right" aria-label="Lihat nominal Top Up ${escapeAttr(namaAO)}" title="Lihat detail Top Up">
+              ${fmt(row.total_topup || 0)}
             </button>
           </td>
         </tr>
@@ -930,14 +975,18 @@
     id("totalAO").innerText = `${fmt(summary.total_ao || 0)} AO`;
     id("totalNOA").innerText = fmt(summary.total_noa || 0);
     id("totalRealisasi").innerText = fmt(summary.total_realisasi || 0);
+    id("totalNOATopUp").innerText = fmt(summary.total_noa_topup || 0);
+    id("totalTopUp").innerText = fmt(summary.total_topup || 0);
   }
 
-  async function openDetailAO(kodeAO, namaAO) {
+  async function openDetailAO(kodeAO, namaAO, kodeTrans = "110") {
     id("modalDetail").classList.remove("hidden");
     id("modalDetail").classList.add("flex");
 
-    id("modalSub").innerText = `Detail Realisasi AO - ${namaAO}`;
-    id("modalSummary").innerText = `Kode AO: ${kodeAO}`;
+    const isTopUp = String(kodeTrans) === "080";
+    const transactionLabel = isTopUp ? "Top Up" : "Realisasi Kredit";
+    id("modalSub").innerText = `Detail ${transactionLabel} AO - ${namaAO}`;
+    id("modalSummary").innerText = `Kode AO: ${kodeAO} | ${transactionLabel}`;
 
     const body = id("modalBody");
     renderRaoSkeletonRows(body, 5, true);
@@ -946,6 +995,7 @@
       const payload = {
         type: "detail realisasi ao",
         kode_ao: kodeAO,
+        kode_trans: kodeTrans,
         closing_date: id("tgl_awal").value,
         harian_date: id("tgl_akhir").value,
       };
@@ -972,13 +1022,13 @@
 
       if (summary) {
         id("modalSummary").innerText =
-          `Kode AO: ${kodeAO} | NOA: ${fmt(summary.total_noa || 0)} | Total: ${fmt(summary.total_realisasi || 0)}`;
+          `Kode AO: ${kodeAO} | ${transactionLabel}: ${fmt(summary.total_noa || 0)} rekening | Nominal: ${fmt(summary.total_realisasi || 0)}`;
       }
 
       if (!list.length) {
         body.innerHTML = `
           <tr>
-            <td colspan="5" class="py-12 text-center text-xs font-black text-slate-500">
+            <td colspan="6" class="py-12 text-center text-xs font-black text-slate-500">
               DETAIL KOSONG
             </td>
           </tr>
@@ -1002,6 +1052,12 @@
             </div>
           </td>
 
+          <td class="border-r border-slate-100 px-3 py-3 text-center md:px-4">
+            <span class="inline-flex rounded-md px-2 py-1 text-[10px] font-bold ${String(d.kode_trans) === "080" ? "bg-purple-50 text-purple-700" : "bg-blue-50 text-blue-700"}">
+              ${escapeExcel(d.status_transaksi || (String(d.kode_trans) === "080" ? "TOP UP" : "REALISASI KREDIT"))}
+            </span>
+          </td>
+
           <td class="hidden md:table-cell px-4 py-3 text-center font-mono text-slate-600">
             ${d.no_rekening || "-"}
           </td>
@@ -1018,7 +1074,7 @@
     } catch (e) {
       body.innerHTML = `
         <tr>
-          <td colspan="5" class="py-12 text-center text-xs font-black text-red-500">
+          <td colspan="6" class="py-12 text-center text-xs font-black text-red-500">
             Error load detail
           </td>
         </tr>
@@ -1056,6 +1112,8 @@
 
       const totalNOA = list.reduce((sum, row) => sum + Number(row.total_noa || 0), 0);
       const totalRealisasi = list.reduce((sum, row) => sum + Number(row.total_realisasi || 0), 0);
+      const totalNOATopUp = list.reduce((sum, row) => sum + Number(row.total_noa_topup || 0), 0);
+      const totalTopUp = list.reduce((sum, row) => sum + Number(row.total_topup || 0), 0);
 
       let rowsHtml = "";
 
@@ -1066,6 +1124,8 @@
           <td style="font-weight:bold;background:#dbeafe;">${list.length} AO</td>
           <td style="font-weight:bold;background:#dbeafe;text-align:center;">${totalNOA}</td>
           <td style="font-weight:bold;background:#dbeafe;text-align:right;">${totalRealisasi}</td>
+          <td style="font-weight:bold;background:#ede9fe;text-align:center;">${totalNOATopUp}</td>
+          <td style="font-weight:bold;background:#ede9fe;text-align:right;">${totalTopUp}</td>
         </tr>
       `;
 
@@ -1085,6 +1145,8 @@
         const labelAO = aoNameLabel;
         const noa = Number(row.total_noa || 0);
         const realisasi = Number(row.total_realisasi || 0);
+        const noaTopUp = Number(row.total_noa_topup || 0);
+        const topUp = Number(row.total_topup || 0);
 
         rowsHtml += `
           <tr>
@@ -1093,6 +1155,8 @@
             <td>${escapeExcel(labelAO)}</td>
             <td style="text-align:center;">${noa}</td>
             <td style="text-align:right;">${realisasi}</td>
+            <td style="text-align:center;">${noaTopUp}</td>
+            <td style="text-align:right;">${topUp}</td>
           </tr>
         `;
       });
@@ -1139,10 +1203,10 @@
           <body>
             <table>
               <tr>
-                <td colspan="5" class="title">Rekap Realisasi AO</td>
+                <td colspan="7" class="title">Realisasi Kredit dan Top Up AO</td>
               </tr>
               <tr>
-                <td colspan="5" class="subtitle">
+                <td colspan="7" class="subtitle">
                   Closing: ${escapeExcel(id("tgl_awal").value)} | Harian: ${escapeExcel(id("tgl_akhir").value)} | Kantor: ${escapeExcel(getCurrentKantor())}
                 </td>
               </tr>
@@ -1151,8 +1215,10 @@
                 <th>NO</th>
                 <th>KANTOR CABANG</th>
                 <th>NAMA AO</th>
-                <th>NOA</th>
-                <th>NOMINAL</th>
+                <th>NOA REALISASI KREDIT</th>
+                <th>NOMINAL REALISASI KREDIT</th>
+                <th>NOA TOP UP</th>
+                <th>NOMINAL TOP UP</th>
               </tr>
               ${rowsHtml}
             </table>

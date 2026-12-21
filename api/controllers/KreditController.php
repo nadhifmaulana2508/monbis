@@ -353,7 +353,49 @@ class KreditController {
             // perbandingan snapshot nominatif closing dan actual.
             $saldoBankRealisasiByUnit = [];
             $saldoBankSnapshotMovementByUnit = [];
+            $saldoBankTopupByUnit = [];
             if ($nominalField === 'saldo_bank') {
+                $topupFilterData = buildBankFilters($b, 'topup');
+                $topupFilterSql = str_replace('topup.kode_cabang', 'topup.kode_kantor', $topupFilterData['sql']);
+                $topupFilterSql = str_replace(
+                    'topup.kode_group1 = :kankas',
+                    "COALESCE(NULLIF(TRIM(topup.kode_group1), ''), CONCAT(topup.kode_kantor, '000')) = :kankas",
+                    $topupFilterSql
+                );
+                if (!empty($b['pusat_only']) && (string)$kode_kantor === '000') {
+                    $topupFilterSql .= ' AND topup.kode_kantor = :topup_pusat';
+                    $topupFilterData['params'][':topup_pusat'] = '000';
+                }
+
+                $topupUnitSql = $displayMode === 'BREAKDOWN_KANKAS'
+                    ? "COALESCE(NULLIF(TRIM(topup.kode_group1), ''), CONCAT(topup.kode_kantor, '000'))"
+                    : 'topup.kode_kantor';
+                $topupSql = "
+                    SELECT {$topupUnitSql} AS unit_key,
+                           COUNT(DISTINCT topup.no_rekening) AS noa_topup,
+                           COALESCE(SUM(topup.realisasi_pokok), 0) AS total_topup
+                    FROM update_realisasi_kredit topup
+                    WHERE topup.tanggal_realisasi > :topup_closing
+                      AND topup.tanggal_realisasi <= :topup_harian
+                      AND LPAD(TRIM(CAST(topup.kode_trans AS CHAR)), 3, '0') = '080'
+                      {$topupFilterSql}
+                    GROUP BY unit_key
+                ";
+                $topupStmt = $this->pdo->prepare($topupSql);
+                foreach (array_merge($topupFilterData['params'], [
+                    ':topup_closing' => $closing_date,
+                    ':topup_harian' => $harian_date,
+                ]) as $key => $value) {
+                    $topupStmt->bindValue($key, $value);
+                }
+                $topupStmt->execute();
+                foreach ($topupStmt->fetchAll(PDO::FETCH_ASSOC) as $topupRow) {
+                    $saldoBankTopupByUnit[(string)$topupRow['unit_key']] = [
+                        'noa' => (int)$topupRow['noa_topup'],
+                        'nominal' => (float)$topupRow['total_topup'],
+                    ];
+                }
+
                 $realisasiSql = "
                     SELECT n.kode_cabang, n.kode_group1,
                            COUNT(DISTINCT n.no_rekening) AS noa_realisasi,
@@ -502,14 +544,15 @@ class KreditController {
                 if ($nominalField === 'saldo_bank') {
                     $saldoBankRealisasi = $saldoBankRealisasiByUnit[(string)$row['kode_kantor']] ?? [];
                     $saldoBankMovements = $saldoBankSnapshotMovementByUnit[(string)$row['kode_kantor']] ?? [];
+                    $saldoBankTopup = $saldoBankTopupByUnit[(string)$row['kode_kantor']] ?? [];
                     $noa_real = (int)($saldoBankRealisasi['noa'] ?? 0);
                     $tot_real = (float)($saldoBankRealisasi['nominal'] ?? 0);
                     $row['noa_pelunasan'] = (int)($saldoBankMovements['noa_pelunasan'] ?? 0);
                     $row['total_pelunasan'] = (float)($saldoBankMovements['pelunasan'] ?? 0);
                     $row['noa_angsuran_murni'] = (int)($saldoBankMovements['noa_angsuran'] ?? 0);
                     $row['angsuran_murni'] = (float)($saldoBankMovements['angsuran'] ?? 0);
-                    $noa_res = 0;
-                    $tot_res = 0.0;
+                    $noa_res += (int)($saldoBankTopup['noa'] ?? 0);
+                    $tot_res += (float)($saldoBankTopup['nominal'] ?? 0);
                 }
                 $noa_lunas      = (int) $row['noa_pelunasan'];
                 $pelunasan      = (float) $row['total_pelunasan']; 
@@ -720,10 +763,22 @@ class KreditController {
         $paramsBind[':closing'] = $closing_date;
         $paramsBind[':harian']  = $harian_date;
 
-        // Filter Transaksi (Baru / Restruck)
-        if ($kode_trans) {
-            $where .= " AND t1.kode_trans = :kode_trans";
-            $paramsBind[':kode_trans'] = $kode_trans;
+        // Detail realisasi menampilkan transaksi kredit baru (110) dan top up (080).
+        // Kode dinormalisasi karena di sebagian sumber nilainya tersimpan sebagai 80,
+        // sementara sumber lain menyimpannya sebagai string "080".
+        $kodeTransFilter = trim((string)$kode_trans);
+        if ($kodeTransFilter !== '') {
+            if ($kodeTransFilter === '110') {
+                $where .= " AND LPAD(TRIM(CAST(t1.kode_trans AS CHAR)), 3, '0') IN ('110', '080')";
+            } elseif (
+                $kodeTransFilter === '109'
+                && strtolower(trim((string)($b['nominal_field'] ?? ''))) === 'saldo_bank'
+            ) {
+                $where .= " AND LPAD(TRIM(CAST(t1.kode_trans AS CHAR)), 3, '0') IN ('109', '080')";
+            } else {
+                $where .= " AND LPAD(TRIM(CAST(t1.kode_trans AS CHAR)), 3, '0') = :kode_trans";
+                $paramsBind[':kode_trans'] = str_pad($kodeTransFilter, 3, '0', STR_PAD_LEFT);
+            }
         }
 
         try {
@@ -1544,6 +1599,8 @@ class KreditController {
             'nama_ao' => 'nama_ao',
             'total_noa' => 'total_noa',
             'total_realisasi' => 'total_realisasi',
+            'total_noa_topup' => 'total_noa_topup',
+            'total_topup' => 'total_topup',
         ];
         $sortColumn = $sortColumns[$sortBy] ?? 'total_realisasi';
         $sortDirectionInput = $b['sort_direction'] ?? 'DESC';
@@ -1604,16 +1661,16 @@ class KreditController {
 
             /*
             * =========================
-            * FILTER TRANSAKSI REALISASI
+            * FILTER TRANSAKSI REALISASI DAN TOP UP
             * =========================
-            * Hanya kode_trans = 110.
+            * Kode 110 untuk realisasi kredit baru, kode 080 untuk top up.
             */
             $trxWhere = [];
             $trxParams = [];
 
             $trxWhere[] = "t1.tanggal_realisasi > :closing_date";
             $trxWhere[] = "t1.tanggal_realisasi <= :harian_date";
-            $trxWhere[] = "t1.kode_trans = 110";
+            $trxWhere[] = "LPAD(TRIM(CAST(t1.kode_trans AS CHAR)), 3, '0') IN ('110', '080')";
             $trxAoSourceSql = "COALESCE(NULLIF(TRIM(n.kode_group2), ''), NULLIF(TRIM(t1.kode_group2), ''))";
             $trxBranchSql = "COALESCE(LPAD(CAST(n.kode_cabang AS CHAR), 3, '0'), LPAD(CAST(t1.kode_kantor AS CHAR), 3, '0'))";
 
@@ -1646,9 +1703,9 @@ class KreditController {
             $trxWhereSql = implode(" AND ", $trxWhere);
 
             $realisasiVisibilitySql = $is_bulan_berjalan
-                ? " WHERE total_realisasi > 0 AND (is_active = 1 OR has_master = 0)"
+                ? " WHERE (total_realisasi > 0 OR total_topup > 0) AND (is_active = 1 OR has_master = 0)"
                 : '';
-            // AO aktif tetap muncul di actual meskipun belum punya realisasi.
+            // AO aktif tetap muncul di actual meskipun belum punya realisasi atau top up.
             $masterListSql = 'SELECT kode_kantor, ao_key FROM ao_master_scope UNION';
 
             /*
@@ -1730,8 +1787,10 @@ class KreditController {
                         MAX(ai.nama_ao) AS nama_ao,
                         MAX(CASE WHEN ai.source_key IS NULL THEN 0 ELSE 1 END) AS has_master,
                         MAX(COALESCE(ai.is_active, 0)) AS is_active,
-                        COUNT(*) AS total_noa,
-                        COALESCE(SUM(t1.realisasi_pokok), 0) AS total_realisasi
+                        SUM(CASE WHEN LPAD(TRIM(CAST(t1.kode_trans AS CHAR)), 3, '0') = '110' THEN 1 ELSE 0 END) AS total_noa,
+                        COALESCE(SUM(CASE WHEN LPAD(TRIM(CAST(t1.kode_trans AS CHAR)), 3, '0') = '110' THEN t1.realisasi_pokok ELSE 0 END), 0) AS total_realisasi,
+                        SUM(CASE WHEN LPAD(TRIM(CAST(t1.kode_trans AS CHAR)), 3, '0') = '080' THEN 1 ELSE 0 END) AS total_noa_topup,
+                        COALESCE(SUM(CASE WHEN LPAD(TRIM(CAST(t1.kode_trans AS CHAR)), 3, '0') = '080' THEN t1.realisasi_pokok ELSE 0 END), 0) AS total_topup
                     FROM update_realisasi_kredit t1
                     LEFT JOIN nominatif n
                         ON t1.no_rekening = n.no_rekening
@@ -1755,7 +1814,9 @@ class KreditController {
                         MAX(COALESCE(NULLIF(a.id_peg, ''), NULLIF(r.id_peg, ''), d.ao_key)) AS id_peg,
                         MAX(CASE WHEN a.ao_key IS NOT NULL OR COALESCE(r.has_master, 0) = 1 THEN 1 ELSE 0 END) AS is_ao_master,
                         SUM(COALESCE(r.total_noa, 0)) AS total_noa,
-                        SUM(COALESCE(r.total_realisasi, 0)) AS total_realisasi
+                        SUM(COALESCE(r.total_realisasi, 0)) AS total_realisasi,
+                        SUM(COALESCE(r.total_noa_topup, 0)) AS total_noa_topup,
+                        SUM(COALESCE(r.total_topup, 0)) AS total_topup
                     FROM daftar_ao d
                     LEFT JOIN ao_master_scope a
                         ON a.kode_kantor = d.kode_kantor AND a.ao_key = d.ao_key
@@ -1790,7 +1851,9 @@ class KreditController {
                     id_peg,
                     is_ao_master,
                     total_noa,
-                    total_realisasi
+                    total_realisasi,
+                    total_noa_topup,
+                    total_topup
                 FROM ao_rows
             ";
 
@@ -1802,7 +1865,9 @@ class KreditController {
                 SELECT
                     COUNT(*) AS total_ao,
                     COALESCE(SUM(total_noa), 0) AS total_noa,
-                    COALESCE(SUM(total_realisasi), 0) AS total_realisasi
+                    COALESCE(SUM(total_realisasi), 0) AS total_realisasi,
+                    COALESCE(SUM(total_noa_topup), 0) AS total_noa_topup,
+                    COALESCE(SUM(total_topup), 0) AS total_topup
                 FROM ao_rows
             ";
 
@@ -1814,6 +1879,8 @@ class KreditController {
                 'total_ao'        => (int)($summaryRow['total_ao'] ?? $totalData),
                 'total_noa'       => (int)($summaryRow['total_noa'] ?? 0),
                 'total_realisasi' => (float)($summaryRow['total_realisasi'] ?? 0),
+                'total_noa_topup' => (int)($summaryRow['total_noa_topup'] ?? 0),
+                'total_topup'     => (float)($summaryRow['total_topup'] ?? 0),
             ];
 
             $tieBreakers = $sortColumn === 'nama_ao' ? 'kode_kantor ASC' : 'nama_ao ASC, kode_kantor ASC';
@@ -1851,9 +1918,13 @@ class KreditController {
                     $rowsByIdentity[$identityKey] = $row;
                     $rowsByIdentity[$identityKey]['total_noa'] = (int)($row['total_noa'] ?? 0);
                     $rowsByIdentity[$identityKey]['total_realisasi'] = (float)($row['total_realisasi'] ?? 0);
+                    $rowsByIdentity[$identityKey]['total_noa_topup'] = (int)($row['total_noa_topup'] ?? 0);
+                    $rowsByIdentity[$identityKey]['total_topup'] = (float)($row['total_topup'] ?? 0);
                 } else {
                     $rowsByIdentity[$identityKey]['total_noa'] += (int)($row['total_noa'] ?? 0);
                     $rowsByIdentity[$identityKey]['total_realisasi'] += (float)($row['total_realisasi'] ?? 0);
+                    $rowsByIdentity[$identityKey]['total_noa_topup'] += (int)($row['total_noa_topup'] ?? 0);
+                    $rowsByIdentity[$identityKey]['total_topup'] += (float)($row['total_topup'] ?? 0);
 
                     $currentName = trim((string)($rowsByIdentity[$identityKey]['nama_ao'] ?? ''));
                     $candidateName = trim((string)($row['nama_ao'] ?? ''));
@@ -1881,7 +1952,7 @@ class KreditController {
             }
             $data = array_values($rowsByIdentity);
             usort($data, static function ($left, $right) use ($sortColumn, $sortDirection) {
-                if (in_array($sortColumn, ['total_noa', 'total_realisasi'], true)) {
+                if (in_array($sortColumn, ['total_noa', 'total_realisasi', 'total_noa_topup', 'total_topup'], true)) {
                     $comparison = (float)($left[$sortColumn] ?? 0) <=> (float)($right[$sortColumn] ?? 0);
                 } else {
                     $comparison = strcasecmp((string)($left[$sortColumn] ?? ''), (string)($right[$sortColumn] ?? ''));
@@ -1902,6 +1973,8 @@ class KreditController {
                     'total_ao' => $totalData,
                     'total_noa' => array_sum(array_map(static fn($row) => (int)($row['total_noa'] ?? 0), $data)),
                     'total_realisasi' => array_sum(array_map(static fn($row) => (float)($row['total_realisasi'] ?? 0), $data)),
+                    'total_noa_topup' => array_sum(array_map(static fn($row) => (int)($row['total_noa_topup'] ?? 0), $data)),
+                    'total_topup' => array_sum(array_map(static fn($row) => (float)($row['total_topup'] ?? 0), $data)),
                 ];
             }
 
@@ -2202,6 +2275,10 @@ class KreditController {
         $closing_date = $b['closing_date'] ?? date('Y-m-d', strtotime('last day of previous month', strtotime($harian_date)));
 
         $kode_ao = $b['kode_ao'] ?? null;
+        $kode_trans_filter = trim((string)($b['kode_trans'] ?? ''));
+        if (!in_array($kode_trans_filter, ['', '110', '080'], true)) {
+            $kode_trans_filter = '';
+        }
 
         $kode_kantor = $b['kode_kantor'] ?? null;
         $korwil = strtoupper(trim($b['korwil'] ?? ''));
@@ -2256,16 +2333,20 @@ class KreditController {
 
             /*
             * =========================
-            * DETAIL TRANSAKSI REALISASI
+            * DETAIL TRANSAKSI REALISASI DAN TOP UP
             * =========================
-            * Hanya kode_trans = 110.
+            * Kode 110 untuk realisasi kredit baru, kode 080 untuk top up.
             */
             $where = [];
             $params = [];
 
             $where[] = "t1.tanggal_realisasi > :closing_date";
             $where[] = "t1.tanggal_realisasi <= :harian_date";
-            $where[] = "t1.kode_trans = 110";
+            $where[] = "LPAD(TRIM(CAST(t1.kode_trans AS CHAR)), 3, '0') IN ('110', '080')";
+            if ($kode_trans_filter !== '') {
+                $where[] = "LPAD(TRIM(CAST(t1.kode_trans AS CHAR)), 3, '0') = :kode_trans";
+                $params[':kode_trans'] = $kode_trans_filter;
+            }
             $aoSourceSql = "COALESCE(NULLIF(TRIM(n.kode_group2), ''), NULLIF(TRIM(t1.kode_group2), ''))";
             $branchSourceSql = "COALESCE(LPAD(CAST(n.kode_cabang AS CHAR), 3, '0'), LPAD(CAST(t1.kode_kantor AS CHAR), 3, '0'))";
             $where[] = "(
@@ -2303,6 +2384,8 @@ class KreditController {
                     n.alamat,
                     t1.realisasi_pokok AS plafond,
                     t1.tanggal_realisasi,
+                    LPAD(TRIM(CAST(t1.kode_trans AS CHAR)), 3, '0') AS kode_trans,
+                    CASE WHEN LPAD(TRIM(CAST(t1.kode_trans AS CHAR)), 3, '0') = '080' THEN 'TOP UP' ELSE 'REALISASI KREDIT' END AS status_transaksi,
 
                     {$branchSourceSql} AS kode_kantor,
                     COALESCE(k.nama_kantor, {$branchSourceSql}) AS nama_kantor,
@@ -2349,11 +2432,17 @@ class KreditController {
             $summary = [
                 'total_noa'       => 0,
                 'total_realisasi' => 0,
+                'total_noa_topup' => 0,
+                'total_topup'     => 0,
             ];
 
             foreach ($data as $row) {
                 $summary['total_noa']++;
                 $summary['total_realisasi'] += (float)($row['plafond'] ?? 0);
+                if ((string)($row['kode_trans'] ?? '') === '080') {
+                    $summary['total_noa_topup']++;
+                    $summary['total_topup'] += (float)($row['plafond'] ?? 0);
+                }
             }
 
             return sendResponse(200, "Sukses load detail realisasi AO", [
