@@ -593,6 +593,30 @@ function downloadMobTsv(headers, rows, filename) {
     window.URL.revokeObjectURL(url);
 }
 
+function downloadMobExcel(headers, rows, filename) {
+    const tableRows = [headers, ...rows].map((row, rowIndex) => {
+        const tag = rowIndex === 0 ? 'th' : 'td';
+        const cells = row.map(value => {
+            const numeric = typeof value === 'number' && Number.isFinite(value);
+            const style = rowIndex === 0
+                ? 'background:#1d4ed8;color:#ffffff;font-weight:bold;text-align:center;'
+                : numeric
+                    ? "mso-number-format:'#,##0';text-align:right;"
+                    : "mso-number-format:'\\@';";
+            return `<${tag} style="${style}">${escapeHtmlMob(value)}</${tag}>`;
+        }).join('');
+        return `<tr>${cells}</tr>`;
+    }).join('');
+    const workbook = `\ufeff<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:x="urn:schemas-microsoft-com:office:excel"><head><meta http-equiv="Content-Type" content="text/html; charset=utf-8"><style>table{border-collapse:collapse;font-family:Arial,sans-serif}th,td{border:1px solid #cbd5e1;padding:6px 8px;white-space:nowrap}</style></head><body><table>${tableRows}</table></body></html>`;
+    const blob = new Blob([workbook], { type: 'application/vnd.ms-excel;charset=utf-8' });
+    const url = window.URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.click();
+    window.URL.revokeObjectURL(url);
+}
+
 window.exportExcelDetailMob = async function() {
     const btn = document.getElementById('btnExportDetailMob');
     if (!mobCanExportDetail) return alert('Anda tidak memiliki izin untuk mengekspor detail MOB.');
@@ -659,7 +683,7 @@ window.exportExcelNominatifMob = async function() {
 
         const exportRows = rows.map(row => {
             const cells = [
-                `'${row.no_rekening || ''}`, row.nama_nasabah, row.nama_ao, row.nama_kankas,
+                row.no_rekening || '', row.nama_nasabah, row.nama_ao, row.nama_kankas,
                 row.bulan_realisasi || String(row.tgl_realisasi || '').substring(0, 7), row.bucket_label,
                 row.tgl_realisasi, row.tgl_jatuh_tempo, Math.round(Number(row.plafond || 0)), Math.round(Number(row.os || 0)),
                 row.kolektibilitas, Number(row.hari_menunggak || 0), Math.round(Number(row.totung || 0)),
@@ -667,7 +691,7 @@ window.exportExcelNominatifMob = async function() {
             ];
             return cells;
         });
-        downloadMobTsv(headers, exportRows, `Nominatif_MOB_FPD_${harian}.xls`);
+        downloadMobExcel(headers, exportRows, `Nominatif_MOB_FPD_${harian}.xls`);
     } catch(e) {
         alert(e.message || 'Gagal export nominatif.');
     } finally {
