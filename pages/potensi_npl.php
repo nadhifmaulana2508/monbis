@@ -616,7 +616,7 @@
           <th class="text-right po-nominal-detail-label">Nominal Closing</th>
           <th class="text-right po-nominal-detail-label">Nominal Actual</th>
           <th class="text-right">Tunggakan P / B</th>
-          <th class="text-right">Saldo Tab</th>
+          <th class="text-center">Status Tabungan</th>
           <th class="text-center">JT</th>
           <th class="text-center">DPD / P / B</th>
           <th class="text-right">Angsuran P / B</th>
@@ -754,6 +754,28 @@
   let detailPoFiltered = []; 
   let sortState = { col: null, dir: 1 };
   let currentFilter = { closing:'', harian:'', korwil:'', nominal:'saldo_bank' };
+  function poSavingsState(row) {
+      const totung = Number(row.tunggakan_pokok || 0) + Number(row.tunggakan_bunga || 0);
+      const hasBalance = row.saldo_akhir !== null && row.saldo_akhir !== undefined && row.saldo_akhir !== '';
+      const saldoAkhir = hasBalance ? Number(row.saldo_akhir) : null;
+      const status = saldoAkhir === null || !Number.isFinite(saldoAkhir)
+          ? 'Saldo tidak tersedia'
+          : saldoAkhir >= totung ? 'Saldo cukup' : 'Saldo kurang';
+      const dueDate = String(row.jt_harian || row.tgl_jatuh_tempo || '').slice(0, 10);
+      const actualDate = String(currentFilter.harian || '').slice(0, 10);
+      const dueMatch = dueDate.match(/^\d{4}-\d{2}-(\d{2})$/);
+      const validActual = /^\d{4}-\d{2}-\d{2}$/.test(actualDate);
+      let mappedDueDate = '';
+      if (dueMatch && validActual) {
+          const [year, month] = actualDate.split('-').map(Number);
+          const dueDay = Math.min(Number(dueMatch[1]), new Date(Date.UTC(year, month, 0)).getUTCDate());
+          mappedDueDate = `${year}-${String(month).padStart(2, '0')}-${String(dueDay).padStart(2, '0')}`;
+      }
+      const dueStatus = !mappedDueDate
+          ? 'Tanggal angsuran tidak tersedia'
+          : mappedDueDate <= actualDate ? 'Sudah jatuh tempo angsuran' : 'Belum jatuh tempo angsuran';
+      return { totung, saldoAkhir, status, dueStatus };
+  }
   const poKorwilRanges = { SEMARANG:['001','007'], SOLO:['008','014'], BANYUMAS:['015','021'], PEKALONGAN:['022','028'] };
   window.poKantorList = [];
   let currentDetailKode = '';
@@ -1455,6 +1477,7 @@
       el.innerHTML = rows.map(d => {
           const c = poCommitment(d);
           const has = poHasCommitment(d);
+          const savings = poSavingsState(d);
           return `<article class="po-detail-card">
             <div class="po-detail-card-head">
               <div class="min-w-0">
@@ -1468,6 +1491,7 @@
               <div class="po-detail-card-metric"><span class="po-nominal-detail-label">Nominal Actual</span><strong>${fmtNom(d.baki_debet_harian)}</strong></div>
               <div class="po-detail-card-metric"><span>Tungg. Pokok</span><strong>${fmtNom(d.tunggakan_pokok)}</strong></div>
               <div class="po-detail-card-metric"><span>Tungg. Bunga</span><strong>${fmtNom(d.tunggakan_bunga)}</strong></div>
+              <div class="po-detail-card-metric" data-totung="${savings.totung}" data-saldo-akhir="${savings.saldoAkhir ?? ''}"><span>Status Saldo Tabungan</span><strong>${poEscape(savings.status)}</strong><small>${poEscape(savings.dueStatus)}</small></div>
               <div class="po-detail-card-metric"><span>Kolek C → H</span><strong>${poEscape(d.kolek_closing || '-')} → ${poEscape(d.kolek_harian || '-')}</strong></div>
               <div class="po-detail-card-metric"><span>DPD P / B</span><strong>${fmtInt(d.hmp_harian)} / ${fmtInt(d.hmb_harian)}</strong></div>
               <div class="po-detail-card-metric"><span>Jatuh Tempo</span><strong>${formatJTByRule(d.jt_harian)}</strong></div>
@@ -1514,6 +1538,7 @@
       const rowsHtml = detailPoFiltered.map(d => {
           const c = poCommitment(d);
           const has = poHasCommitment(d);
+          const savings = poSavingsState(d);
           totals.bd_c += num(d.baki_debet_closing); totals.bd_h += num(d.baki_debet_harian);
           totals.tp += num(d.tunggakan_pokok); totals.tb += num(d.tunggakan_bunga); totals.sa += num(d.saldo_akhir);
           totals.ap += num(d.angsuran_pokok); totals.ab += num(d.angsuran_bunga); totals.promise += c.nominal;
@@ -1529,7 +1554,7 @@
             <td class="text-right">${fmtNom(d.baki_debet_closing)}</td>
             <td class="text-right font-bold text-red-700 bg-red-50/40">${fmtNom(d.baki_debet_harian)}</td>
             <td class="text-right"><div class="po-stacked"><strong>${fmtNom(d.tunggakan_pokok)}</strong><small>B: ${fmtNom(d.tunggakan_bunga)}</small></div></td>
-            <td class="text-right text-green-700 font-bold">${fmtNom(d.saldo_akhir)}</td>
+            <td class="text-center" data-totung="${savings.totung}" data-saldo-akhir="${savings.saldoAkhir ?? ''}"><strong class="${savings.status === 'Saldo cukup' ? 'text-emerald-700' : savings.status === 'Saldo kurang' ? 'text-rose-700' : 'text-slate-500'}">${poEscape(savings.status)}</strong><small class="block mt-1 text-[8px] leading-tight text-slate-500">${poEscape(savings.dueStatus)}</small></td>
             <td class="text-center">${formatJTByRule(d.jt_harian)}</td>
             <td class="text-center"><div class="po-stacked"><strong>${fmtInt(d.hm_harian)}</strong><small>P ${fmtInt(d.hmp_harian)} · B ${fmtInt(d.hmb_harian)}</small></div></td>
             <td class="text-right"><div class="po-stacked"><strong>${fmtNom(d.angsuran_pokok)}</strong><small>B: ${fmtNom(d.angsuran_bunga)}</small></div></td>
@@ -1545,7 +1570,7 @@
         <td class="modal-freeze-1">TOTAL HALAMAN</td><td class="modal-freeze-2">${fmtInt(detailPoFiltered.length)} Debitur</td>
         <td colspan="2"></td><td class="text-right">${fmtNom(totals.bd_c)}</td><td class="text-right text-red-700">${fmtNom(totals.bd_h)}</td>
         <td class="text-right"><div class="po-stacked"><strong>${fmtNom(totals.tp)}</strong><small>B: ${fmtNom(totals.tb)}</small></div></td>
-        <td class="text-right text-green-700">${fmtNom(totals.sa)}</td><td colspan="2"></td>
+        <td class="text-center">-</td><td colspan="2"></td>
         <td class="text-right"><div class="po-stacked"><strong>${fmtNom(totals.ap)}</strong><small>B: ${fmtNom(totals.ab)}</small></div></td>
         <td colspan="3"></td><td class="text-right text-blue-700">${fmtNom(totals.promise)}</td><td></td>
       </tr>`;
@@ -1575,15 +1600,16 @@
       let table = `<table border="1"><thead><tr>
         <th>NO REKENING</th><th>NAMA NASABAH</th><th>ALAMAT</th><th>NAMA AO</th><th>STATUS POTENSI</th>
         <th>KOL CLOSING</th><th>${poNominalLabel()} CLOSING</th><th>KOL HARIAN</th><th>${poNominalLabel()} ACTUAL</th>
-        <th>TUNGG POKOK</th><th>TUNGG BUNGA</th><th>SALDO TABUNGAN</th><th>JT</th><th>DPD</th><th>DPD TP</th><th>DPD TB</th>
+        <th>TUNGG POKOK</th><th>TUNGG BUNGA</th><th>TOTAL TUNGGAKAN</th><th>STATUS SALDO TABUNGAN</th><th>STATUS JATUH TEMPO ANGSURAN</th><th>JT</th><th>DPD</th><th>DPD TP</th><th>DPD TB</th>
         <th>ANGS. POKOK</th><th>ANGS. BUNGA</th><th>TGL TRANS</th><th>STATUS KOMITMEN</th><th>KOMITMEN</th><th>TGL JANJI</th><th>NOMINAL JANJI</th><th>ALASAN</th>
       </tr></thead><tbody>`;
       filteredData.forEach(d => {
           const c = poCommitment(d); const has = poHasCommitment(d);
+          const savings = poSavingsState(d);
           table += `<tr>
             <td style="mso-number-format:'\\@'">${poEscape(d.no_rekening || '')}</td><td>${poEscape(d.nama_nasabah || '')}</td><td>${poEscape(d.alamat || '')}</td><td>${poEscape(d.nama_ao || '')}</td><td>${poEscape(poStatusDisplay(d))}</td>
             <td>${poEscape(d.kolek_closing || '')}</td><td>${num(d.baki_debet_closing)}</td><td>${poEscape(d.kolek_harian || '')}</td><td>${num(d.baki_debet_harian)}</td>
-            <td>${num(d.tunggakan_pokok)}</td><td>${num(d.tunggakan_bunga)}</td><td>${num(d.saldo_akhir)}</td><td>${poEscape(d.jt_harian || '')}</td><td>${num(d.hm_harian)}</td><td>${num(d.hmp_harian)}</td><td>${num(d.hmb_harian)}</td>
+            <td>${num(d.tunggakan_pokok)}</td><td>${num(d.tunggakan_bunga)}</td><td>${savings.totung}</td><td>${poEscape(savings.status)}</td><td>${poEscape(savings.dueStatus)}</td><td>${poEscape(d.jt_harian || '')}</td><td>${num(d.hm_harian)}</td><td>${num(d.hmp_harian)}</td><td>${num(d.hmb_harian)}</td>
             <td>${num(d.angsuran_pokok)}</td><td>${num(d.angsuran_bunga)}</td><td>${poEscape(d.tgl_trans_terakhir || '')}</td><td>${has ? 'SUDAH' : 'BELUM'}</td><td>${poEscape(c.komitmen)}</td><td>${poEscape(c.tanggal)}</td><td>${c.nominal}</td><td>${poEscape(c.alasan)}</td>
           </tr>`;
       });

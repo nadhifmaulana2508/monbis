@@ -2846,6 +2846,8 @@
   :root[data-monbis-theme="dark"] #modalDetailRR .otp-status-po { background: #123327 !important; color: #86efac !important; }
   :root[data-monbis-theme="dark"] #modalDetailRR .otp-detail-value.text-blue-700 { color: #93c5fd !important; }
   :root[data-monbis-theme="dark"] #modalDetailRR .otp-detail-value.text-emerald-700 { color: #86efac !important; }
+  :root[data-monbis-theme="dark"] #modalDetailRR .otp-savings-status--enough { color: #86efac !important; }
+  :root[data-monbis-theme="dark"] #modalDetailRR .otp-savings-status--short { color: #fda4af !important; }
   :root[data-monbis-theme="dark"] #modalDetailRR .otp-detail-value.text-rose-700 { color: #fda4af !important; }
   :root[data-monbis-theme="dark"] #modalDetailRR .otp-detail-value.text-amber-700 { color: #fcd34d !important; }
   :root[data-monbis-theme="dark"] #modalDetailRR .otp-detail-note.text-emerald-700 { color: #86efac !important; }
@@ -4194,10 +4196,15 @@
     let uKode = (user && user.kode) ? String(user.kode).padStart(3, '0') : '000';
     if(uKode === '099') uKode = '000';
     
-    const [, d] = await Promise.all([
-        populateKantor(uKode),
-        getLastHarianData()
-    ]);
+    const kantorSelect = document.getElementById('opt_kantor');
+    if (uKode !== '000' && kantorSelect) {
+        kantorSelect.replaceChildren(new Option(`${uKode} - CABANG ${uKode}`, uKode));
+        kantorSelect.value = uKode;
+        kantorSelect.disabled = true;
+    }
+    void populateKantor(uKode).catch(() => {});
+
+    const d = await getLastHarianData();
     if(d) {
         document.getElementById('closing_date').value = d.last_closing;
         document.getElementById('harian_date').value  = d.last_created;
@@ -5080,7 +5087,7 @@
                   <th class="px-2 md:px-3 py-2 border-b border-r border-slate-200 w-[70px] md:w-[100px] text-center cursor-pointer hover:bg-slate-200 transition select-none" onclick="sortDetailRR('kolek_curr', 'string')">
                       <div class="flex items-center justify-center">KOLEKTIBILITAS ${getSortIcon('kolek_curr', sortDetailCol, sortDetailAsc)}</div>
                   </th>
-                  <th class="px-2 md:px-3 py-2 border-b border-r border-slate-200 w-[70px] md:w-[100px] text-center cursor-pointer hover:bg-slate-200 transition select-none" onclick="sortDetailRR('status_tabungan', 'string')">
+                  <th class="px-2 md:px-3 py-2 border-b border-r border-slate-200 w-[120px] md:w-[150px] text-center cursor-pointer hover:bg-slate-200 transition select-none" onclick="sortDetailRR('status_tabungan', 'string')">
                       <div class="flex items-center justify-center">STAT TAB ${getSortIcon('status_tabungan', sortDetailCol, sortDetailAsc)}</div>
                   </th>
                   <th class="px-2 md:px-4 py-2 border-b border-r border-slate-200 w-[110px] md:w-[140px] text-right cursor-pointer hover:bg-slate-200 transition select-none" onclick="sortDetailRR('trx_bulan_lalu', 'number')">
@@ -5444,7 +5451,13 @@
                   : (status === 'MENUNGGAK'
                       ? 'bg-rose-50 text-rose-700 border border-rose-200'
                       : 'bg-slate-100 text-slate-600 border border-slate-200');
-              const tabClass = r.status_tabungan === 'Aman' ? 'text-emerald-700' : 'text-rose-600';
+              const tabStatus = String(r.status_tabungan || 'Data tabungan tidak tersedia');
+              const tabDueStatus = String(r.status_jatuh_tempo_angsuran || 'Tanggal angsuran tidak tersedia');
+              const totungRaw = Number(r.totung ?? (Number(r.tunggakan_pokok || 0) + Number(r.tunggakan_bunga || 0)));
+              const saldoAkhirRaw = r.tabungan === null || r.tabungan === undefined || r.tabungan === '' ? '' : Number(r.tabungan);
+              const tabClass = tabStatus === 'Saldo cukup'
+                  ? 'otp-savings-status--enough text-emerald-700'
+                  : (tabStatus === 'Saldo kurang' ? 'otp-savings-status--short text-rose-700' : 'text-slate-500');
               const collStatus = String(r.collection_status || 'NC').toUpperCase();
               const collBadge = `<span class="otp-status-pill ${collectionStatusClassRR(collStatus)}">${escRR(collStatus)}</span>`;
               const kolek = String(r.kolek_curr || '-').toUpperCase();
@@ -5465,7 +5478,7 @@
                     <td class="px-2 md:px-4 py-1.5 border-r border-slate-100 text-right text-slate-700 bg-slate-50/50">${fmt(r.totung)}</td>
                     <td class="px-2 md:px-3 py-1.5 border-r border-slate-100 text-center text-slate-600">${escRR(r.dpd_curr)}</td>
                     <td class="px-2 md:px-3 py-1.5 border-r border-slate-100 text-center">${kolekBadge}</td>
-                    <td class="px-2 md:px-3 py-1.5 border-r border-slate-100 text-center"><span class="font-semibold ${tabClass}">${escRR(r.status_tabungan || '-')}</span></td>
+                    <td class="px-2 md:px-3 py-1.5 border-r border-slate-100 text-center" data-totung="${totungRaw}" data-saldo-akhir="${saldoAkhirRaw}"><span class="font-semibold ${tabClass}">${escRR(tabStatus)}</span><small class="block mt-0.5 text-[8px] leading-tight text-slate-500">${escRR(tabDueStatus)}</small></td>
                     <td class="px-2 md:px-4 py-1.5 border-r border-slate-100 text-right text-slate-600"><div>${fmt(r.trx_bulan_lalu)}</div><div class="text-[9px] text-slate-400 font-mono">${Number(r.trx_bulan_lalu || 0) > 0 ? fmtDateID(r.tgl_bayar_lalu) : ''}</div></td>
                     <td class="px-2 md:px-4 py-1.5 border-r border-slate-100 text-right text-slate-600"><div>${fmt(r.trx_bulan_ini)}</div><div class="text-[9px] text-slate-400 font-mono">${Number(r.trx_bulan_ini || 0) > 0 ? fmtDateID(r.tgl_bayar_ini) : ''}</div></td>
                     <td class="px-2 md:px-4 py-1.5 border-r border-slate-100 text-right text-amber-700"><div>${fmt(r.nominal_janji)}</div><div class="text-[9px] text-slate-400 font-mono">${Number(r.nominal_janji || 0) > 0 ? `Pokok ${fmt(r.janji_pokok)} | Bunga ${fmt(r.janji_bunga)}` : ''}</div></td>
@@ -5487,9 +5500,10 @@
                     ${moneyItem(getOtpNominalLabelRR(), r.os_curr)}
                     ${moneyItem('Tunggakan', r.totung)}
                     ${moneyItem('Target M-1', r.os_m1)}
-                    <div class="otp-detail-item">
+                    <div class="otp-detail-item" data-totung="${totungRaw}" data-saldo-akhir="${saldoAkhirRaw}">
                       <div class="otp-detail-label">Status Tabungan</div>
-                      <div class="otp-detail-value ${tabClass}">${escRR(r.status_tabungan || '-')}</div>
+                      <div class="otp-detail-value ${tabClass}">${escRR(tabStatus)}</div>
+                      <small class="otp-detail-meta block mt-1 text-[8px] leading-tight">${escRR(tabDueStatus)}</small>
                     </div>
                   </div>
                   <details class="otp-detail-more">
@@ -5593,13 +5607,13 @@
 
           const isNormal = currentMode === 'NORMAL';
           const headers = isNormal
-              ? ['No Rekening', 'Nama Nasabah', 'Kode Produk', 'Alamat', 'No HP', 'Kankas', 'Nama AO', 'Tgl JT', 'Plafond', 'Target (M-1)', `${getOtpNominalLabelRR()} Actual`, 'Tot Tunggakan', 'DPD', 'Kolektibilitas Harian', 'Status Tabungan', 'Trx Bulan Lalu', 'Tgl Bayar Lalu', 'Trx Bulan Ini', 'Tgl Bayar Ini', 'Janji Pokok', 'Janji Bunga', 'Janji Bayar', 'Tgl Komitmen', 'Keterangan Komitmen', 'Status Collection', 'Status Tagih']
+              ? ['No Rekening', 'Nama Nasabah', 'Kode Produk', 'Alamat', 'No HP', 'Kankas', 'Nama AO', 'Tgl JT', 'Plafond', 'Target (M-1)', `${getOtpNominalLabelRR()} Actual`, 'Tot Tunggakan', 'DPD', 'Kolektibilitas Harian', 'Status Tabungan', 'Status Jatuh Tempo Angsuran', 'Trx Bulan Lalu', 'Tgl Bayar Lalu', 'Trx Bulan Ini', 'Tgl Bayar Ini', 'Janji Pokok', 'Janji Bunga', 'Janji Bayar', 'Tgl Komitmen', 'Keterangan Komitmen', 'Status Collection', 'Status Tagih']
               : ['Nama Nasabah', 'ID Nasabah', 'Alamat', 'Nama AO', 'Rek Lama', 'Plafond Lama', 'OS Lunas (M-1)', 'Status', 'Rek Baru', 'Plafond Baru', 'Tgl Realisasi Baru'];
           const textColumns = isNormal
-              ? new Set([0, 1, 2, 3, 4, 5, 6, 7, 13, 14, 16, 18, 22, 23, 24, 25])
+              ? new Set([0, 1, 2, 3, 4, 5, 6, 7, 13, 14, 15, 17, 19, 23, 24, 25, 26])
               : new Set([0, 1, 2, 3, 4, 7, 8, 10]);
           const valuesForRow = r => isNormal
-              ? [r.no_rekening, r.nama_nasabah, r.kode_produk, r.alamat, r.no_hp, r.kankas, r.nama_ao, r.tgl_jatuh_tempo, r.jml_pinjaman, r.os_m1, r.os_curr, r.totung, r.dpd_curr, r.kolek_curr, r.status_tabungan, r.trx_bulan_lalu, fmtDateID(r.tgl_bayar_lalu), r.trx_bulan_ini, fmtDateID(r.tgl_bayar_ini), r.janji_pokok, r.janji_bunga, r.nominal_janji, fmtDateID(r.tgl_komitmen), r.komit_keterangan, r.collection_status || 'NC', r.status_ket]
+              ? [r.no_rekening, r.nama_nasabah, r.kode_produk, r.alamat, r.no_hp, r.kankas, r.nama_ao, r.tgl_jatuh_tempo, r.jml_pinjaman, r.os_m1, r.os_curr, r.totung, r.dpd_curr, r.kolek_curr, r.status_tabungan, r.status_jatuh_tempo_angsuran, r.trx_bulan_lalu, fmtDateID(r.tgl_bayar_lalu), r.trx_bulan_ini, fmtDateID(r.tgl_bayar_ini), r.janji_pokok, r.janji_bunga, r.nominal_janji, fmtDateID(r.tgl_komitmen), r.komit_keterangan, r.collection_status || 'NC', r.status_ket]
               : [r.nama_nasabah, r.nasabah_id, r.alamat, r.nama_ao, r.no_rekening, r.plafon_lama, r.os_lunas, r.status_lunas, r.rek_baru, r.plafond_baru, r.tgl_baru];
           const escapeHtml = value => String(value ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#039;');
           const escapeSpreadsheetText = value => {

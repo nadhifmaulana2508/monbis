@@ -216,6 +216,24 @@ class RepaymentRateController {
         return sprintf('%04d-%02d-%02d', $year, $month, $mappedDay);
     }
 
+    private function getInstallmentDueFlag(string $harian, ?string $dueDate): string {
+        $reportDate = substr(trim($harian), 0, 10);
+        $dueDateOnly = substr(trim((string)$dueDate), 0, 10);
+        $reportDateValue = DateTimeImmutable::createFromFormat('!Y-m-d', $reportDate);
+        $dueDateValue = DateTimeImmutable::createFromFormat('!Y-m-d', $dueDateOnly);
+        if (!$reportDateValue || $reportDateValue->format('Y-m-d') !== $reportDate
+            || !$dueDateValue || $dueDateValue->format('Y-m-d') !== $dueDateOnly) {
+            return 'Tanggal angsuran tidak tersedia';
+        }
+
+        $mappedDueDate = $this->getMappedDueDateForHarian($reportDate, $dueDateOnly);
+        if (!$mappedDueDate) return 'Tanggal angsuran tidak tersedia';
+
+        return $mappedDueDate <= $reportDate
+            ? 'Sudah jatuh tempo angsuran'
+            : 'Belum jatuh tempo angsuran';
+    }
+
     private function buildPaymentStatus(string $harian, ?string $dueDate, ?string $paidDate, float $paidAmount, int $fallbackDpd = 0, float $remainingArrears = 0, string $currentKolek = 'L'): array {
         $mappedDueDate = $this->getMappedDueDateForHarian($harian, $dueDate);
         $dueTs = $mappedDueDate ? strtotime($mappedDueDate) : false;
@@ -239,6 +257,44 @@ class RepaymentRateController {
 
         $lateDays = ($dueTs && $harianTs) ? max(0, (int)floor(($harianTs - $dueTs) / 86400)) : max(0, $fallbackDpd);
         return ['status_code' => 'BELUM_BAYAR', 'label' => 'Belum Bayar', 'hari_telat' => 0, 'hari_menunggak' => $lateDays];
+    }
+
+    private function getOtpDuePaymentStatus(array $loan, string $harian, ?string $dueDate, array $dailyPayments, array $actual = []): array {
+        $mappedDueDate = $this->getMappedDueDateForHarian($harian, $dueDate);
+        $empty = ['status' => null, 'kewajiban' => 0.0, 'bayar_sampai_jt' => 0.0, 'bayar_sampai_harian' => 0.0];
+        if (!$mappedDueDate || $mappedDueDate > substr($harian, 0, 10)) return $empty;
+
+        $arrearsPrincipal = (float)($actual['tunggakan_pokok'] ?? 0);
+        $arrearsInterest = (float)($actual['tunggakan_bunga'] ?? 0);
+        $isCurrent = (int)($actual['dpd'] ?? $actual['hari_menunggak'] ?? 0) === 0
+            && strtoupper(trim((string)($actual['kolek'] ?? $actual['kolek_actual'] ?? ''))) === 'L'
+            && round($arrearsPrincipal, 2) === 0.0
+            && round($arrearsInterest, 2) === 0.0
+            && (float)($actual['os'] ?? $actual['saldo_terpilih'] ?? 0) > 0;
+        if (!$isCurrent) return $empty;
+
+        $bill = LoanInstallmentHelper::calculateMonthlyBill($loan, $harian);
+        $obligation = max(0.0, (float)($bill['total'] ?? 0));
+        if ($obligation <= 0) return $empty;
+
+        $paidByDue = 0.0;
+        $paidByHarian = 0.0;
+        foreach ($dailyPayments as $payment) {
+            $paidDate = substr((string)($payment['paid_date'] ?? ''), 0, 10);
+            if ($paidDate === '') continue;
+            $amount = (float)($payment['paid_amount'] ?? 0);
+            $paidByHarian += $amount;
+            if ($paidDate <= $mappedDueDate) $paidByDue += $amount;
+        }
+
+        $meetsObligation = static fn(float $paid): bool => $paid + 0.01 >= $obligation;
+        $status = $meetsObligation($paidByDue) ? 'sesuai' : ($meetsObligation($paidByHarian) ? 'lewat' : null);
+        return [
+            'status' => $status,
+            'kewajiban' => $obligation,
+            'bayar_sampai_jt' => $paidByDue,
+            'bayar_sampai_harian' => $paidByHarian,
+        ];
     }
 
     /**
@@ -315,14 +371,18 @@ class RepaymentRateController {
             $whereProdukFast = !$include127 ? $this->getKppExclusionWhere('t1') : "";
 
             try {
-                 $paidDiff = "({$t1Saldo} - {$t2Saldo})";
-                 $paidCondition = "t2.no_rekening IS NOT NULL AND {$t2Saldo} > 0 AND COALESCE(t2.hari_menunggak, 0) = 0 AND UPPER(TRIM(COALESCE(t2.kolektibilitas, ''))) = 'L' AND {$t2Arrears} <= 0 AND {$t1Saldo} > {$t2Saldo}";
                 $fastMainStarted = microtime(true);
                 // Target dan actual diambil terpisah agar filter korwil/cabang
                 // membatasi data sebelum agregasi, bukan setelah join besar.
                 $sqlTargetFast = "SELECT
                                       {$dayMapCase} AS tgl,
                                       t1.no_rekening,
+                                      t1.tgl_jatuh_tempo,
+                                      t1.jml_pinjaman,
+                                      t1.jml_angsuran,
+                                      t1.suku_bunga_per_tahun,
+                                      t1.type_kredit,
+                                      t1.tgl_realisasi,
                                       {$t1Saldo} AS target_os
                                   FROM nominatif t1
                                   WHERE t1.created BETWEEN :s1_fast AND :e1_fast
@@ -349,15 +409,23 @@ class RepaymentRateController {
                 $targetRowsFast = $stmtTargetFast->fetchAll(PDO::FETCH_ASSOC);
 
                 $actualMapFast = [];
-                $rekeningFast = array_values(array_unique(array_filter(array_column($targetRowsFast, 'no_rekening'))));
-                foreach (array_chunk($rekeningFast, 1000) as $actualChunkIndex => $actualChunk) {
+                $rekeningFast = array_values(array_unique(array_filter(
+                    array_column($targetRowsFast, 'no_rekening'),
+                    static function ($rekening): bool {
+                        return $rekening !== null && $rekening !== '';
+                    }
+                )));
+                // Keep well below MySQL's prepared-statement parameter limit while
+                // reducing the number of round trips for large all-branch rekap.
+                foreach (array_chunk($rekeningFast, 10000) as $actualChunkIndex => $actualChunk) {
                     $actualPlaceholders = [];
                     foreach ($actualChunk as $actualIndex => $rekening) {
                         $actualPlaceholders[] = ':actual_fast_' . $actualChunkIndex . '_' . $actualIndex;
                     }
                     $stmtActualFast = $this->pdo->prepare("SELECT no_rekening, {$saldoCol} AS actual_os, COALESCE(hari_menunggak, 0) AS actual_dpd,
-                            UPPER(TRIM(COALESCE(kolektibilitas, ''))) AS actual_kolek,
-                            GREATEST(0, COALESCE(tunggakan_pokok, 0) + COALESCE(tunggakan_bunga, 0)) AS actual_arrears
+                          UPPER(TRIM(COALESCE(kolektibilitas, ''))) AS actual_kolek,
+                          COALESCE(tunggakan_pokok, 0) AS actual_arrears_principal,
+                          COALESCE(tunggakan_bunga, 0) AS actual_arrears_interest
                         FROM nominatif
                         WHERE created BETWEEN :s2_actual_fast AND :e2_actual_fast
                           AND no_rekening IN (" . implode(',', $actualPlaceholders) . ")");
@@ -372,7 +440,8 @@ class RepaymentRateController {
                             'os' => (float)($actualRowFast['actual_os'] ?? 0),
                             'dpd' => (int)($actualRowFast['actual_dpd'] ?? 0),
                             'kolek' => (string)($actualRowFast['actual_kolek'] ?? ''),
-                            'arrears' => (float)($actualRowFast['actual_arrears'] ?? 0)
+                            'tunggakan_pokok' => (float)($actualRowFast['actual_arrears_principal'] ?? 0),
+                            'tunggakan_bunga' => (float)($actualRowFast['actual_arrears_interest'] ?? 0)
                         ];
                     }
                 }
@@ -485,178 +554,104 @@ class RepaymentRateController {
                     $dueSummary['tanpa_tanggal']['baki_debet'] += (float)($rowFast['angsuran_tanpa_tanggal_baki_debet'] ?? 0);
                 }
 
-                $useScopedTransactionJoin = (bool)($kc || $korwil || $kankas || $ao);
-                $positiveTransactionExpr = "(COALESCE(tx.angsuran_pokok, 0) + COALESCE(tx.angsuran_bunga, 0) - COALESCE(tx.diskon_bunga, 0)) > 0";
-                if ($useScopedTransactionJoin) {
-                    $transactionJoin = "LEFT JOIN transaksi_kredit tx ON tx.no_rekening = t1.no_rekening
-                                    AND tx.tgl_trans BETWEEN :tx_start_paid AND :tx_end_paid
-                                    AND {$positiveTransactionExpr}";
-                    $transactionDateSelect = "MAX(tx.tgl_trans) AS tgl_bayar";
-                    $transactionGroup = "";
-                } else {
-                    $transactionJoin = "LEFT JOIN (
-                                    SELECT no_rekening, MAX(tgl_trans) AS tgl_bayar
-                                    FROM transaksi_kredit
-                                    WHERE tgl_trans BETWEEN :tx_start_paid AND :tx_end_paid
-                                      AND (COALESCE(angsuran_pokok, 0) + COALESCE(angsuran_bunga, 0) - COALESCE(diskon_bunga, 0)) > 0
-                                    GROUP BY no_rekening
-                                ) tx ON tx.no_rekening = t1.no_rekening";
-                    $transactionDateSelect = "tx.tgl_bayar";
-                    $transactionGroup = ", tx.tgl_bayar";
-                }
-
-                $sqlPaid = "SELECT
-                                paid.tgl,
-                                CASE
-                                    WHEN paid.tgl_bayar IS NULL THEN 'tanpa_tanggal'
-                                    WHEN DAY(paid.tgl_bayar) <= paid.tgl THEN 'sesuai'
-                                    ELSE 'lewat'
-                                END AS bucket,
-                                COUNT(1) AS noa,
-                                COALESCE(SUM(paid.angsuran), 0) AS angsuran,
-                                COALESCE(SUM(paid.target_os), 0) AS baki_debet
-                            FROM (
-                                SELECT
-                                    {$dayMapCase} AS tgl,
-                                    {$paidDiff} AS angsuran,
-                                    {$t2Saldo} AS target_os,
-                                    {$transactionDateSelect}
-                                FROM nominatif t1
-                                INNER JOIN nominatif t2 ON t1.no_rekening = t2.no_rekening
-                                    AND t2.created BETWEEN :s2_paid AND :e2_paid
-                                {$transactionJoin}
-                                WHERE t1.created BETWEEN :s1_paid AND :e1_paid
-                                  AND t1.kolektibilitas = 'L'
-                                  AND {$t1Saldo} > 0
-                                  AND {$paidCondition}
-                                  {$whereDpdFast}
-                                  {$whereProdukFast}";
-                if ($kc && $kc !== '000') $sqlPaid .= " AND t1.kode_cabang = :kc_paid";
-                elseif ($korwil && $kw_start && $kw_end) $sqlPaid .= " AND t1.kode_cabang BETWEEN :kw_start_paid AND :kw_end_paid";
-                if ($kankas) $sqlPaid .= " AND t1.kode_group1 = :kankas_paid";
-                if ($ao) $sqlPaid .= " AND t1.kode_group2 = :ao_paid";
-                 $sqlPaid .= " GROUP BY t1.no_rekening, {$dayMapCase}, {$t1Saldo}, {$t2Saldo}{$transactionGroup}
-                            ) paid
-                            GROUP BY paid.tgl, bucket";
-
                 $fastPaidStarted = microtime(true);
-                $stmtPaid = $this->pdo->prepare($sqlPaid);
-                $stmtPaid->bindValue(':s1_paid', $s1);
-                $stmtPaid->bindValue(':e1_paid', $e1);
-                $stmtPaid->bindValue(':s2_paid', $s2);
-                $stmtPaid->bindValue(':e2_paid', $e2);
-                $stmtPaid->bindValue(':tx_start_paid', $txStart);
-                $stmtPaid->bindValue(':tx_end_paid', $txEnd);
-                if ($kc && $kc !== '000') $stmtPaid->bindValue(':kc_paid', $kc);
-                elseif ($korwil && $kw_start && $kw_end) {
-                    $stmtPaid->bindValue(':kw_start_paid', $kw_start);
-                    $stmtPaid->bindValue(':kw_end_paid', $kw_end);
+                $dailyPaymentsByRek = [];
+                $paidTransactionDayMap = [];
+                foreach (array_chunk($rekeningFast, 10000) as $transactionChunkIndex => $transactionChunk) {
+                    $transactionPlaceholders = [];
+                    foreach ($transactionChunk as $transactionIndex => $rekening) {
+                        $transactionPlaceholders[] = ':paid_rek_' . $transactionChunkIndex . '_' . $transactionIndex;
+                    }
+                    $stmtPaidTransactions = $this->pdo->prepare("SELECT no_rekening, DATE(tgl_trans) AS paid_date,
+                            SUM(COALESCE(angsuran_pokok, 0) + COALESCE(angsuran_bunga, 0) - COALESCE(diskon_bunga, 0)) AS paid_amount
+                        FROM transaksi_kredit
+                        WHERE tgl_trans BETWEEN :tx_start_fast AND :tx_end_fast
+                          AND no_rekening IN (" . implode(',', $transactionPlaceholders) . ")
+                        GROUP BY no_rekening, DATE(tgl_trans)");
+                    $stmtPaidTransactions->bindValue(':tx_start_fast', $txStart);
+                    $stmtPaidTransactions->bindValue(':tx_end_fast', $txEnd);
+                    foreach ($transactionChunk as $transactionIndex => $rekening) {
+                        $stmtPaidTransactions->bindValue($transactionPlaceholders[$transactionIndex], $rekening);
+                    }
+                    $stmtPaidTransactions->execute();
+                    foreach ($stmtPaidTransactions->fetchAll(PDO::FETCH_ASSOC) as $transactionRow) {
+                        $rekening = (string)$transactionRow['no_rekening'];
+                        $paidDate = (string)$transactionRow['paid_date'];
+                        $paidAmount = (float)($transactionRow['paid_amount'] ?? 0);
+                        $dailyPaymentsByRek[$rekening][] = ['paid_date' => $paidDate, 'paid_amount' => $paidAmount];
+                        if ($paidAmount > 0 && (!isset($paidTransactionDayMap[$rekening]) || $paidDate > $paidTransactionDayMap[$rekening]['date'])) {
+                            $paidTransactionDayMap[$rekening] = [
+                                'date' => $paidDate,
+                                'day' => (int)date('j', strtotime($paidDate)),
+                            ];
+                        }
+                    }
                 }
-                if ($kankas) $stmtPaid->bindValue(':kankas_paid', $kankas);
-                if ($ao) $stmtPaid->bindValue(':ao_paid', $ao);
-                $stmtPaid->execute();
+
+                // Tanggal transaksi diambil sekali untuk rekening target. Dua
+                // agregasi JOIN sebelumnya membaca tabel transaksi dua kali.
+                $paidSeenFast = [];
+                $lancarPaidSeenFast = [];
+                foreach ($targetRowsFast as $targetRowFast) {
+                    $rekening = (string)($targetRowFast['no_rekening'] ?? '');
+                    $tglPaid = (int)($targetRowFast['tgl'] ?? 0);
+                    if ($rekening === '' || !isset($report[$tglPaid])) continue;
+
+                    $targetOsFast = (float)($targetRowFast['target_os'] ?? 0);
+                    $actualFast = $actualMapFast[$rekening] ?? null;
+                    if ($actualFast === null) continue;
+
+                    $actualOsFast = (float)($actualFast['os'] ?? 0);
+                    $actualLancarFast = (int)($actualFast['dpd'] ?? 0) === 0
+                        && strtoupper(trim((string)($actualFast['kolek'] ?? ''))) === 'L'
+                        && round((float)($actualFast['tunggakan_pokok'] ?? 0), 2) === 0.0
+                        && round((float)($actualFast['tunggakan_bunga'] ?? 0), 2) === 0.0;
+                    $paidDay = $paidTransactionDayMap[$rekening]['day'] ?? null;
+
+                    // Cocokkan GROUP BY rekening/tanggal/saldo yang dipakai
+                    // query lama supaya rekening ganda tidak ikut dihitung ulang.
+                    if ($actualOsFast > 0 && $actualLancarFast && $actualOsFast < $targetOsFast) {
+                        $paidKey = implode('|', [$rekening, $tglPaid, (string)$targetRowFast['target_os'], (string)$actualFast['os'], $paidDay ?? '']);
+                        if (!isset($paidSeenFast[$paidKey])) {
+                            $paidSeenFast[$paidKey] = true;
+                            $bucket = $paidDay === null ? 'tanpa_tanggal' : ($paidDay <= $tglPaid ? 'sesuai' : 'lewat');
+                            $fieldPrefix = $bucket === 'sesuai' ? 'angsuran_sesuai' : ($bucket === 'lewat' ? 'angsuran_lewat' : 'angsuran_tanpa_tanggal');
+                            $angsuranPaid = $targetOsFast - $actualOsFast;
+
+                            $report[$tglPaid][$fieldPrefix] += $angsuranPaid;
+                            $report[$tglPaid][$fieldPrefix . '_noa']++;
+                            $report[$tglPaid][$fieldPrefix . '_baki_debet'] += $actualOsFast;
+                            $grandTotal[$fieldPrefix] += $angsuranPaid;
+                            $grandTotal[$fieldPrefix . '_noa']++;
+                            $grandTotal[$fieldPrefix . '_baki_debet'] += $actualOsFast;
+                            $dueSummary[$bucket]['noa']++;
+                            $dueSummary[$bucket]['angsuran'] += $angsuranPaid;
+                            $dueSummary[$bucket]['baki_debet'] += $actualOsFast;
+                        }
+                    }
+
+                    // OTP lancar memakai semua rekening yang masih lancar,
+                    // selama ada transaksi positif pada bulan berjalan.
+                    $otpPayment = $this->getOtpDuePaymentStatus(
+                        $targetRowFast,
+                        (string)$harian,
+                        $targetRowFast['tgl_jatuh_tempo'] ?? null,
+                        $dailyPaymentsByRek[$rekening] ?? [],
+                        $actualFast
+                    );
+                    if ($actualOsFast > 0 && $actualLancarFast && $otpPayment['status'] !== null) {
+                        $lancarKey = implode('|', [$rekening, $tglPaid, (string)$targetRowFast['target_os'], (string)$actualFast['os'], $otpPayment['status']]);
+                        if (!isset($lancarPaidSeenFast[$lancarKey])) {
+                            $lancarPaidSeenFast[$lancarKey] = true;
+                            $lancarPrefix = $otpPayment['status'] === 'sesuai' ? 'lancar_sesuai' : 'lancar_lewat';
+                            $report[$tglPaid][$lancarPrefix . '_noa']++;
+                            $report[$tglPaid][$lancarPrefix . '_os'] += $actualOsFast;
+                            $grandTotal[$lancarPrefix . '_noa']++;
+                            $grandTotal[$lancarPrefix . '_os'] += $actualOsFast;
+                        }
+                    }
+                }
                 $fastPaidMs = round((microtime(true) - $fastPaidStarted) * 1000);
-                foreach ($stmtPaid->fetchAll(PDO::FETCH_ASSOC) as $paidRow) {
-                    $tglPaid = (int)$paidRow['tgl'];
-                    $bucket = $paidRow['bucket'] ?? 'tanpa_tanggal';
-                    if (!isset($report[$tglPaid], $dueSummary[$bucket])) continue;
-
-                    $noaPaid = (int)($paidRow['noa'] ?? 0);
-                    $angsuranPaid = (float)($paidRow['angsuran'] ?? 0);
-                    $bakiDebetPaid = (float)($paidRow['baki_debet'] ?? 0);
-                    $fieldPrefix = $bucket === 'sesuai' ? 'angsuran_sesuai' : ($bucket === 'lewat' ? 'angsuran_lewat' : 'angsuran_tanpa_tanggal');
-
-                    // Nilai angsuran utama sudah dihitung sekali dari selisih
-                    // target closing dan saldo aktual di fastRows. Query ini
-                    // hanya membagi nilai tersebut ke bucket tanggal bayar.
-                    $report[$tglPaid][$fieldPrefix] += $angsuranPaid;
-                    $report[$tglPaid][$fieldPrefix . '_noa'] += $noaPaid;
-                    $report[$tglPaid][$fieldPrefix . '_baki_debet'] += $bakiDebetPaid;
-                    $grandTotal[$fieldPrefix] += $angsuranPaid;
-                    $grandTotal[$fieldPrefix . '_noa'] += $noaPaid;
-                    $grandTotal[$fieldPrefix . '_baki_debet'] += $bakiDebetPaid;
-                    $dueSummary[$bucket]['noa'] += $noaPaid;
-                    $dueSummary[$bucket]['angsuran'] += $angsuranPaid;
-                    $dueSummary[$bucket]['baki_debet'] += $bakiDebetPaid;
-
-                }
-
-                // OTP Lancar dibagi langsung dari transaksi bertanggal,
-                // tanpa mensyaratkan saldo M-1 harus lebih besar dari saldo kini.
-                if ($useScopedTransactionJoin) {
-                    $lancarSplitJoin = "LEFT JOIN transaksi_kredit tx ON tx.no_rekening = t1.no_rekening
-                                    AND tx.tgl_trans BETWEEN :tx_start_paid AND :tx_end_paid
-                                    AND {$positiveTransactionExpr}";
-                    $lancarSplitDateSelect = "MAX(tx.tgl_trans) AS tgl_bayar";
-                    $lancarSplitGroup = "";
-                } else {
-                    $lancarSplitJoin = "LEFT JOIN (
-                                    SELECT no_rekening, MAX(tgl_trans) AS tgl_bayar
-                                    FROM transaksi_kredit
-                                    WHERE tgl_trans BETWEEN :tx_start_paid AND :tx_end_paid
-                                      AND (COALESCE(angsuran_pokok, 0) + COALESCE(angsuran_bunga, 0) - COALESCE(diskon_bunga, 0)) > 0
-                                    GROUP BY no_rekening
-                                ) tx ON tx.no_rekening = t1.no_rekening";
-                    $lancarSplitDateSelect = "tx.tgl_bayar";
-                    $lancarSplitGroup = ", tx.tgl_bayar";
-                }
-                $lancarCurrentWhere = "COALESCE(t2.hari_menunggak, 0) = 0
-                    AND UPPER(TRIM(COALESCE(t2.kolektibilitas, ''))) = 'L'
-                    AND (COALESCE(t2.tunggakan_pokok, 0) + COALESCE(t2.tunggakan_bunga, 0)) <= 0";
-                $sqlLancarPaid = "SELECT paid.tgl,
-                                      CASE WHEN DAY(paid.tgl_bayar) <= paid.tgl THEN 'sesuai' ELSE 'lewat' END AS bucket,
-                                      COUNT(1) AS noa,
-                                      COALESCE(SUM(paid.os_actual), 0) AS os_actual
-                                  FROM (
-                                      SELECT {$dayMapCase} AS tgl,
-                                             {$t2Saldo} AS os_actual,
-                                             {$lancarSplitDateSelect}
-                                      FROM nominatif t1
-                                      INNER JOIN nominatif t2 ON t1.no_rekening = t2.no_rekening
-                                          AND t2.created BETWEEN :s2_paid AND :e2_paid
-                                      {$lancarSplitJoin}
-                                      WHERE t1.created BETWEEN :s1_paid AND :e1_paid
-                                        AND t1.kolektibilitas = 'L'
-                                        AND {$t1Saldo} > 0
-                                        AND {$t2Saldo} > 0
-                                        AND {$lancarCurrentWhere}
-                                        {$whereDpdFast}
-                                        {$whereProdukFast}";
-                if ($kc && $kc !== '000') $sqlLancarPaid .= " AND t1.kode_cabang = :kc_paid";
-                elseif ($korwil && $kw_start && $kw_end) $sqlLancarPaid .= " AND t1.kode_cabang BETWEEN :kw_start_paid AND :kw_end_paid";
-                if ($kankas) $sqlLancarPaid .= " AND t1.kode_group1 = :kankas_paid";
-                if ($ao) $sqlLancarPaid .= " AND t1.kode_group2 = :ao_paid";
-                $sqlLancarPaid .= " GROUP BY t1.no_rekening, {$dayMapCase}, {$t1Saldo}, {$t2Saldo}{$lancarSplitGroup}
-                                  ) paid
-                                  WHERE paid.tgl_bayar IS NOT NULL
-                                  GROUP BY paid.tgl, bucket";
-
-                $fastLancarSplitStarted = microtime(true);
-                $stmtLancarPaid = $this->pdo->prepare($sqlLancarPaid);
-                $stmtLancarPaid->bindValue(':s1_paid', $s1);
-                $stmtLancarPaid->bindValue(':e1_paid', $e1);
-                $stmtLancarPaid->bindValue(':s2_paid', $s2);
-                $stmtLancarPaid->bindValue(':e2_paid', $e2);
-                $stmtLancarPaid->bindValue(':tx_start_paid', $txStart);
-                $stmtLancarPaid->bindValue(':tx_end_paid', $txEnd);
-                if ($kc && $kc !== '000') $stmtLancarPaid->bindValue(':kc_paid', $kc);
-                elseif ($korwil && $kw_start && $kw_end) {
-                    $stmtLancarPaid->bindValue(':kw_start_paid', $kw_start);
-                    $stmtLancarPaid->bindValue(':kw_end_paid', $kw_end);
-                }
-                if ($kankas) $stmtLancarPaid->bindValue(':kankas_paid', $kankas);
-                if ($ao) $stmtLancarPaid->bindValue(':ao_paid', $ao);
-                $stmtLancarPaid->execute();
-                $fastPaidMs += round((microtime(true) - $fastLancarSplitStarted) * 1000);
-                foreach ($stmtLancarPaid->fetchAll(PDO::FETCH_ASSOC) as $lancarPaidRow) {
-                    $tglLancarPaid = (int)$lancarPaidRow['tgl'];
-                    if (!isset($report[$tglLancarPaid])) continue;
-                    $lancarPrefix = ($lancarPaidRow['bucket'] ?? '') === 'sesuai' ? 'lancar_sesuai' : 'lancar_lewat';
-                    $report[$tglLancarPaid][$lancarPrefix . '_noa'] += (int)($lancarPaidRow['noa'] ?? 0);
-                    $report[$tglLancarPaid][$lancarPrefix . '_os'] += (float)($lancarPaidRow['os_actual'] ?? 0);
-                    $grandTotal[$lancarPrefix . '_noa'] += (int)($lancarPaidRow['noa'] ?? 0);
-                    $grandTotal[$lancarPrefix . '_os'] += (float)($lancarPaidRow['os_actual'] ?? 0);
-                }
 
                 $dueSummary['total']['noa'] = $dueSummary['sesuai']['noa'] + $dueSummary['lewat']['noa'] + $dueSummary['tanpa_tanggal']['noa'];
                 $dueSummary['total']['angsuran'] = $dueSummary['sesuai']['angsuran'] + $dueSummary['lewat']['angsuran'] + $dueSummary['tanpa_tanggal']['angsuran'];
@@ -718,13 +713,20 @@ class RepaymentRateController {
             $whereProdukTarget = !$include127 ? $this->getKppExclusionWhere('t1') : "";
             $sqlRows = "SELECT
                             t1.no_rekening,
+                            t1.tgl_jatuh_tempo,
+                            t1.jml_pinjaman,
+                            t1.jml_angsuran,
+                            t1.suku_bunga_per_tahun,
+                            t1.type_kredit,
+                            t1.tgl_realisasi,
                             {$t1Saldo} AS target_os,
                             DAY(t1.tgl_jatuh_tempo) AS tgl_ori,
                             t2.no_rekening AS rekening_harian,
                             {$t2Saldo} AS os_actual,
                             COALESCE(t2.hari_menunggak, 0) AS dpd_actual,
                             UPPER(TRIM(COALESCE(t2.kolektibilitas, ''))) AS kolek_actual,
-                            GREATEST(0, {$t2Arrears}) AS arrears_actual,
+                            COALESCE(t2.tunggakan_pokok, 0) AS arrears_principal_actual,
+                            COALESCE(t2.tunggakan_bunga, 0) AS arrears_interest_actual,
                             0 AS nominal_bayar,
                             NULL AS tgl_bayar
                         FROM nominatif t1
@@ -752,19 +754,25 @@ class RepaymentRateController {
             $otpRows = $stmtRows->fetchAll(PDO::FETCH_ASSOC);
 
             $trxMap = [];
-            $sqlTrx = "SELECT
-                            no_rekening,
-                            COALESCE(SUM(COALESCE(angsuran_pokok, 0) + COALESCE(angsuran_bunga, 0) - COALESCE(diskon_bunga, 0)), 0) AS nominal_bayar,
-                            MAX(CASE WHEN (COALESCE(angsuran_pokok, 0) + COALESCE(angsuran_bunga, 0) - COALESCE(diskon_bunga, 0)) > 0 THEN tgl_trans END) AS tgl_bayar
+            $sqlTrx = "SELECT no_rekening, DATE(tgl_trans) AS paid_date,
+                            SUM(COALESCE(angsuran_pokok, 0) + COALESCE(angsuran_bunga, 0) - COALESCE(diskon_bunga, 0)) AS paid_amount
                         FROM transaksi_kredit
                         WHERE tgl_trans BETWEEN :tx_start AND :tx_end
-                        GROUP BY no_rekening";
+                        GROUP BY no_rekening, DATE(tgl_trans)";
             $stmtTrx = $this->pdo->prepare($sqlTrx);
             $stmtTrx->bindValue(':tx_start', $txStart);
             $stmtTrx->bindValue(':tx_end', $txEnd);
             $stmtTrx->execute();
             foreach ($stmtTrx->fetchAll(PDO::FETCH_ASSOC) as $trxRow) {
-                $trxMap[$trxRow['no_rekening']] = $trxRow;
+                $rekening = (string)$trxRow['no_rekening'];
+                $trxMap[$rekening]['nominal_bayar'] = (float)($trxMap[$rekening]['nominal_bayar'] ?? 0) + (float)($trxRow['paid_amount'] ?? 0);
+                $trxMap[$rekening]['daily_payments'][] = [
+                    'paid_date' => (string)$trxRow['paid_date'],
+                    'paid_amount' => (float)($trxRow['paid_amount'] ?? 0),
+                ];
+                if ((float)($trxRow['paid_amount'] ?? 0) > 0 && (!isset($trxMap[$rekening]['tgl_bayar']) || (string)$trxRow['paid_date'] > (string)$trxMap[$rekening]['tgl_bayar'])) {
+                    $trxMap[$rekening]['tgl_bayar'] = (string)$trxRow['paid_date'];
+                }
             }
 
             $report = [];
@@ -823,7 +831,8 @@ class RepaymentRateController {
                     $dpdActual = (int)$row['dpd_actual'];
                     $actualLancar = $dpdActual === 0
                         && strtoupper(trim((string)($row['kolek_actual'] ?? ''))) === 'L'
-                        && (float)($row['arrears_actual'] ?? 0) <= 0;
+                        && round((float)($row['arrears_principal_actual'] ?? 0), 2) === 0.0
+                        && round((float)($row['arrears_interest_actual'] ?? 0), 2) === 0.0;
 
                     if ($osActual <= 0) {
                         $report[$tglMap]['lunas_noa']++; $report[$tglMap]['lunas_os'] += $osTarget;
@@ -834,8 +843,21 @@ class RepaymentRateController {
                             $grandTotal['lancar_noa']++; $grandTotal['lancar_os'] += $osActual;
 
                             $trxCurrent = $trxMap[$row['no_rekening']] ?? null;
-                            if ($trxCurrent && (float)($trxCurrent['nominal_bayar'] ?? 0) > 0 && !empty($trxCurrent['tgl_bayar'])) {
-                                $lancarBucket = (int)date('j', strtotime($trxCurrent['tgl_bayar'])) <= $tglMap ? 'sesuai' : 'lewat';
+                            $otpStatus = $this->getOtpDuePaymentStatus(
+                                $row,
+                                (string)$harian,
+                                $row['tgl_jatuh_tempo'] ?? null,
+                                $trxCurrent['daily_payments'] ?? [],
+                                [
+                                    'os' => $osActual,
+                                    'dpd' => $dpdActual,
+                                    'kolek' => $row['kolek_actual'] ?? '',
+                                    'tunggakan_pokok' => $row['arrears_principal_actual'] ?? 0,
+                                    'tunggakan_bunga' => $row['arrears_interest_actual'] ?? 0,
+                                ]
+                            );
+                            if ($otpStatus['status'] !== null) {
+                                $lancarBucket = $otpStatus['status'];
                                 $lancarPrefix = $lancarBucket === 'sesuai' ? 'lancar_sesuai' : 'lancar_lewat';
                                 $report[$tglMap][$lancarPrefix . '_noa']++;
                                 $report[$tglMap][$lancarPrefix . '_os'] += $osActual;
@@ -1437,7 +1459,15 @@ class RepaymentRateController {
         }
         $detailDayMapCase = "CASE DAY(t1.tgl_jatuh_tempo) " . implode(' ', $detailDayMapParts) . " ELSE DAY(t1.tgl_jatuh_tempo) END";
 
-        if ($status === 'ALL' && strtoupper((string)$tglTagih) === 'ALL') {
+        $isOtpDueStatusFast = in_array($status, ['LANCAR_SESUAI', 'LANCAR_LEWAT'], true)
+            && $statusBayar === 'all'
+            && $statusTunggakan === 'all'
+            && $statusPembayaran === 'ALL';
+        $isOtpPaymentFilterFast = $status === 'ALL'
+            && $statusBayar === 'all'
+            && $statusTunggakan === 'all'
+            && $statusPembayaran === 'OTP';
+        if (($status === 'ALL' && strtoupper((string)$tglTagih) === 'ALL') || $isOtpDueStatusFast || $isOtpPaymentFilterFast) {
             $sqlFastTarget = "SELECT
                                   t1.no_rekening,
                                   t1.nama_nasabah,
@@ -1446,9 +1476,14 @@ class RepaymentRateController {
                                   t1.hp AS no_hp,
                                   t1.kode_group1 AS kode_kankas,
                                   t1.kode_group2 AS kode_ao,
+                                  t1.kode_cabang AS kode_kantor,
                                   t1.norek_tabungan,
                                   t1.tgl_jatuh_tempo,
                                   t1.jml_pinjaman,
+                                  t1.jml_angsuran,
+                                  t1.suku_bunga_per_tahun,
+                                  t1.type_kredit,
+                                  t1.tgl_realisasi,
                                   t1.{$saldoCol} AS os_m1
                               FROM nominatif t1
                               WHERE t1.created BETWEEN :s1_fast_detail AND :e1_fast_detail
@@ -1465,7 +1500,7 @@ class RepaymentRateController {
             $sqlFastTarget .= " ORDER BY {$t1Saldo} DESC";
 
             $needsPostFilterFast = $statusBayar !== 'all' || $statusTunggakan !== 'all' || $statusPembayaran !== 'ALL';
-            $isPrePagedFast = $collectionStatus === 'ALL' && !$needsPostFilterFast;
+            $isPrePagedFast = $status === 'ALL' && $collectionStatus === 'ALL' && !$needsPostFilterFast;
             $totalFastPre = null;
             $bindFastTarget = function($stmt) use ($s1, $e1, $kc, $korwil, $kw_start, $kw_end, $kankas, $ao, $search) {
                 $stmt->bindValue(':s1_fast_detail', $s1);
@@ -1514,7 +1549,8 @@ class RepaymentRateController {
                         $actualPh[] = $key;
                         $actualParams[$key] = $rek;
                     }
-                    $stmtActualFast = $this->pdo->prepare("SELECT no_rekening, {$saldoCol} AS saldo_terpilih, hari_menunggak, tunggakan_pokok, tunggakan_bunga,
+                    $stmtActualFast = $this->pdo->prepare("SELECT no_rekening, norek_tabungan, {$saldoCol} AS saldo_terpilih, hari_menunggak, tunggakan_pokok, tunggakan_bunga,
+                            tgl_jatuh_tempo, jml_pinjaman, jml_angsuran, suku_bunga_per_tahun, type_kredit, tgl_realisasi,
                             UPPER(TRIM(COALESCE(kolektibilitas, ''))) AS kolek_actual
                         FROM nominatif
                         WHERE no_rekening IN (" . implode(',', $actualPh) . ")
@@ -1526,72 +1562,142 @@ class RepaymentRateController {
                     }
                 }
             } else {
-                $stmtActualFast = $this->pdo->prepare("SELECT no_rekening, {$saldoCol} AS saldo_terpilih, hari_menunggak, tunggakan_pokok, tunggakan_bunga,
-                        UPPER(TRIM(COALESCE(kolektibilitas, ''))) AS kolek_actual
-                    FROM nominatif
-                    WHERE created BETWEEN :s2_fast_detail AND :e2_fast_detail");
-                $stmtActualFast->bindValue(':s2_fast_detail', $s2);
-                $stmtActualFast->bindValue(':e2_fast_detail', $e2);
-                $stmtActualFast->execute();
-                foreach ($stmtActualFast->fetchAll(PDO::FETCH_ASSOC) as $actualRow) {
-                    $actualMap[$actualRow['no_rekening']] = $actualRow;
+                $candidateReks = array_values(array_unique(array_filter(array_column($targetRowsFast, 'no_rekening'))));
+                foreach (array_chunk($candidateReks, 1000) as $chunkIndex => $candidateChunk) {
+                    $actualPh = [];
+                    $actualParams = [':s2_fast_detail_' . $chunkIndex => $s2, ':e2_fast_detail_' . $chunkIndex => $e2];
+                    foreach ($candidateChunk as $candidateIndex => $rek) {
+                        $key = ':actual_candidate_fast_detail_' . $chunkIndex . '_' . $candidateIndex;
+                        $actualPh[] = $key;
+                        $actualParams[$key] = $rek;
+                    }
+                    if (!$actualPh) continue;
+                    $stmtActualFast = $this->pdo->prepare("SELECT no_rekening, norek_tabungan, {$saldoCol} AS saldo_terpilih, hari_menunggak, tunggakan_pokok, tunggakan_bunga,
+                            tgl_jatuh_tempo, jml_pinjaman, jml_angsuran, suku_bunga_per_tahun, type_kredit, tgl_realisasi,
+                            UPPER(TRIM(COALESCE(kolektibilitas, ''))) AS kolek_actual
+                        FROM nominatif
+                        WHERE created BETWEEN :s2_fast_detail_{$chunkIndex} AND :e2_fast_detail_{$chunkIndex}
+                          AND no_rekening IN (" . implode(',', $actualPh) . ")");
+                    foreach ($actualParams as $key => $value) $stmtActualFast->bindValue($key, $value);
+                    $stmtActualFast->execute();
+                    foreach ($stmtActualFast->fetchAll(PDO::FETCH_ASSOC) as $actualRow) {
+                        $actualMap[$actualRow['no_rekening']] = $actualRow;
+                    }
+                }
+            }
+
+            $needsOtpPaymentDataFast = $isOtpDueStatusFast || $statusPembayaran === 'OTP';
+            $dailyPaymentsFast = [];
+            if ($needsOtpPaymentDataFast) {
+                $candidateReks = array_values(array_unique(array_filter(array_column($targetRowsFast, 'no_rekening'))));
+                foreach (array_chunk($candidateReks, 1000) as $chunkIndex => $candidateChunk) {
+                    $paymentPh = [];
+                    $paymentParams = [
+                        ':tx_start_otp_fast_' . $chunkIndex => $txCurStart,
+                        ':tx_end_otp_fast_' . $chunkIndex => $txCurEnd,
+                    ];
+                    foreach ($candidateChunk as $candidateIndex => $rek) {
+                        $key = ':otp_rek_fast_detail_' . $chunkIndex . '_' . $candidateIndex;
+                        $paymentPh[] = $key;
+                        $paymentParams[$key] = $rek;
+                    }
+                    if (!$paymentPh) continue;
+                    $stmtOtpPayments = $this->pdo->prepare("SELECT no_rekening, DATE(tgl_trans) AS paid_date,
+                            SUM(COALESCE(angsuran_pokok, 0) + COALESCE(angsuran_bunga, 0) - COALESCE(diskon_bunga, 0)) AS paid_amount
+                        FROM transaksi_kredit
+                        WHERE tgl_trans BETWEEN :tx_start_otp_fast_{$chunkIndex} AND :tx_end_otp_fast_{$chunkIndex}
+                          AND no_rekening IN (" . implode(',', $paymentPh) . ")
+                        GROUP BY no_rekening, DATE(tgl_trans)");
+                    foreach ($paymentParams as $key => $value) $stmtOtpPayments->bindValue($key, $value);
+                    $stmtOtpPayments->execute();
+                    foreach ($stmtOtpPayments->fetchAll(PDO::FETCH_ASSOC) as $paymentRow) {
+                        $dailyPaymentsFast[(string)$paymentRow['no_rekening']][] = [
+                            'paid_date' => (string)$paymentRow['paid_date'],
+                            'paid_amount' => (float)($paymentRow['paid_amount'] ?? 0),
+                        ];
+                    }
                 }
             }
 
             $komitMap = [];
             // The fast path already paginates when no collection post-filter is active, so hydrate only visible accounts.
-            $pageKomitReks = $isPrePagedFast
+            $scopeKomitToCandidates = $isOtpDueStatusFast || $isOtpPaymentFilterFast;
+            $pageKomitReks = ($isPrePagedFast || $scopeKomitToCandidates)
                 ? array_values(array_unique(array_filter(array_column($targetRowsFast, 'no_rekening'))))
                 : [];
             if (!$isPrePagedFast || $pageKomitReks) {
-                $latestRekPh = [];
-                $outerRekPh = [];
-                $komitParams = [
-                    ':komit_start_fast_detail' => $komitStart,
-                    ':komit_end_fast_detail' => $komitEnd,
-                ];
-                if ($isPrePagedFast) {
-                    foreach ($pageKomitReks as $idx => $rek) {
-                        $latestKey = ':komit_latest_rek_fast_detail_' . $idx;
-                        $outerKey = ':komit_outer_rek_fast_detail_' . $idx;
-                        $latestRekPh[] = $latestKey;
-                        $outerRekPh[] = $outerKey;
-                        $komitParams[$latestKey] = $rek;
-                        $komitParams[$outerKey] = $rek;
+                $komitRekChunks = $pageKomitReks ? array_chunk($pageKomitReks, 500) : [null];
+                foreach ($komitRekChunks as $scopeIndex => $komitReks) {
+                    $latestRekPh = [];
+                    $outerRekPh = [];
+                    $komitParams = [
+                        ':komit_start_fast_detail' => $komitStart,
+                        ':komit_end_fast_detail' => $komitEnd,
+                    ];
+                    if ($komitReks) {
+                        foreach ($komitReks as $idx => $rek) {
+                            $latestKey = ':komit_latest_rek_fast_detail_' . $scopeIndex . '_' . $idx;
+                            $outerKey = ':komit_outer_rek_fast_detail_' . $scopeIndex . '_' . $idx;
+                            $latestRekPh[] = $latestKey;
+                            $outerRekPh[] = $outerKey;
+                            $komitParams[$latestKey] = $rek;
+                            $komitParams[$outerKey] = $rek;
+                        }
                     }
-                }
-                $latestScope = $latestRekPh ? ' AND rekening IN (' . implode(',', $latestRekPh) . ')' : '';
-                $outerScope = $outerRekPh ? 'WHERE rk.rekening IN (' . implode(',', $outerRekPh) . ')' : '';
-                $stmtKomitFast = $this->pdo->prepare("SELECT rk.rekening,
-                           SUM(COALESCE(rk.nom_pok, 0)) AS nominal_pokok,
-                           SUM(COALESCE(rk.nom_bung, 0)) AS nominal_bunga,
-                           SUM(COALESCE(rk.nom_pok, 0) + COALESCE(rk.nom_bung, 0)) AS nominal_janji,
-                           COUNT(1) AS frekuensi_monitoring,
-                           MAX(rk.tgl_komit) AS tgl_komitmen,
-                           MAX(rk.tanggal) AS created,
-                           MAX(rk.kendala) AS keterangan
-                    FROM report_komitmen rk
-                    JOIN (
-                        SELECT rekening, MAX(tanggal) AS latest_created
-                        FROM report_komitmen
-                        WHERE tanggal BETWEEN :komit_start_fast_detail AND :komit_end_fast_detail
-                          $latestScope
-                        GROUP BY rekening
-                    ) latest ON latest.rekening = rk.rekening AND latest.latest_created = rk.tanggal
-                    $outerScope
-                    GROUP BY rk.rekening");
-                foreach ($komitParams as $key => $value) $stmtKomitFast->bindValue($key, $value);
-                $stmtKomitFast->execute();
-                foreach ($stmtKomitFast->fetchAll(PDO::FETCH_ASSOC) as $komitRow) {
-                    $komitMap[$komitRow['rekening']] = $komitRow;
+                    $latestScope = $latestRekPh ? ' AND rekening IN (' . implode(',', $latestRekPh) . ')' : '';
+                    $outerScope = $outerRekPh ? 'WHERE rk.rekening IN (' . implode(',', $outerRekPh) . ')' : '';
+                    $stmtKomitFast = $this->pdo->prepare("SELECT rk.rekening,
+                               SUM(COALESCE(rk.nom_pok, 0)) AS nominal_pokok,
+                               SUM(COALESCE(rk.nom_bung, 0)) AS nominal_bunga,
+                               SUM(COALESCE(rk.nom_pok, 0) + COALESCE(rk.nom_bung, 0)) AS nominal_janji,
+                               COUNT(1) AS frekuensi_monitoring,
+                               MAX(rk.tgl_komit) AS tgl_komitmen,
+                               MAX(rk.tanggal) AS created,
+                               MAX(rk.kendala) AS keterangan
+                        FROM report_komitmen rk
+                        JOIN (
+                            SELECT rekening, MAX(tanggal) AS latest_created
+                            FROM report_komitmen
+                            WHERE tanggal BETWEEN :komit_start_fast_detail AND :komit_end_fast_detail
+                              $latestScope
+                            GROUP BY rekening
+                        ) latest ON latest.rekening = rk.rekening AND latest.latest_created = rk.tanggal
+                        $outerScope
+                        GROUP BY rk.rekening");
+                    foreach ($komitParams as $key => $value) $stmtKomitFast->bindValue($key, $value);
+                    $stmtKomitFast->execute();
+                    foreach ($stmtKomitFast->fetchAll(PDO::FETCH_ASSOC) as $komitRow) {
+                        $komitMap[$komitRow['rekening']] = $komitRow;
+                    }
                 }
             }
 
             $filteredFast = [];
             foreach ($targetRowsFast as $rowFast) {
                 $rek = $rowFast['no_rekening'];
-                $osM1 = (float)($rowFast['os_m1'] ?? 0);
                 $actual = $actualMap[$rek] ?? null;
+                if ($isOtpDueStatusFast) {
+                    $otpStatus = $this->getOtpDuePaymentStatus(
+                        $rowFast,
+                        (string)$harian,
+                        $rowFast['tgl_jatuh_tempo'] ?? null,
+                        $dailyPaymentsFast[$rek] ?? [],
+                        $actual ?? []
+                    );
+                    if ($otpStatus['status'] !== ($status === 'LANCAR_SESUAI' ? 'sesuai' : 'lewat')) continue;
+                    $rowFast['_otp_due_status'] = $otpStatus['status'];
+                } elseif ($statusPembayaran === 'OTP') {
+                    $otpStatus = $this->getOtpDuePaymentStatus(
+                        $rowFast,
+                        (string)$harian,
+                        $rowFast['tgl_jatuh_tempo'] ?? null,
+                        $dailyPaymentsFast[$rek] ?? [],
+                        $actual ?? []
+                    );
+                    if ($otpStatus['status'] !== 'sesuai') continue;
+                    $rowFast['_otp_due_status'] = $otpStatus['status'];
+                }
+                $osM1 = (float)($rowFast['os_m1'] ?? 0);
                 $osCur = $actual ? (float)($actual['saldo_terpilih'] ?? 0) : 0;
                 $pembayaran = (!$actual || $osCur <= 0) ? $osM1 : max(0, $osM1 - $osCur);
                 $komit = $komitMap[$rek] ?? [];
@@ -1676,7 +1782,15 @@ class RepaymentRateController {
                     $trxMap[$trxRow['no_rekening']] = $trxRow;
                 }
 
-                $tabunganReks = array_values(array_unique(array_filter(array_column($pageRows, 'norek_tabungan'))));
+                $tabunganReks = [];
+                foreach ($pageRows as $pageRow) {
+                    $currentNorek = trim((string)($actualMap[$pageRow['no_rekening']]['norek_tabungan'] ?? ''));
+                    $fallbackNorek = trim((string)($pageRow['norek_tabungan'] ?? ''));
+                    $tabunganReks[] = $currentNorek !== '' ? $currentNorek : $fallbackNorek;
+                }
+                $tabunganReks = array_values(array_unique(array_filter($tabunganReks, static function ($rekening): bool {
+                    return $rekening !== null && $rekening !== '';
+                })));
                 if (!empty($tabunganReks)) {
                     $tabPh = [];
                     $tabParams = [];
@@ -1689,7 +1803,9 @@ class RepaymentRateController {
                     foreach ($tabParams as $key => $value) $stmtTabFast->bindValue($key, $value);
                     $stmtTabFast->execute();
                     foreach ($stmtTabFast->fetchAll(PDO::FETCH_ASSOC) as $tabRow) {
-                        $tabunganMap[$tabRow['no_rekening']] = (float)($tabRow['saldo_akhir'] ?? 0);
+                        $tabunganMap[$tabRow['no_rekening']] = $tabRow['saldo_akhir'] === null
+                            ? null
+                            : (float)$tabRow['saldo_akhir'];
                     }
                 }
             }
@@ -1703,19 +1819,28 @@ class RepaymentRateController {
                 $osM1 = (float)($rowFast['os_m1'] ?? 0);
                 $osCur = (float)($actual['saldo_terpilih'] ?? 0);
                 $dpd = (int)($actual['hari_menunggak'] ?? 0);
-                $totung = max(0, (float)($actual['tunggakan_pokok'] ?? 0) + (float)($actual['tunggakan_bunga'] ?? 0));
+                $tunggakanPokok = (float)($actual['tunggakan_pokok'] ?? 0);
+                $tunggakanBunga = (float)($actual['tunggakan_bunga'] ?? 0);
+                $totung = $tunggakanPokok + $tunggakanBunga;
                 $kolek = strtoupper(trim((string)($actual['kolek_actual'] ?? '')));
                 $tglBayarIni = $trx['tgl_bayar_ini'] ?? null;
                 $trxBulanIni = (float)($trx['trx_bulan_ini'] ?? 0);
                 $dueDate = $rowFast['tgl_jatuh_tempo'] ?? null;
                 $statusInfo = $this->buildPaymentStatus($harian, $dueDate, $tglBayarIni, $trxBulanIni, $dpd, $totung, $kolek);
+                if (($rowFast['_otp_due_status'] ?? null) === 'sesuai') {
+                    $statusInfo = ['status_code' => 'OTP', 'label' => 'OTP', 'hari_telat' => 0, 'hari_menunggak' => 0];
+                }
 
                 if ($statusBayar === 'sudah_bayar' && $trxBulanIni <= 0) continue;
                 if ($statusBayar === 'belum_bayar' && $trxBulanIni > 0) continue;
                 if ($statusTunggakan === 'nol' && $totung > 0) continue;
                 if ($statusTunggakan === 'lebih' && $totung <= 0) continue;
                 if ($statusPembayaran !== 'ALL' && $statusInfo['status_code'] !== $statusPembayaran) continue;
-                $tabungan = (float)($tabunganMap[$rowFast['norek_tabungan'] ?? ''] ?? 0);
+                $tabunganNorek = trim((string)($actual['norek_tabungan'] ?? ''));
+                if ($tabunganNorek === '') $tabunganNorek = trim((string)($rowFast['norek_tabungan'] ?? ''));
+                $tabungan = $tabunganNorek !== '' && array_key_exists($tabunganNorek, $tabunganMap)
+                    ? $tabunganMap[$tabunganNorek]
+                    : null;
 
                 $rowFast['kankas'] = $kankasMap[$rowFast['kode_kankas']] ?? $rowFast['kode_kankas'];
                 $officeCode = trim((string)($rowFast['kode_kantor'] ?? ''));
@@ -1746,9 +1871,36 @@ class RepaymentRateController {
                 $rowFast['komit_keterangan'] = $komit['keterangan'] ?? null;
                 $rowFast['collection_status'] = $rowFast['_collection_status'];
                 unset($rowFast['_collection_status']);
-                $rowFast['status_ket'] = $osCur <= 0 ? 'LUNAS' : ($dpd === 0 && $kolek === 'L' && $totung <= 0 ? 'LANCAR' : 'MENUNGGAK');
+                $rowFast['status_ket'] = $osCur <= 0 ? 'LUNAS' : (
+                    $dpd === 0 && $kolek === 'L'
+                    && round((float)($actual['tunggakan_pokok'] ?? 0), 2) === 0.0
+                    && round((float)($actual['tunggakan_bunga'] ?? 0), 2) === 0.0
+                        ? 'LANCAR'
+                        : 'MENUNGGAK'
+                );
                 $rowFast['bayar_pokok'] = ($osM1 > $osCur) ? ($osM1 - $osCur) : 0;
-                $rowFast['status_tabungan'] = (($tabungan * 0.015) > $totung) ? 'Aman' : 'Belum Aman';
+                $bill = LoanInstallmentHelper::calculateMonthlyBill([
+                    'jml_pinjaman' => $actual['jml_pinjaman'] ?? $rowFast['jml_pinjaman'] ?? 0,
+                    'jml_angsuran' => $actual['jml_angsuran'] ?? $rowFast['jml_angsuran'] ?? 0,
+                    'suku_bunga_per_tahun' => $actual['suku_bunga_per_tahun'] ?? $rowFast['suku_bunga_per_tahun'] ?? 0,
+                    'type_kredit' => $actual['type_kredit'] ?? $rowFast['type_kredit'] ?? '',
+                    'tgl_realisasi' => $actual['tgl_realisasi'] ?? $rowFast['tgl_realisasi'] ?? '',
+                ], (string)$harian);
+                $rowFast['kewajiban_angsuran_pokok'] = $bill['pokok'];
+                $rowFast['kewajiban_angsuran_bunga'] = $bill['bunga'];
+                $rowFast['kewajiban_angsuran'] = $bill['total'];
+                $rowFast['tunggakan_pokok'] = (float)($actual['tunggakan_pokok'] ?? 0);
+                $rowFast['tunggakan_bunga'] = (float)($actual['tunggakan_bunga'] ?? 0);
+                $rowFast['totung'] = $rowFast['tunggakan_pokok'] + $rowFast['tunggakan_bunga'];
+                unset($rowFast['_otp_due_status']);
+                $rowFast['status_tabungan'] = $tabungan === null
+                    ? 'Data tabungan tidak tersedia'
+                    : ($tabungan >= $rowFast['totung'] ? 'Saldo cukup' : 'Saldo kurang');
+                $rowFast['status_jatuh_tempo_angsuran'] = $this->getInstallmentDueFlag(
+                    $harian,
+                    $actual['tgl_jatuh_tempo'] ?? $rowFast['tgl_jatuh_tempo'] ?? null
+                );
+                if (!$this->canViewSavings) unset($rowFast['tabungan']);
                 $rows[] = $rowFast;
             }
 
@@ -1762,8 +1914,9 @@ class RepaymentRateController {
 
         $joinType = "LEFT JOIN";
         $whereStatus = "";
-        $lancarCurrentWhere = "COALESCE(t2.hari_menunggak, 0) = 0 AND UPPER(TRIM(COALESCE(t2.kolektibilitas, ''))) = 'L' AND (COALESCE(t2.tunggakan_pokok, 0) + COALESCE(t2.tunggakan_bunga, 0)) <= 0";
-        $menunggakCurrentWhere = "(COALESCE(t2.hari_menunggak, 0) > 0 OR UPPER(TRIM(COALESCE(t2.kolektibilitas, ''))) <> 'L' OR (COALESCE(t2.tunggakan_pokok, 0) + COALESCE(t2.tunggakan_bunga, 0)) > 0)";
+        $lancarCurrentWhere = "COALESCE(t2.hari_menunggak, 0) = 0 AND UPPER(TRIM(COALESCE(t2.kolektibilitas, ''))) = 'L' AND COALESCE(t2.tunggakan_pokok, 0) = 0 AND COALESCE(t2.tunggakan_bunga, 0) = 0";
+        $otpDuePassedWhere = "DAY(:harian_otp_due) >= ({$detailDayMapCase})";
+        $menunggakCurrentWhere = "(COALESCE(t2.hari_menunggak, 0) > 0 OR UPPER(TRIM(COALESCE(t2.kolektibilitas, ''))) <> 'L' OR COALESCE(t2.tunggakan_pokok, 0) > 0 OR COALESCE(t2.tunggakan_bunga, 0) > 0)";
         $lancarPaidCondition = "trx.trx_bulan_ini > 0 AND trx.tgl_bayar_ini IS NOT NULL";
         if ($status === 'LUNAS') {
             $whereStatus = "AND (t2.no_rekening IS NULL OR {$t2Saldo} <= 0)";
@@ -1784,10 +1937,10 @@ class RepaymentRateController {
             $whereStatus = "AND {$t2Saldo} > 0 AND {$lancarCurrentWhere} AND {$t2Saldo} < {$t1Saldo} AND trx.trx_bulan_ini > 0 AND DAY(trx.tgl_bayar_ini) > ({$detailDayMapCase})";
         } elseif ($status === 'LANCAR_SESUAI') {
             $joinType = "JOIN";
-            $whereStatus = "AND {$t2Saldo} > 0 AND {$lancarCurrentWhere} AND {$lancarPaidCondition} AND DAY(trx.tgl_bayar_ini) <= ({$detailDayMapCase})";
+            $whereStatus = "AND {$t2Saldo} > 0 AND {$lancarCurrentWhere} AND {$otpDuePassedWhere} AND {$lancarPaidCondition} AND DAY(trx.tgl_bayar_ini) <= ({$detailDayMapCase})";
         } elseif ($status === 'LANCAR_LEWAT') {
             $joinType = "JOIN";
-            $whereStatus = "AND {$t2Saldo} > 0 AND {$lancarCurrentWhere} AND {$lancarPaidCondition} AND DAY(trx.tgl_bayar_ini) > ({$detailDayMapCase})";
+            $whereStatus = "AND {$t2Saldo} > 0 AND {$lancarCurrentWhere} AND {$otpDuePassedWhere} AND {$lancarPaidCondition} AND DAY(trx.tgl_bayar_ini) > ({$detailDayMapCase})";
         } elseif ($status === 'TOTAL_BAYAR') {
             $whereStatus = "AND (t2.no_rekening IS NULL OR {$t2Saldo} <= 0 OR {$t2Saldo} < {$t1Saldo})";
         }
@@ -1804,7 +1957,7 @@ class RepaymentRateController {
         $baseQuery = "FROM nominatif t1 
                       $joinType nominatif t2 ON t1.no_rekening = t2.no_rekening 
                           AND (t2.created BETWEEN :s2 AND :e2)
-                      LEFT JOIN tabungan tb ON t1.norek_tabungan = tb.no_rekening
+                      LEFT JOIN tabungan tb ON COALESCE(NULLIF(TRIM(t2.norek_tabungan), ''), t1.norek_tabungan) = tb.no_rekening
                       LEFT JOIN kankas kn ON t1.kode_group1 = kn.kode_group1
                       LEFT JOIN (
                           SELECT
@@ -1855,9 +2008,9 @@ class RepaymentRateController {
         elseif ($collectionStatus !== 'ALL') $baseQuery .= " AND ($collectionCase) = :collection_status";
         if ($statusBayar === 'sudah_bayar') $baseQuery .= " AND COALESCE(trx.trx_bulan_ini, 0) > 0";
         elseif ($statusBayar === 'belum_bayar') $baseQuery .= " AND COALESCE(trx.trx_bulan_ini, 0) <= 0";
-        if ($statusTunggakan === 'nol') $baseQuery .= " AND (COALESCE(t2.tunggakan_pokok, 0) + COALESCE(t2.tunggakan_bunga, 0)) = 0";
-        elseif ($statusTunggakan === 'lebih') $baseQuery .= " AND (COALESCE(t2.tunggakan_pokok, 0) + COALESCE(t2.tunggakan_bunga, 0)) > 0";
-        if ($statusPembayaran === 'OTP') $baseQuery .= " AND COALESCE(trx.trx_bulan_ini, 0) > 0 AND DAY(trx.tgl_bayar_ini) <= ({$detailDayMapCase}) AND (COALESCE(t2.tunggakan_pokok, 0) + COALESCE(t2.tunggakan_bunga, 0)) <= 0";
+        if ($statusTunggakan === 'nol') $baseQuery .= " AND COALESCE(t2.tunggakan_pokok, 0) = 0 AND COALESCE(t2.tunggakan_bunga, 0) = 0";
+        elseif ($statusTunggakan === 'lebih') $baseQuery .= " AND (COALESCE(t2.tunggakan_pokok, 0) > 0 OR COALESCE(t2.tunggakan_bunga, 0) > 0)";
+        if ($statusPembayaran === 'OTP') $baseQuery .= " AND COALESCE(trx.trx_bulan_ini, 0) > 0 AND DAY(trx.tgl_bayar_ini) <= ({$detailDayMapCase}) AND DAY(:harian_otp_due) >= ({$detailDayMapCase}) AND COALESCE(t2.hari_menunggak, 0) = 0 AND UPPER(TRIM(COALESCE(t2.kolektibilitas, ''))) = 'L' AND COALESCE(t2.tunggakan_pokok, 0) = 0 AND COALESCE(t2.tunggakan_bunga, 0) = 0";
         elseif ($statusPembayaran === 'TELAT') $baseQuery .= " AND COALESCE(trx.trx_bulan_ini, 0) > 0 AND DAY(trx.tgl_bayar_ini) > ({$detailDayMapCase})";
         elseif ($statusPembayaran === 'TUNGGAKAN') $baseQuery .= " AND COALESCE(trx.trx_bulan_ini, 0) > 0 AND DAY(trx.tgl_bayar_ini) <= ({$detailDayMapCase}) AND (COALESCE(t2.tunggakan_pokok, 0) + COALESCE(t2.tunggakan_bunga, 0)) > 0";
         elseif ($statusPembayaran === 'BELUM_JATUH_TEMPO') $baseQuery .= " AND COALESCE(trx.trx_bulan_ini, 0) <= 0 AND DAY(:harian_status) <= ({$detailDayMapCase})";
@@ -1881,6 +2034,7 @@ class RepaymentRateController {
         }
         if (!in_array($collectionStatus, ['ALL', 'CALL'], true)) $stmtCnt->bindValue(':collection_status', $collectionStatus);
         if (in_array($statusPembayaran, ['BELUM_JATUH_TEMPO', 'BELUM_BAYAR'], true)) $stmtCnt->bindValue(':harian_status', $harian);
+        if ($statusPembayaran === 'OTP' || in_array($status, ['LANCAR_SESUAI', 'LANCAR_LEWAT'], true)) $stmtCnt->bindValue(':harian_otp_due', $harian);
         $stmtCnt->execute();
         $total = $stmtCnt->fetchColumn();
 
@@ -1890,7 +2044,7 @@ class RepaymentRateController {
                  t1.alamat, t1.hp as no_hp, 
                  COALESCE(kn.deskripsi_group1, t1.kode_group1) as kankas,
                  t1.kode_group1 as kode_kankas,
-                 COALESCE(tb.saldo_akhir, 0) as tabungan,
+                tb.saldo_akhir as tabungan,
                  COALESCE((SELECT ak.nama_ao
                      FROM ao_kredit ak
                      WHERE TRIM(LEADING '0' FROM TRIM(CAST(ak.kode_kantor AS CHAR))) =
@@ -1901,12 +2055,21 @@ class RepaymentRateController {
                               ak.id_peg ASC
                      LIMIT 1), 'AO belum terpetakan') as nama_ao,
                  t1.kode_group2 as kode_ao,
-                 t1.tgl_jatuh_tempo, t1.jml_pinjaman,
+                 t1.tgl_jatuh_tempo, t1.jml_pinjaman, t1.jml_angsuran,
+                 t1.suku_bunga_per_tahun, t1.type_kredit, t1.tgl_realisasi,
+                 COALESCE(t2.tgl_jatuh_tempo, t1.tgl_jatuh_tempo) AS status_tgl_jatuh_tempo,
+                 COALESCE(t2.jml_pinjaman, t1.jml_pinjaman, 0) AS status_jml_pinjaman,
+                 COALESCE(t2.jml_angsuran, t1.jml_angsuran, 0) AS status_jml_angsuran,
+                 COALESCE(t2.suku_bunga_per_tahun, t1.suku_bunga_per_tahun, 0) AS status_suku_bunga_per_tahun,
+                 COALESCE(t2.type_kredit, t1.type_kredit, '') AS status_type_kredit,
+                 COALESCE(t2.tgl_realisasi, t1.tgl_realisasi) AS status_tgl_realisasi,
                  t1.{$saldoCol} as os_m1, 
                  COALESCE(t2.{$saldoCol}, 0) as os_curr, 
                  COALESCE(t2.hari_menunggak, 0) as dpd_curr,
                  UPPER(TRIM(COALESCE(t2.kolektibilitas, ''))) AS kolek_curr,
-                 GREATEST(0, COALESCE(t2.tunggakan_pokok, 0) + COALESCE(t2.tunggakan_bunga, 0)) as totung,
+                 COALESCE(t2.tunggakan_pokok, 0) AS tunggakan_pokok,
+                 COALESCE(t2.tunggakan_bunga, 0) AS tunggakan_bunga,
+                 (COALESCE(t2.tunggakan_pokok, 0) + COALESCE(t2.tunggakan_bunga, 0)) as totung,
                  COALESCE(trx.trx_bulan_lalu, 0) as trx_bulan_lalu,
                  trx.tgl_bayar_lalu,
                  COALESCE(trx.trx_bulan_ini, 0) as trx_bulan_ini,
@@ -1943,6 +2106,7 @@ class RepaymentRateController {
         }
         if (!in_array($collectionStatus, ['ALL', 'CALL'], true)) $stmt->bindValue(':collection_status', $collectionStatus);
         if (in_array($statusPembayaran, ['BELUM_JATUH_TEMPO', 'BELUM_BAYAR'], true)) $stmt->bindValue(':harian_status', $harian);
+        if ($statusPembayaran === 'OTP' || in_array($status, ['LANCAR_SESUAI', 'LANCAR_LEWAT'], true)) $stmt->bindValue(':harian_otp_due', $harian);
         $stmt->bindValue(':harian_order', $harian);
         $stmt->bindValue(':harian_order2', $harian);
         $stmt->bindValue(':harian_order3', $harian);
@@ -1953,7 +2117,10 @@ class RepaymentRateController {
 
         foreach ($rows as &$r) {
             $osM1 = (float)$r['os_m1']; $osCur = (float)$r['os_curr']; $dpd = (int)$r['dpd_curr'];
-            $totung = (float)$r['totung']; $tabungan = (float)$r['tabungan'];
+            $totung = (float)($r['tunggakan_pokok'] ?? 0) + (float)($r['tunggakan_bunga'] ?? 0);
+            $rawTabungan = $r['tabungan'] ?? null;
+            $tabungan = ($rawTabungan === null || $rawTabungan === '') ? null : (float)$rawTabungan;
+            $r['totung'] = $totung;
             $kolek = strtoupper(trim((string)($r['kolek_curr'] ?? '')));
             
             if ($osCur <= 0) { $r['status_ket'] = 'LUNAS'; }
@@ -1977,11 +2144,32 @@ class RepaymentRateController {
             $r['collection_status'] = $r['collection_status'] ?? 'NC';
             $r['bayar_pokok'] = ($osM1 > $osCur) ? ($osM1 - $osCur) : 0;
 
-            if (($tabungan * 0.015) > $totung) {
-                $r['status_tabungan'] = 'Aman';
-            } else {
-                $r['status_tabungan'] = 'Belum Aman';
-            }
+            $bill = LoanInstallmentHelper::calculateMonthlyBill([
+                'jml_pinjaman' => $r['status_jml_pinjaman'] ?? $r['jml_pinjaman'] ?? 0,
+                'jml_angsuran' => $r['status_jml_angsuran'] ?? $r['jml_angsuran'] ?? 0,
+                'suku_bunga_per_tahun' => $r['status_suku_bunga_per_tahun'] ?? $r['suku_bunga_per_tahun'] ?? 0,
+                'type_kredit' => $r['status_type_kredit'] ?? $r['type_kredit'] ?? '',
+                'tgl_realisasi' => $r['status_tgl_realisasi'] ?? $r['tgl_realisasi'] ?? '',
+            ], (string)$harian);
+            $r['kewajiban_angsuran_pokok'] = $bill['pokok'];
+            $r['kewajiban_angsuran_bunga'] = $bill['bunga'];
+            $r['kewajiban_angsuran'] = $bill['total'];
+            $r['status_tabungan'] = $tabungan === null
+                ? 'Data tabungan tidak tersedia'
+                : ($tabungan >= $totung ? 'Saldo cukup' : 'Saldo kurang');
+            $r['status_jatuh_tempo_angsuran'] = $this->getInstallmentDueFlag(
+                $harian,
+                $r['status_tgl_jatuh_tempo'] ?? $r['tgl_jatuh_tempo'] ?? null
+            );
+            if (!$this->canViewSavings) unset($r['tabungan']);
+            unset(
+                $r['status_tgl_jatuh_tempo'],
+                $r['status_jml_pinjaman'],
+                $r['status_jml_angsuran'],
+                $r['status_suku_bunga_per_tahun'],
+                $r['status_type_kredit'],
+                $r['status_tgl_realisasi']
+            );
         }
 
         $this->send(200, "Detail Data RR", [
@@ -2090,8 +2278,8 @@ class RepaymentRateController {
         $needsTrxFilter = $statusBayar !== 'all' || $statusPembayaran !== 'ALL';
         if ($statusBayar === 'sudah_bayar') $detailExtraWhere .= " AND COALESCE(trx.trx_bulan_ini, 0) > 0";
         if ($statusBayar === 'belum_bayar') $detailExtraWhere .= " AND COALESCE(trx.trx_bulan_ini, 0) <= 0";
-        if ($statusTunggakan === 'nol') $detailExtraWhere .= " AND (COALESCE(t2.tunggakan_pokok, 0) + COALESCE(t2.tunggakan_bunga, 0)) = 0";
-        if ($statusTunggakan === 'lebih') $detailExtraWhere .= " AND (COALESCE(t2.tunggakan_pokok, 0) + COALESCE(t2.tunggakan_bunga, 0)) > 0";
+        if ($statusTunggakan === 'nol') $detailExtraWhere .= " AND COALESCE(t2.tunggakan_pokok, 0) = 0 AND COALESCE(t2.tunggakan_bunga, 0) = 0";
+        if ($statusTunggakan === 'lebih') $detailExtraWhere .= " AND (COALESCE(t2.tunggakan_pokok, 0) > 0 OR COALESCE(t2.tunggakan_bunga, 0) > 0)";
         $dueDaySql = "LEAST(DAY(t2.tgl_jatuh_tempo), DAY(LAST_DAY(:harian_status_rr_due)))";
         if ($status === 'LANCAR_SESUAI' || $status === 'LANCAR_LEWAT') {
             $dueComparison = $status === 'LANCAR_SESUAI' ? '<=' : '>';
@@ -2104,7 +2292,7 @@ class RepaymentRateController {
                   AND DAY(tx_due.tgl_trans) {$dueComparison} {$dueDaySql}
             )";
         }
-        if ($statusPembayaran === 'OTP') $detailExtraWhere .= " AND COALESCE(trx.trx_bulan_ini, 0) > 0 AND DAY(trx.tgl_bayar_ini) <= {$dueDaySql} AND (COALESCE(t2.tunggakan_pokok, 0) + COALESCE(t2.tunggakan_bunga, 0)) <= 0";
+        if ($statusPembayaran === 'OTP') $detailExtraWhere .= " AND COALESCE(trx.trx_bulan_ini, 0) > 0 AND DAY(trx.tgl_bayar_ini) <= {$dueDaySql} AND DAY(:harian_otp_due) >= {$dueDaySql} AND COALESCE(t2.hari_menunggak, 0) = 0 AND UPPER(TRIM(COALESCE(t2.kolektibilitas, ''))) = 'L' AND COALESCE(t2.tunggakan_pokok, 0) = 0 AND COALESCE(t2.tunggakan_bunga, 0) = 0";
         if ($statusPembayaran === 'TELAT') $detailExtraWhere .= " AND COALESCE(trx.trx_bulan_ini, 0) > 0 AND DAY(trx.tgl_bayar_ini) > {$dueDaySql}";
         if ($statusPembayaran === 'TUNGGAKAN') $detailExtraWhere .= " AND COALESCE(trx.trx_bulan_ini, 0) > 0 AND DAY(trx.tgl_bayar_ini) <= {$dueDaySql} AND (COALESCE(t2.tunggakan_pokok, 0) + COALESCE(t2.tunggakan_bunga, 0)) > 0";
         if ($statusPembayaran === 'BELUM_JATUH_TEMPO') $detailExtraWhere .= " AND COALESCE(trx.trx_bulan_ini, 0) <= 0 AND DAY(:harian_status_rr) <= {$dueDaySql}";
@@ -2121,6 +2309,7 @@ class RepaymentRateController {
             if (preg_match('/\\:tx_end_outer(?![A-Za-z0-9_])/', $stmt->queryString)) $stmt->bindValue(':tx_end_outer', $txEnd);
             if (preg_match('/\\:harian_status_rr(?![A-Za-z0-9_])/', $stmt->queryString)) $stmt->bindValue(':harian_status_rr', $harian);
             if (preg_match('/\\:harian_status_rr_due(?![A-Za-z0-9_])/', $stmt->queryString)) $stmt->bindValue(':harian_status_rr_due', $harian);
+            if (preg_match('/\\:harian_otp_due(?![A-Za-z0-9_])/', $stmt->queryString)) $stmt->bindValue(':harian_otp_due', $harian);
             if (preg_match('/\\:s1_lancar_due(?![A-Za-z0-9_])/', $stmt->queryString)) $stmt->bindValue(':s1_lancar_due', $s1);
             if (preg_match('/\\:e1_lancar_due(?![A-Za-z0-9_])/', $stmt->queryString)) $stmt->bindValue(':e1_lancar_due', $e1);
             if ($kc && $kc !== '000') $stmt->bindValue(':kc', $kc);
@@ -2143,6 +2332,7 @@ class RepaymentRateController {
             if (strpos($stmt->queryString, ':tx_end') !== false) $stmt->bindValue(':tx_end', $txEnd);
             if (preg_match('/\\:harian_status_rr(?![A-Za-z0-9_])/', $stmt->queryString)) $stmt->bindValue(':harian_status_rr', $harian);
             if (preg_match('/\\:harian_status_rr_due(?![A-Za-z0-9_])/', $stmt->queryString)) $stmt->bindValue(':harian_status_rr_due', $harian);
+            if (preg_match('/\\:harian_otp_due(?![A-Za-z0-9_])/', $stmt->queryString)) $stmt->bindValue(':harian_otp_due', $harian);
             if (preg_match('/\\:s1_lancar_due(?![A-Za-z0-9_])/', $stmt->queryString)) $stmt->bindValue(':s1_lancar_due', $s1);
             if (preg_match('/\\:e1_lancar_due(?![A-Za-z0-9_])/', $stmt->queryString)) $stmt->bindValue(':e1_lancar_due', $e1);
             if ($kc && $kc !== '000') $stmt->bindValue(':kc', $kc);
@@ -2189,7 +2379,7 @@ class RepaymentRateController {
                     {$t2Saldo} AS os_curr,
                     0 AS trx_bulan_ini,
                     NULL AS tgl_bayar_ini,
-                    GREATEST(0, COALESCE(t2.tunggakan_pokok, 0) + COALESCE(t2.tunggakan_bunga, 0)) AS totung,
+                    (GREATEST(0, COALESCE(t2.tunggakan_pokok, 0)) + GREATEST(0, COALESCE(t2.tunggakan_bunga, 0))) AS totung,
                     COALESCE(t2.tunggakan_pokok, 0) AS tunggakan_pokok,
                     COALESCE(t2.tunggakan_bunga, 0) AS tunggakan_bunga,
                     COALESCE(t2.hari_menunggak, 0) AS dpd_curr,
@@ -2471,13 +2661,14 @@ class RepaymentRateController {
             $row['kewajiban_angsuran_pokok'] = $bill['pokok'];
             $row['kewajiban_angsuran_bunga'] = $bill['bunga'];
             $row['kewajiban_angsuran'] = $bill['total'];
-            $row['status_tabungan'] = LoanInstallmentHelper::calculateSavingsStatus(
-                $row['tabungan'] ?? null,
-                (float)($row['tunggakan_pokok'] ?? 0),
-                (float)($row['tunggakan_bunga'] ?? 0),
-                $bill['total'],
-                $row['tgl_jatuh_tempo'] ?? null,
-                $harian
+            $row['totung'] = (float)($row['tunggakan_pokok'] ?? 0) + (float)($row['tunggakan_bunga'] ?? 0);
+            $saldoAkhirTabungan = $row['tabungan'] ?? null;
+            $row['status_tabungan'] = $saldoAkhirTabungan === null || $saldoAkhirTabungan === ''
+                ? 'Data tabungan tidak tersedia'
+                : ((float)$saldoAkhirTabungan >= $row['totung'] ? 'Saldo cukup' : 'Saldo kurang');
+            $row['status_jatuh_tempo_angsuran'] = $this->getInstallmentDueFlag(
+                $harian,
+                $row['tgl_jatuh_tempo'] ?? null
             );
             if (!$this->canViewSavings) unset($row['tabungan']);
             $statusInfo = $this->buildPaymentStatus($harian, $row['tgl_jatuh_tempo'] ?? null, $row['tgl_bayar_ini'] ?? null, $paid, $dpd, (float)($row['totung'] ?? 0), (string)($row['kolek_curr'] ?? ''));
@@ -3248,7 +3439,7 @@ class RepaymentRateController {
                       $joinType nominatif t2 ON t1.no_rekening = t2.no_rekening 
                           AND (t2.created BETWEEN :s2 AND :e2)
                       LEFT JOIN ao_kredit ao ON t1.kode_group2 = ao.kode_group2
-                      LEFT JOIN tabungan tb ON t1.norek_tabungan = tb.no_rekening
+                      LEFT JOIN tabungan tb ON COALESCE(NULLIF(TRIM(t2.norek_tabungan), ''), t1.norek_tabungan) = tb.no_rekening
                       LEFT JOIN kankas kn ON t1.kode_group1 = kn.kode_group1
                       LEFT JOIN (
                           SELECT 
@@ -3295,10 +3486,17 @@ class RepaymentRateController {
                  t1.alamat, t1.hp as no_hp, 
                  COALESCE(kn.deskripsi_group1, t1.kode_group1) as kankas,
                  t1.kode_group1,
-                 COALESCE(tb.saldo_akhir, 0) as tabungan,
+            tb.saldo_akhir as tabungan,
                  COALESCE(ao.nama_ao, t1.kode_group2) as nama_ao,
                  t1.kode_group2,
-                 t1.tgl_jatuh_tempo, t1.jml_pinjaman, t1.tgl_realisasi,
+                 t1.tgl_jatuh_tempo, t1.jml_pinjaman, t1.jml_angsuran,
+                 t1.suku_bunga_per_tahun, t1.type_kredit, t1.tgl_realisasi,
+                 COALESCE(t2.tgl_jatuh_tempo, t1.tgl_jatuh_tempo) AS status_tgl_jatuh_tempo,
+                 COALESCE(t2.jml_pinjaman, t1.jml_pinjaman, 0) AS status_jml_pinjaman,
+                 COALESCE(t2.jml_angsuran, t1.jml_angsuran, 0) AS status_jml_angsuran,
+                 COALESCE(t2.suku_bunga_per_tahun, t1.suku_bunga_per_tahun, 0) AS status_suku_bunga_per_tahun,
+                 COALESCE(t2.type_kredit, t1.type_kredit, '') AS status_type_kredit,
+                 COALESCE(t2.tgl_realisasi, t1.tgl_realisasi) AS status_tgl_realisasi,
                  COALESCE(t1.{$saldoCol}, 0) as os_m1, 
                  COALESCE(t2.{$saldoCol}, 0) as os_curr, 
                  COALESCE(t2.hari_menunggak, 0) as dpd_curr,
@@ -3307,7 +3505,7 @@ class RepaymentRateController {
                  t2.tunggakan_bunga,
                  t2.hari_menunggak_pokok as dpd_pokok,
                  t2.hari_menunggak_bunga as dpd_bunga,
-                 GREATEST(0, COALESCE(t2.tunggakan_pokok, 0) + COALESCE(t2.tunggakan_bunga, 0)) as totung,
+                 (COALESCE(t2.tunggakan_pokok, 0) + COALESCE(t2.tunggakan_bunga, 0)) as totung,
                  trx.tgl_trans_sekarang,
                  COALESCE(trx.total_bayar_sekarang, 0) as total_bayar_sekarang,
                  trx.tgl_trans_lalu,
@@ -3324,7 +3522,10 @@ class RepaymentRateController {
         foreach ($rows as &$r) {
             $osM1 = (float)$r['os_m1']; $osCur = (float)$r['os_curr']; 
             $dpdCur = (int)$r['dpd_curr']; $dpdM1 = (int)$r['dpd_m1'];
-            $totung = (float)$r['totung']; $tabungan = (float)$r['tabungan'];
+            $totung = (float)($r['tunggakan_pokok'] ?? 0) + (float)($r['tunggakan_bunga'] ?? 0);
+            $rawTabungan = $r['tabungan'] ?? null;
+            $tabungan = ($rawTabungan === null || $rawTabungan === '') ? null : (float)$rawTabungan;
+            $r['totung'] = $totung;
             
             if ($dpdM1 >= 31 && $dpdM1 <= 60) { $cMin = 31; $cMax = 60; }
             else { $cMin = 61; $cMax = 90; }
@@ -3337,7 +3538,32 @@ class RepaymentRateController {
 
             $r['os_m1']=$osM1; $r['os_curr']=$osCur; 
             $r['bayar_pokok'] = ($osM1 > $osCur) ? ($osM1 - $osCur) : 0;
-            $r['status_tabungan'] = (($tabungan * 0.015) > $totung) ? 'Aman' : 'Belum Aman';
+            $bill = LoanInstallmentHelper::calculateMonthlyBill([
+                'jml_pinjaman' => $r['status_jml_pinjaman'] ?? $r['jml_pinjaman'] ?? 0,
+                'jml_angsuran' => $r['status_jml_angsuran'] ?? $r['jml_angsuran'] ?? 0,
+                'suku_bunga_per_tahun' => $r['status_suku_bunga_per_tahun'] ?? $r['suku_bunga_per_tahun'] ?? 0,
+                'type_kredit' => $r['status_type_kredit'] ?? $r['type_kredit'] ?? '',
+                'tgl_realisasi' => $r['status_tgl_realisasi'] ?? $r['tgl_realisasi'] ?? '',
+            ], (string)$harian);
+            $r['kewajiban_angsuran_pokok'] = $bill['pokok'];
+            $r['kewajiban_angsuran_bunga'] = $bill['bunga'];
+            $r['kewajiban_angsuran'] = $bill['total'];
+            $r['status_tabungan'] = $tabungan === null
+                ? 'Data tabungan tidak tersedia'
+                : ($tabungan >= $totung ? 'Saldo cukup' : 'Saldo kurang');
+            $r['status_jatuh_tempo_angsuran'] = $this->getInstallmentDueFlag(
+                $harian,
+                $r['status_tgl_jatuh_tempo'] ?? $r['tgl_jatuh_tempo'] ?? null
+            );
+            if (!$this->canViewSavings) unset($r['tabungan']);
+            unset(
+                $r['status_tgl_jatuh_tempo'],
+                $r['status_jml_pinjaman'],
+                $r['status_jml_angsuran'],
+                $r['status_suku_bunga_per_tahun'],
+                $r['status_type_kredit'],
+                $r['status_tgl_realisasi']
+            );
 
             // 🔥 Format transaksi data
             $r['tgl_trans_sekarang'] = $r['tgl_trans_sekarang'] ?? null;

@@ -2658,6 +2658,8 @@ class KreditController {
         // korwil, kode_kantor, kode_kankas, kode_ao
 
         $harian_date   = $b['harian_date'] ?? date('Y-m-d');
+        $harianTimestamp = strtotime((string)$harian_date);
+        $harian_date = $harianTimestamp !== false ? date('Y-m-d', $harianTimestamp) : date('Y-m-d');
         $closingDateInput = trim((string)($b['closing_date'] ?? ''));
         $closing_date = $closingDateInput !== '' && strtotime($closingDateInput) !== false
             ? date('Y-m-d', strtotime($closingDateInput))
@@ -2673,6 +2675,12 @@ class KreditController {
         $page   = isset($b['page']) ? (int)$b['page'] : 1;
         $limit  = isset($b['limit']) ? max(1, min((int)$b['limit'], 50000)) : 10; 
         $offset = ($page - 1) * $limit;
+        $includeTotal = !array_key_exists('include_total', $b)
+            || filter_var($b['include_total'], FILTER_VALIDATE_BOOLEAN);
+        $harianStart = $harian_date . ' 00:00:00';
+        $harianEnd = date('Y-m-d', strtotime($harian_date . ' +1 day')) . ' 00:00:00';
+        $transactionMonthStart = date('Y-m-01', strtotime($harian_date));
+        $transactionMonthEnd = date('Y-m-01', strtotime($transactionMonthStart . ' +1 month'));
 
         if (!$isAllExport && (!$bln_realisasi || (($bucket_label === null || $bucket_label === '') && !$isMigrationState))) {
             return sendResponse(400, "Parameter 'bulan_realisasi' dan 'bucket_label' wajib diisi.");
@@ -2727,36 +2735,37 @@ class KreditController {
         $dpdSql = $isAllExport ? "" : "AND n.hari_menunggak BETWEEN :dpd_min AND :dpd_max";
 
         try {
-            // 3. Hitung Total Data (Untuk Pagination)
-            $sqlCount = "
-                SELECT COUNT(*) 
-                FROM nominatif n
-                WHERE DATE(n.created) = :harian_date
-                AND n.tgl_realisasi BETWEEN :start AND :end
-                {$dpdSql}
-                {$jatuhTempoSql}
-                {$filterSql}
-            ";
+            // Hitung jumlah halaman hanya saat detail/filter pertama kali dimuat.
+            $total_records = null;
+            if ($includeTotal) {
+                $sqlCount = "
+                    SELECT COUNT(*)
+                    FROM nominatif n
+                    WHERE n.created >= :harian_start AND n.created < :harian_end
+                    AND n.tgl_realisasi BETWEEN :start AND :end
+                    {$dpdSql}
+                    {$jatuhTempoSql}
+                    {$filterSql}
+                ";
 
-            $stmtCount = $this->pdo->prepare($sqlCount);
-            $stmtCount->bindValue(':harian_date', $harian_date);
-            $stmtCount->bindValue(':start', $tgl_awal_bulan);
-            $stmtCount->bindValue(':end', $tgl_akhir_bulan);
-            if ($jatuhTempoSql !== '') {
-                $stmtCount->bindValue(':mob_due_date', $harian_date);
+                $stmtCount = $this->pdo->prepare($sqlCount);
+                $stmtCount->bindValue(':harian_start', $harianStart);
+                $stmtCount->bindValue(':harian_end', $harianEnd);
+                $stmtCount->bindValue(':start', $tgl_awal_bulan);
+                $stmtCount->bindValue(':end', $tgl_akhir_bulan);
+                if ($jatuhTempoSql !== '') {
+                    $stmtCount->bindValue(':mob_due_date', $harian_date);
+                }
+                if (!$isAllExport) {
+                    $stmtCount->bindValue(':dpd_min', $dpd_min);
+                    $stmtCount->bindValue(':dpd_max', $dpd_max);
+                }
+                foreach ($paramsBind as $key => $val) {
+                    $stmtCount->bindValue($key, $val);
+                }
+                $stmtCount->execute();
+                $total_records = (int)$stmtCount->fetchColumn();
             }
-            if (!$isAllExport) {
-                $stmtCount->bindValue(':dpd_min', $dpd_min);
-                $stmtCount->bindValue(':dpd_max', $dpd_max);
-            }
-            
-            // Bind parameter filter helper
-            foreach ($paramsBind as $key => $val) {
-                $stmtCount->bindValue($key, $val);
-            }
-            
-            $stmtCount->execute();
-            $total_records = $stmtCount->fetchColumn();
 
             // 4. Query Utama Detail
             $sql = "
@@ -2803,45 +2812,29 @@ class KreditController {
                     n.kolektibilitas,
                     n.kode_cabang,
                     DATE_FORMAT(n.tgl_realisasi, '%Y-%m') as bulan_realisasi,
-                    t.tgl_trans,
-                    COALESCE(t.total_bayar, 0) as transaksi,
-                    COALESCE(t.total_pokok, 0) as total_pokok,
-                    COALESCE(t.total_bunga, 0) as total_bunga
+                    NULL as tgl_trans,
+                    0 as transaksi,
+                    0 as total_pokok,
+                    0 as total_bunga
                 FROM nominatif n
-                
-                -- Rekening transaksi dikumpulkan per nomor agar join tidak menggandakan baris nominatif.
-                LEFT JOIN (
-                    SELECT 
-                        no_rekening,
-                        MAX(tgl_trans) as tgl_trans,
-                        SUM(COALESCE(angsuran_pokok, 0) + COALESCE(angsuran_bunga, 0)) as total_bayar,
-                        SUM(COALESCE(angsuran_pokok, 0)) as total_pokok,
-                        SUM(COALESCE(angsuran_bunga, 0)) as total_bunga
-                    FROM transaksi_kredit 
-                    WHERE MONTH(tgl_trans) = MONTH(:trans_date_1) 
-                      AND YEAR(tgl_trans) = YEAR(:trans_date_2)
-                    GROUP BY no_rekening
-                ) t ON n.no_rekening = t.no_rekening
-                
                 LEFT JOIN nominatif c ON c.no_rekening = n.no_rekening AND c.created = :closing_date
                 LEFT JOIN tabungan tb ON COALESCE(
                     NULLIF(TRIM(CAST(n.norek_tabungan AS CHAR)), ''),
                     NULLIF(TRIM(CAST(c.norek_tabungan AS CHAR)), '')
                 ) = tb.no_rekening
                 
-                WHERE DATE(n.created) = :harian_date
+                WHERE n.created >= :harian_start AND n.created < :harian_end
                 AND n.tgl_realisasi BETWEEN :start AND :end
                 {$dpdSql}
                 {$jatuhTempoSql}
                 {$filterSql}
-                ORDER BY n.{$colValue} DESC LIMIT :limit OFFSET :offset
+                ORDER BY n.{$colValue} DESC, n.no_rekening ASC LIMIT :limit OFFSET :offset
             ";
 
             $stmt = $this->pdo->prepare($sql);
             
-            $stmt->bindValue(':harian_date', $harian_date);
-            $stmt->bindValue(':trans_date_1', $harian_date); 
-            $stmt->bindValue(':trans_date_2', $harian_date); 
+            $stmt->bindValue(':harian_start', $harianStart);
+            $stmt->bindValue(':harian_end', $harianEnd);
             $stmt->bindValue(':closing_date', $closing_date);
             $stmt->bindValue(':start', $tgl_awal_bulan);
             $stmt->bindValue(':end', $tgl_akhir_bulan);
@@ -2863,6 +2856,39 @@ class KreditController {
             
             $stmt->execute();
             $data = $stmt->fetchAll(PDO::FETCH_ASSOC);
+
+            // Cari transaksi hanya untuk rekening pada halaman aktif. Agregasi
+            // satu bulan penuh sebelumnya dijalankan ulang setiap pindah halaman.
+            $trxByAccount = [];
+            $pageAccounts = array_values(array_unique(array_filter(array_map(
+                static fn($row) => trim((string)($row['no_rekening'] ?? '')),
+                $data
+            ))));
+            foreach (array_chunk($pageAccounts, 500) as $accountChunk) {
+                $placeholders = implode(',', array_fill(0, count($accountChunk), '?'));
+                $trxSql = "SELECT no_rekening,
+                                  MAX(tgl_trans) AS tgl_trans,
+                                  SUM(COALESCE(angsuran_pokok, 0) + COALESCE(angsuran_bunga, 0)) AS total_bayar,
+                                  SUM(COALESCE(angsuran_pokok, 0)) AS total_pokok,
+                                  SUM(COALESCE(angsuran_bunga, 0)) AS total_bunga
+                           FROM transaksi_kredit
+                           WHERE no_rekening IN ({$placeholders})
+                             AND tgl_trans >= ? AND tgl_trans < ?
+                           GROUP BY no_rekening";
+                $trxStmt = $this->pdo->prepare($trxSql);
+                $trxStmt->execute(array_merge($accountChunk, [$transactionMonthStart, $transactionMonthEnd]));
+                while ($trxRow = $trxStmt->fetch(PDO::FETCH_ASSOC)) {
+                    $trxByAccount[trim((string)$trxRow['no_rekening'])] = $trxRow;
+                }
+            }
+            foreach ($data as &$row) {
+                $trxRow = $trxByAccount[trim((string)($row['no_rekening'] ?? ''))] ?? [];
+                $row['tgl_trans'] = $trxRow['tgl_trans'] ?? null;
+                $row['transaksi'] = (float)($trxRow['total_bayar'] ?? 0);
+                $row['total_pokok'] = (float)($trxRow['total_pokok'] ?? 0);
+                $row['total_bunga'] = (float)($trxRow['total_bunga'] ?? 0);
+            }
+            unset($row);
 
             // 5. Data Type Casting
             foreach ($data as &$row) {
@@ -2889,14 +2915,29 @@ class KreditController {
                 $row['kewajiban_angsuran_pokok'] = $bill['pokok'];
                 $row['kewajiban_angsuran_bunga'] = $bill['bunga'];
                 $row['kewajiban_angsuran'] = $bill['total'];
-                $row['status_tabungan'] = LoanInstallmentHelper::calculateSavingsStatus(
-                    $row['__saldo_tabungan'] ?? 0,
-                    (float)$row['tunggakan_pokok'],
-                    (float)$row['tunggakan_bunga'],
-                    $bill['total'],
-                    $row['tgl_jatuh_tempo'] ?? null,
-                    $harian_date
-                );
+                $totung = (float)($row['tunggakan_pokok'] ?? 0) + (float)($row['tunggakan_bunga'] ?? 0);
+                $row['totung'] = $totung;
+                $saldoAkhirTabungan = $row['__saldo_tabungan'] ?? null;
+                $row['status_tabungan'] = $saldoAkhirTabungan === null || $saldoAkhirTabungan === ''
+                    ? 'Data tabungan tidak tersedia'
+                    : ((float)$saldoAkhirTabungan >= $totung ? 'Saldo cukup' : 'Saldo kurang');
+                $dueDate = substr(trim((string)($row['tgl_jatuh_tempo'] ?? '')), 0, 10);
+                $actualDate = substr(trim((string)$harian_date), 0, 10);
+                $dueDateValue = DateTimeImmutable::createFromFormat('!Y-m-d', $dueDate);
+                $actualDateValue = DateTimeImmutable::createFromFormat('!Y-m-d', $actualDate);
+                $mappedDueDate = null;
+                if ($dueDateValue && $dueDateValue->format('Y-m-d') === $dueDate
+                    && $actualDateValue && $actualDateValue->format('Y-m-d') === $actualDate) {
+                    $mappedDay = min((int)$dueDateValue->format('d'), (int)$actualDateValue->format('t'));
+                    $mappedDueDate = $actualDateValue->setDate(
+                        (int)$actualDateValue->format('Y'),
+                        (int)$actualDateValue->format('m'),
+                        $mappedDay
+                    )->format('Y-m-d');
+                }
+                $row['status_jatuh_tempo_angsuran'] = $mappedDueDate === null
+                    ? 'Tanggal angsuran tidak tersedia'
+                    : ($mappedDueDate <= $actualDate ? 'Sudah jatuh tempo angsuran' : 'Belum jatuh tempo angsuran');
                 if ($canViewSavings && $row['__saldo_tabungan'] !== null) {
                     $row['saldo_tabungan'] = (float)$row['__saldo_tabungan'];
                 }
@@ -2915,8 +2956,8 @@ class KreditController {
             unset($row); 
 
             return sendResponse(200, "Detail Debitur Sukses (Bucket: $bucket_label)", [
-                'total_records' => $total_records,
-                'total_pages'   => ceil($total_records / $limit),
+                'total_records' => $includeTotal ? $total_records : null,
+                'total_pages'   => $includeTotal ? (int)ceil($total_records / $limit) : null,
                 'current_page'  => $page,
                 'migration_state' => $migrationState ?: 'ALL',
                 'permissions' => [

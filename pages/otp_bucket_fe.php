@@ -399,6 +399,8 @@
   #tableDetailProg [class*="bg-red-"],
   #tableDetailProg [class*="bg-indigo-"],
   #tableDetailProg [class*="bg-slate-"] { background: var(--otp-bucket-muted-surface) !important; color: var(--otp-bucket-text) !important; }
+  :root[data-monbis-theme="dark"] #tableDetailProg .savings-status--enough { border: 1px solid #166534; background: #123327; color: #86efac !important; }
+  :root[data-monbis-theme="dark"] #tableDetailProg .savings-status--short { border: 1px solid #7f1d1d; background: #3f1d24; color: #fda4af !important; }
 
   #modalDetailProg > div:last-child {
     border: 1px solid var(--otp-bucket-border);
@@ -613,7 +615,7 @@
                 <th class="px-1 md:px-2 text-center w-[70px]">TGL JT</th>
                 <th class="px-2 md:px-3 text-right w-[110px]">PLAFON</th>
                 <th class="px-2 md:px-3 text-right w-[110px]">OS (CURR)</th>
-                <th class="px-2 md:px-3 text-right w-[90px]">TABUNGAN</th>
+                <th class="px-2 md:px-3 text-center w-[150px]">STATUS TABUNGAN</th>
                 <th class="px-2 md:px-3 text-right w-[90px]">TGK POKOK</th>
                 <th class="px-2 md:px-3 text-right w-[90px]">TGK BUNGA</th>
                 <th class="px-1 md:px-2 text-center w-[50px]">DPD PK</th>
@@ -1071,8 +1073,19 @@
                   else if(r.status_ket.includes('STAY')) badge = 'bg-amber-50 text-amber-700';
                   else if(r.status_ket.includes('MIGRASI')) badge = 'bg-red-50 text-red-700';
 
-                  let txtTabungan = fmt(r.tabungan);
-                  if (r.status_tabungan === 'Aman') txtTabungan = `<span class="font-bold">${txtTabungan}</span>`;
+                  const knownSavingsStatuses = ['Saldo cukup', 'Saldo kurang', 'Data tabungan tidak tersedia'];
+                  const savingsStatus = knownSavingsStatuses.includes(String(r.status_tabungan || ''))
+                      ? String(r.status_tabungan)
+                      : 'Data tabungan tidak tersedia';
+                  const savingsDueStatus = String(r.status_jatuh_tempo_angsuran || 'Tanggal angsuran tidak tersedia');
+        const totungRaw = Number(r.totung ?? (Number(r.tunggakan_pokok || 0) + Number(r.tunggakan_bunga || 0)));
+        const saldoAkhirRaw = r.tabungan === null || r.tabungan === undefined || r.tabungan === '' ? '' : Number(r.tabungan);
+                  const savingsStatusClass = savingsStatus === 'Saldo cukup'
+                      ? 'bg-emerald-50 text-emerald-700'
+                      : (savingsStatus === 'Saldo kurang' ? 'bg-rose-50 text-rose-700' : 'bg-slate-100 text-slate-600');
+                  const savingsStatusTone = savingsStatus === 'Saldo cukup'
+                      ? 'savings-status--enough'
+                      : (savingsStatus === 'Saldo kurang' ? 'savings-status--short' : '');
 
                   const textAlamat = r.alamat ? (r.alamat.length > 25 ? r.alamat.substring(0, 25) + '...' : r.alamat) : '-';
 
@@ -1095,7 +1108,7 @@
                         <td class="px-1 md:px-2 text-center font-medium border-r border-slate-100">${r.tgl_jatuh_tempo}</td>
                         <td class="px-2 md:px-3 text-right font-bold text-indigo-700 border-r border-slate-100">${fmt(r.jml_pinjaman)}</td>
                         <td class="px-2 md:px-3 text-right font-bold text-slate-800 border-r border-slate-100">${fmt(r.os_curr)}</td>
-                        <td class="px-2 md:px-3 text-right text-slate-600 border-r border-slate-100">${txtTabungan}</td>
+                        <td class="px-2 md:px-3 text-center border-r border-slate-100" data-totung="${totungRaw}" data-saldo-akhir="${saldoAkhirRaw}"><span class="inline-flex whitespace-nowrap rounded px-1.5 py-0.5 text-[9px] font-bold ${savingsStatusClass} ${savingsStatusTone}">${savingsStatus}</span><small class="block mt-0.5 text-[8px] leading-tight text-slate-500">${savingsDueStatus}</small></td>
                         <td class="px-2 md:px-3 text-right text-slate-600 border-r border-slate-100">${fmt(r.tunggakan_pokok)}</td>
                         <td class="px-2 md:px-3 text-right text-slate-600 border-r border-slate-100">${fmt(r.tunggakan_bunga)}</td>
                         <td class="px-1 md:px-2 text-center text-slate-600 border-r border-slate-100">${r.dpd_pokok || 0}</td>
@@ -1145,7 +1158,7 @@
             <tr>
               <th>No Rekening</th><th>Nama Nasabah</th><th>Kolektibilitas</th><th>Alamat</th><th>No HP</th>
               <th>Kankas</th><th>Nama AO</th><th>Tgl Realisasi</th><th>Tgl Jatuh Tempo</th>
-              <th>Plafon</th><th>OS (Baki Debet Curr)</th><th>Tabungan</th>
+              <th>Plafon</th><th>OS (Baki Debet Curr)</th><th>Tot Tunggakan</th><th>Status Tabungan</th><th>Status Jatuh Tempo Angsuran</th>
               <th>Tgl Byr Lalu</th><th>Total Byr Lalu</th>
               <th>Tgl Byr Sekarang</th><th>Total Byr Sekarang</th>
               <th>Tunggakan Pokok</th><th>Tunggakan Bunga</th>
@@ -1165,7 +1178,9 @@
                 <td>${r.tgl_jatuh_tempo || ''}</td>
                 <td>${r.jml_pinjaman || 0}</td>
                 <td>${r.os_curr}</td>
-                <td>${r.tabungan}</td>
+                <td>${r.totung ?? (Number(r.tunggakan_pokok || 0) + Number(r.tunggakan_bunga || 0))}</td>
+                <td>${r.status_tabungan || 'Data tabungan tidak tersedia'}</td>
+                <td>${r.status_jatuh_tempo_angsuran || 'Tanggal angsuran tidak tersedia'}</td>
                 <td>${r.tgl_trans_lalu || ''}</td>
                 <td>${r.total_bayar_lalu || 0}</td>
                 <td>${r.tgl_trans_sekarang || ''}</td>

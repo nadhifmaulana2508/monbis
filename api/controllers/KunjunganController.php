@@ -799,7 +799,9 @@ class KunjunganController
                     'kolek_update'           => $harRow['kolek_update'],
 
                     // saldo tabungan hasil join
-                    'saldo_tabungan'         => (int)round((float)($harRow['saldo_tab_akhir'] ?? 0)),
+                    'saldo_tabungan'         => ($harRow['saldo_tab_akhir'] === null || $harRow['saldo_tab_akhir'] === '')
+                        ? null
+                        : (int)round((float)$harRow['saldo_tab_akhir']),
 
                     // snapshot handle
                     'bucket'                 => $h['bucket_m1'] ?? null,
@@ -841,7 +843,7 @@ class KunjunganController
                     'kolek_update'           => 'Lunas',
 
                     // saldo tabungan default 0 bila tidak ada row harian
-                    'saldo_tabungan'         => 0,
+                    'saldo_tabungan'         => null,
 
                     'bucket'                 => $h['bucket_m1'] ?? null,
                     'baki_debet'             => (int)round((float)($h['baki_debet_m1'] ?? 0)),
@@ -1018,7 +1020,9 @@ private function composeDetailRowsForHandlesNoCkpn(string $clo, string $har, arr
                 'kolek_update'           => $harRow['kolek_update'],
 
                 // saldo tabungan hasil join
-                'saldo_tabungan'         => (int)round((float)($harRow['saldo_tab_akhir'] ?? 0)),
+                'saldo_tabungan'         => ($harRow['saldo_tab_akhir'] === null || $harRow['saldo_tab_akhir'] === '')
+                    ? null
+                    : (int)round((float)$harRow['saldo_tab_akhir']),
 
                 // snapshot handle
                 'bucket'                 => $h['bucket_m1'] ?? null,
@@ -1060,7 +1064,7 @@ private function composeDetailRowsForHandlesNoCkpn(string $clo, string $har, arr
                 'totung'                 => 0,
                 'kolek_update'           => 'Lunas',
 
-                'saldo_tabungan'         => 0,
+                'saldo_tabungan'         => null,
 
                 'bucket'                 => $h['bucket_m1'] ?? null,
                 'baki_debet'             => (int)round((float)($h['baki_debet_m1'] ?? 0)),

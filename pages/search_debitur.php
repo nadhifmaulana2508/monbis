@@ -617,6 +617,9 @@ mb_render_report_page([
   let SD_currentPage = 1;
   const SD_limit = 25;
   let SD_totalPage = 1;
+  const SD_pageCache = new Map();
+  let SD_pageCacheFilterKey = '';
+  const SD_PAGE_CACHE_TTL = 60000;
   
   let tsKankas, tsAOFilter, tsKecamatan, tsKelurahan, tsModalAO, tsKolek;
   let isUpdatingDependent = false; 
@@ -712,7 +715,7 @@ mb_render_report_page([
       close?.addEventListener('click', () => setOpen(false, true));
       apply?.addEventListener('click', () => {
           clearTimeout(searchTimeout);
-          fetchDataSD(1);
+          fetchDataSD(1, true);
           setOpen(false, true);
       });
       document.addEventListener('click', event => {
@@ -840,7 +843,7 @@ mb_render_report_page([
           if (open) searchInput.focus();
           else {
               searchInput.value = '';
-              fetchDataSD(1);
+              fetchDataSD(1, true);
               searchToggle.focus();
           }
       };
@@ -901,14 +904,14 @@ mb_render_report_page([
       
       attachAutoSearchEvents();
       SD_syncNominalBasisUI();
-      fetchDataSD(1);
+      fetchDataSD(1, true);
       void loadFiltersKankasKecKel(optKantor.value);
   });
 
   function triggerAutoSearch() {
       if(isUpdatingDependent) return;
       clearTimeout(searchTimeout);
-      searchTimeout = setTimeout(() => { fetchDataSD(1); }, 400); 
+      searchTimeout = setTimeout(() => { fetchDataSD(1, true); }, 400);
   }
 
   function attachAutoSearchEvents() {
@@ -1107,17 +1110,11 @@ mb_render_report_page([
       } catch(e) {}
   }
 
-  async function fetchDataSD(pageTarget) {
+  async function fetchDataSD(pageTarget, forceRefresh = false) {
       SD_currentPage = pageTarget;
       SD_canViewSavings = false;
       document.getElementById('SD_root')?.classList.add('sd-hide-savings');
       document.querySelectorAll('#SD_totalRow .sd-savings-sensitive, #SD_tbody .sd-savings-sensitive').forEach(cell => cell.replaceChildren());
-
-      // Jangan biarkan request lama menumpuk saat user mengetik atau mengganti
-      // filter dengan cepat. Request terakhir saja yang boleh mengisi tabel.
-      SD_requestController?.abort();
-      const requestController = new AbortController();
-      SD_requestController = requestController;
 
       const user = (window.getUser && window.getUser()) || JSON.parse(localStorage.getItem('app_user')) || {};
       const uKodeLogin = String(user?.kode || user?.kode_kantor || '000').padStart(3,'0');
@@ -1135,17 +1132,42 @@ mb_render_report_page([
           ...SD_getAoFilterPayload(),
           jt_week: document.getElementById('SD_optMingguTagih').value,
           kode_group1: tsKankas.getValue(), kecamatan: tsKecamatan.getValue(), kelurahan: tsKelurahan.getValue(),
-          page: SD_currentPage, limit: SD_limit, include_hidden_details: false
+          page: pageTarget, limit: SD_limit, include_hidden_details: false,
+          include_summary: pageTarget === 1
       };
+
+      const filterPayload = { ...payload };
+      delete filterPayload.page;
+      delete filterPayload.include_summary;
+      const filterKey = JSON.stringify(filterPayload);
+      if (filterKey !== SD_pageCacheFilterKey || forceRefresh) {
+          SD_pageCache.clear();
+          SD_pageCacheFilterKey = filterKey;
+      }
+
+      // Hentikan request sebelumnya sebelum mengambil halaman dari cache juga.
+      SD_requestController?.abort();
+      SD_requestController = null;
+
+      const cachedPage = SD_pageCache.get(pageTarget);
+      if (cachedPage && Date.now() - cachedPage.savedAt < SD_PAGE_CACHE_TTL) {
+          SD_applyPageDataSD(cachedPage.data);
+          return;
+      }
+      if (cachedPage) SD_pageCache.delete(pageTarget);
+
+      // Request terakhir saja yang boleh mengisi tabel.
+      const requestController = new AbortController();
+      SD_requestController = requestController;
 
       try {
           const res = await fetch('./api/flow_par/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload), signal: requestController.signal });
           const json = await res.json();
+          if (SD_requestController !== requestController) return;
           if (json.status === 200 && json.data) {
-              SD_canViewSavings = json.data.permissions?.can_view_savings === true || Number(json.data.permissions?.can_view_savings) === 1;
-              document.getElementById('SD_root')?.classList.toggle('sd-hide-savings', !SD_canViewSavings);
-              renderTableSD(json.data.data); renderTotalRowSD(json.data.summary, json.data.data); SD_syncNominalBasisUI();
-              updateSummarySD(json.data.summary); updatePaginationSD(json.data.pagination);
+              SD_pageCache.set(pageTarget, { data: json.data, savedAt: Date.now() });
+              while (SD_pageCache.size > 10) SD_pageCache.delete(SD_pageCache.keys().next().value);
+              SD_applyPageDataSD(json.data);
           } else { throw new Error(json.message); }
       } catch(e) {
           if (e.name === 'AbortError') return;
@@ -1155,6 +1177,16 @@ mb_render_report_page([
               SD_requestController = null;
           }
       }
+  }
+
+  function SD_applyPageDataSD(data) {
+      SD_canViewSavings = data.permissions?.can_view_savings === true || Number(data.permissions?.can_view_savings) === 1;
+      document.getElementById('SD_root')?.classList.toggle('sd-hide-savings', !SD_canViewSavings);
+      renderTableSD(data.data || []);
+      renderTotalRowSD(data.summary || {}, data.data || []);
+      SD_syncNominalBasisUI();
+      if (data.summary) updateSummarySD(data.summary);
+      updatePaginationSD(data.pagination || {});
   }
 
   function SD_getAoFilterPayload() {
@@ -1247,24 +1279,25 @@ mb_render_report_page([
       const dueDay = SD_getDayOfMonth(dueDate);
       const harianDay = SD_getDayOfMonth(actualDate);
       if (dueDay === null || harianDay === null) {
-          return { dueReached: false, label: 'Tanggal JT atau harian tidak terbaca: saldo dibandingkan dengan total tunggakan + kewajiban angsuran.' };
+          return { dueReached: false, label: 'Tanggal angsuran tidak tersedia' };
       }
-      const hasIsoDates = /^\d{4}-\d{2}-\d{2}$/.test(dueDate) && /^\d{4}-\d{2}-\d{2}$/.test(actualDate);
-      const dueReached = hasIsoDates
-          ? dueDate.slice(0, 7) < actualDate.slice(0, 7) || (dueDate.slice(0, 7) === actualDate.slice(0, 7) && dueDay <= harianDay)
-          : dueDay <= harianDay;
+      const hasIsoActual = /^\d{4}-\d{2}-\d{2}$/.test(actualDate);
+      let mappedDueDate = '';
+      if (hasIsoActual) {
+          const [year, month] = actualDate.split('-').map(Number);
+          const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+          const mappedDay = Math.min(dueDay, lastDay);
+          mappedDueDate = `${year}-${String(month).padStart(2, '0')}-${String(mappedDay).padStart(2, '0')}`;
+      }
+      const dueReached = mappedDueDate ? mappedDueDate <= actualDate : dueDay <= harianDay;
       return {
           dueReached,
-          label: dueReached
-              ? 'JT sudah tiba: saldo dibandingkan dengan total tunggakan.'
-              : 'JT belum tiba: saldo dibandingkan dengan total tunggakan + kewajiban angsuran.'
+          label: dueReached ? 'Sudah jatuh tempo angsuran' : 'Belum jatuh tempo angsuran'
       };
   }
 
   function SD_getSavingsNeed(debitur, jatuhTempoSudahTiba) {
-      const totalTunggakan = Number(debitur.totung) || 0;
-      const kewajibanAngsuran = Number(debitur.kewajiban_angsuran) || 0;
-      return totalTunggakan + (jatuhTempoSudahTiba ? 0 : kewajibanAngsuran);
+      return Number(debitur.tunggakan_pokok || 0) + Number(debitur.tunggakan_bunga || 0);
   }
 
   function SD_getDueStatusLabel(value) {
@@ -1300,14 +1333,16 @@ mb_render_report_page([
           return;
       }
       tbody.innerHTML = list.map(d => {
-        const saldoTabungan = Number(d.saldo_tabungan) || 0;
+        const hasSaldoTabungan = SD_canViewSavings && d.saldo_tabungan !== null && d.saldo_tabungan !== undefined && d.saldo_tabungan !== '';
+        const saldoTabungan = hasSaldoTabungan ? Number(d.saldo_tabungan) : null;
         const nominalBasis = document.getElementById('SD_nominal_field')?.value === 'saldo_bank' ? 'saldo_bank' : 'baki_debet';
         const currentNominal = Number(nominalBasis === 'saldo_bank' ? d.saldo_bank_actual : d.baki_debet) || 0;
         const aturanSaldo = SD_getSavingsRule(d);
         const kebutuhanSaldo = SD_getSavingsNeed(d, aturanSaldo.dueReached);
-        const saldoCukup = saldoTabungan >= kebutuhanSaldo;
-        const saldoStatus = saldoCukup ? 'Saldo cukup' : 'Saldo kurang';
-        const saldoStatusClass = saldoCukup ? 'is-sufficient' : 'is-insufficient';
+        const saldoCukup = saldoTabungan !== null && Number.isFinite(saldoTabungan) && saldoTabungan >= kebutuhanSaldo;
+        const saldoStatus = saldoTabungan === null ? 'Saldo tidak tersedia' : saldoCukup ? 'Saldo cukup' : 'Saldo kurang';
+        const saldoStatusClass = saldoCukup ? 'is-sufficient' : saldoTabungan === null ? '' : 'is-insufficient';
+        const dueStatus = aturanSaldo.dueReached ? 'Sudah jatuh tempo angsuran' : 'Belum jatuh tempo angsuran';
         let badgeClass = "bg-slate-100 text-slate-600 border-slate-200";
         if(d.status_bayar_berjalan === 'OTP (Sesuai JT)') badgeClass = "bg-emerald-100 text-emerald-700 border-emerald-200";
         else if(d.status_bayar_berjalan === 'Lunas' || d.status_bayar_berjalan === 'Recovery NPL') badgeClass = "bg-blue-100 text-blue-700 border-blue-200";
@@ -1355,7 +1390,7 @@ mb_render_report_page([
           <td class="sd-temporary-hidden px-3 py-2 border-r text-right text-indigo-700 bg-indigo-50/20">${nf.format(d.kewajiban_angsuran_bunga||0)}</td>
           <td class="sd-temporary-hidden px-3 py-2 border-r text-center text-slate-600 font-mono text-[9px] bg-indigo-50/20 truncate" title="${d.va_mandiri||''}">${d.va_mandiri||'-'}</td>
           <td class="sd-temporary-hidden px-3 py-2 border-r text-center text-slate-600 font-mono text-[9px] bg-indigo-50/20 truncate" title="${d.va_permata||''}">${d.va_permata||'-'}</td>
-          <td class="sd-savings-sensitive px-3 py-2 border-r text-center">${SD_canViewSavings ? `<span class="sd-balance-status ${saldoStatusClass}">${saldoStatus}</span>` : ''}</td>
+          <td class="sd-savings-sensitive px-3 py-2 border-r text-center" data-totung="${SD_canViewSavings ? kebutuhanSaldo : ''}" data-saldo-akhir="${hasSaldoTabungan ? saldoTabungan : ''}">${SD_canViewSavings ? `<span class="sd-balance-status ${saldoStatusClass}">${saldoStatus}</span><small class="sd-cell-detail">${dueStatus}</small>` : ''}</td>
           
           <td class="sd-compact-cell px-3 py-2 border-r text-right text-slate-700 bg-slate-50/50"><strong>P ${nf.format(d.pokok_lalu||0)} · B ${nf.format(d.bunga_lalu||0)}</strong><small class="sd-cell-detail">Tgl: ${d.tgl_trans_lalu||'-'}</small></td>
           <td class="sd-compact-cell px-3 py-2 border-r text-right text-blue-700 bg-blue-50/20" title="Tgl transaksi: ${d.tgl_trans_sekarang||'-'}"><strong>P: ${nf.format(d.pokok_sekarang||0)}</strong><small class="sd-cell-detail">B: ${nf.format(d.bunga_sekarang||0)}</small><small class="sd-cell-detail">Tgl: ${d.tgl_trans_sekarang||'-'}</small></td>
@@ -1381,8 +1416,11 @@ mb_render_report_page([
       if (bd) bd.innerText = nf.format(s.bd_act || 0);
   }
   function updatePaginationSD(p) {
-      SD_totalPage = p.total_page || 1; SD_currentPage = p.current_page || 1;
-      document.getElementById('SD_pageInfo').innerText = `Total: ${nf.format(p.total_data || 0)} Debitur`;
+      if (p.total_page !== null && p.total_page !== undefined) SD_totalPage = Number(p.total_page) || 1;
+      if (p.current_page !== null && p.current_page !== undefined) SD_currentPage = Number(p.current_page) || 1;
+      if (p.total_data !== null && p.total_data !== undefined) {
+          document.getElementById('SD_pageInfo').innerText = `Total: ${nf.format(p.total_data || 0)} Debitur`;
+      }
       document.getElementById('SD_pageCurrent').innerText = `Hal ${SD_currentPage} / ${SD_totalPage}`;
       document.getElementById('SD_btnPrev').disabled = (SD_currentPage <= 1);
       document.getElementById('SD_btnNext').disabled = (SD_currentPage >= SD_totalPage);
@@ -1411,8 +1449,15 @@ mb_render_report_page([
           const res = await fetch('./api/flow_par/', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
           const json = await res.json();
           if (json.status === 200 && json.data?.data) {
-              let table = `<table border="1"><thead><tr><th>KANTOR</th><th>REKENING</th><th>NAMA</th><th>ALAMAT</th><th>KANKAS</th><th>AO KREDIT</th><th>KECAMATAN</th><th>KELURAHAN</th><th>PRODUK</th><th>JATUH TEMPO</th><th>KOLEK AWAL</th><th>KOLEK</th><th>DPD</th><th>HMP</th><th>HMB</th><th>PLAFON</th><th>NILAI CKPN</th><th>BAKI DEBET M-1</th><th>BAKI DEBET</th><th>SALDO BANK</th><th>T. POKOK</th><th>T. BUNGA</th><th>TOTUNG</th><th>VA MANDIRI</th><th>VA PERMATA</th><th>TGL TRX LALU</th><th>POKOK LALU</th><th>BUNGA LALU</th><th>TGL TRX SKRG</th><th>BAYAR SKRG</th><th>STATUS BAYAR</th><th>PIPELINE</th><th>KODE TINDAKAN</th><th>PLAN AO REMEDIAL</th><th>NOM PTP</th><th>TGL PTP</th><th>STATUS BUCKET</th><th>KETERANGAN</th></tr></thead><tbody>`;
-              json.data.data.forEach(d => { table += `<tr><td>${d.kode_cabang||''}</td><td style="mso-number-format:'\\@'">${d.no_rekening||''}</td><td>${d.nama_nasabah||''}</td><td>${d.alamat||''}</td><td>${d.nama_kankas||''}</td><td>${d.nama_ao||''}</td><td>${d.deskripsi_kode_kecamatan||''}</td><td>${d.deskripsi_kode_kelurahan||''}</td><td>${d.kode_produk||''}</td><td>${d.tgl_jatuh_tempo||''}</td><td>${d.kolek_lalu||''}</td><td>${d.kolek||''}</td><td>${d.dpd||'0'}</td><td>${d.hmp||'0'}</td><td>${d.hmb||'0'}</td><td>${d.plafon||'0'}</td><td>${d.nilai_ckpn||'0'}</td><td>${d.baki_debet_m1||'0'}</td><td>${d.baki_debet||'0'}</td><td>${d.saldo_bank_actual||'0'}</td><td>${d.tunggakan_pokok||'0'}</td><td>${d.tunggakan_bunga||'0'}</td><td>${d.totung||'0'}</td><td>${d.va_mandiri||''}</td><td>${d.va_permata||''}</td><td>${d.tgl_trans_lalu||''}</td><td>${d.pokok_lalu||'0'}</td><td>${d.bunga_lalu||'0'}</td><td>${d.tgl_trans_sekarang||''}</td><td>${d.total_bayar_sekarang||'0'}</td><td>${d.status_bayar_berjalan||'-'}</td><td>${d.pipeline||'-'}</td><td>${d.kode_tindakan||'-'}</td><td>${d.plan_ao_remedial||'-'}</td><td>${d.nom_ptp||'0'}</td><td>${d.komitmen_tgl_ptp||'-'}</td><td>${d.status_bucket||'-'}</td><td>${d.keterangan_komitmen||'-'}</td></tr>`; });
+              let table = `<table border="1"><thead><tr><th>KANTOR</th><th>REKENING</th><th>NAMA</th><th>ALAMAT</th><th>KANKAS</th><th>AO KREDIT</th><th>KECAMATAN</th><th>KELURAHAN</th><th>PRODUK</th><th>JATUH TEMPO</th><th>KOLEK AWAL</th><th>KOLEK</th><th>DPD</th><th>HMP</th><th>HMB</th><th>PLAFON</th><th>NILAI CKPN</th><th>BAKI DEBET M-1</th><th>BAKI DEBET</th><th>SALDO BANK</th><th>T. POKOK</th><th>T. BUNGA</th><th>TOTUNG</th><th>STATUS SALDO TABUNGAN</th><th>STATUS JATUH TEMPO ANGSURAN</th><th>VA MANDIRI</th><th>VA PERMATA</th><th>TGL TRX LALU</th><th>POKOK LALU</th><th>BUNGA LALU</th><th>TGL TRX SKRG</th><th>BAYAR SKRG</th><th>STATUS BAYAR</th><th>PIPELINE</th><th>KODE TINDAKAN</th><th>PLAN AO REMEDIAL</th><th>NOM PTP</th><th>TGL PTP</th><th>STATUS BUCKET</th><th>KETERANGAN</th></tr></thead><tbody>`;
+              json.data.data.forEach(d => {
+                const savingsRule = SD_getSavingsRule(d);
+                const totung = SD_getSavingsNeed(d, savingsRule.dueReached);
+                const hasSavingsBalance = SD_canViewSavings && d.saldo_tabungan !== null && d.saldo_tabungan !== undefined && d.saldo_tabungan !== '';
+                const saldoTabungan = hasSavingsBalance ? Number(d.saldo_tabungan) : null;
+                const statusTabungan = saldoTabungan === null || !Number.isFinite(saldoTabungan) ? 'Saldo tidak tersedia' : saldoTabungan >= totung ? 'Saldo cukup' : 'Saldo kurang';
+                table += `<tr><td>${d.kode_cabang||''}</td><td style="mso-number-format:'\\@'">${d.no_rekening||''}</td><td>${d.nama_nasabah||''}</td><td>${d.alamat||''}</td><td>${d.nama_kankas||''}</td><td>${d.nama_ao||''}</td><td>${d.deskripsi_kode_kecamatan||''}</td><td>${d.deskripsi_kode_kelurahan||''}</td><td>${d.kode_produk||''}</td><td>${d.tgl_jatuh_tempo||''}</td><td>${d.kolek_lalu||''}</td><td>${d.kolek||''}</td><td>${d.dpd||'0'}</td><td>${d.hmp||'0'}</td><td>${d.hmb||'0'}</td><td>${d.plafon||'0'}</td><td>${d.nilai_ckpn||'0'}</td><td>${d.baki_debet_m1||'0'}</td><td>${d.baki_debet||'0'}</td><td>${d.saldo_bank_actual||'0'}</td><td>${d.tunggakan_pokok||'0'}</td><td>${d.tunggakan_bunga||'0'}</td><td>${totung}</td><td>${statusTabungan}</td><td>${savingsRule.label}</td><td>${d.va_mandiri||''}</td><td>${d.va_permata||''}</td><td>${d.tgl_trans_lalu||''}</td><td>${d.pokok_lalu||'0'}</td><td>${d.bunga_lalu||'0'}</td><td>${d.tgl_trans_sekarang||''}</td><td>${d.total_bayar_sekarang||'0'}</td><td>${d.status_bayar_berjalan||'-'}</td><td>${d.pipeline||'-'}</td><td>${d.kode_tindakan||'-'}</td><td>${d.plan_ao_remedial||'-'}</td><td>${d.nom_ptp||'0'}</td><td>${d.komitmen_tgl_ptp||'-'}</td><td>${d.status_bucket||'-'}</td><td>${d.keterangan_komitmen||'-'}</td></tr>`;
+              });
               table += `</tbody></table>`;
               const blob = new Blob([table], { type: 'application/vnd.ms-excel' });
               const a = document.createElement('a'); a.href = URL.createObjectURL(blob);

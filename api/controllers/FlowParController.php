@@ -648,6 +648,10 @@ class FlowParController {
         // Detail VA hanya dipakai ekspor; kewajiban angsuran ditampilkan di tabel utama.
         $includeHiddenDetails = !array_key_exists('include_hidden_details', $input)
             || filter_var($input['include_hidden_details'], FILTER_VALIDATE_BOOLEAN);
+        // Summary dihitung di halaman pertama. Navigasi halaman berikutnya tidak
+        // perlu mengulang hitung total dan saldo seluruh hasil filter.
+        $includeSummary = !array_key_exists('include_summary', $input)
+            || filter_var($input['include_summary'], FILTER_VALIDATE_BOOLEAN);
         
         $h_input = $input['harian_date'] ?? '';
         $c_input = $input['closing_date'] ?? '';
@@ -865,7 +869,7 @@ class FlowParController {
                 CASE WHEN n.no_rekening IS NULL THEN 0 ELSE 1 END AS has_harian,
                 CASE WHEN c.no_rekening IS NULL THEN 0 ELSE 1 END AS has_closing
             ";
-            $windowSummaryColumns = $useWindowSummary ? ",
+            $windowSummaryColumns = ($includeSummary && $useWindowSummary) ? ",
                             COUNT(*) OVER() AS __total_data,
                             SUM(COALESCE(n.{$nominalColumn}, 0)) OVER() AS __sum_bd" : "";
 
@@ -873,7 +877,7 @@ class FlowParController {
                 ? 'LEFT JOIN tabungan tb ON base.norek_tabungan = tb.no_rekening'
                 : '';
             $savingsSelect = $canViewSavings
-                ? 'COALESCE(tb.saldo_akhir, 0) AS saldo_tabungan'
+                ? 'tb.saldo_akhir AS saldo_tabungan'
                 : 'NULL AS saldo_tabungan';
             $latestProductCode = "CASE WHEN '$harian_date' >= '2026-06-01'
                 THEN COALESCE(NULLIF(TRIM(CAST(product_source.kode_baru AS CHAR)), ''), CAST(base.kode_produk AS CHAR))
@@ -1115,7 +1119,10 @@ class FlowParController {
 
             // Metadata window dihasilkan bersamaan dengan query halaman. Fallback
             // tetap tersedia untuk halaman kosong agar total pagination tetap benar.
-            if (!empty($data) && array_key_exists('__total_data', $data[0])) {
+            if (!$includeSummary) {
+                $totalData = null;
+                $summary = null;
+            } elseif (!empty($data) && array_key_exists('__total_data', $data[0])) {
                 $totalData = (int)($data[0]['__total_data'] ?? 0);
                 $summary = ['sum_bd' => $data[0]['__sum_bd'] ?? 0];
                 foreach ($data as &$row) {
@@ -1130,17 +1137,17 @@ class FlowParController {
                 $summary = $stmtSum->fetch(PDO::FETCH_ASSOC) ?: ['total_data' => 0, 'sum_bd' => 0];
                 $totalData = (int)($summary['total_data'] ?? 0);
             }
-            $totalPages = ceil($totalData / $limit);
+            $totalPages = $includeSummary ? (int)ceil($totalData / $limit) : null;
 
             sendResponse(200, "Sukses", [
                 'permissions' => ['can_view_savings' => $canViewSavings],
-                'summary' => [
+                'summary' => $includeSummary ? [
                     'noa' => $totalData,
                     'bd_act' => $summary['sum_bd'] ?? 0,
                     'nominal_basis' => $nominalColumn,
-                ],
+                ] : null,
                 'pagination' => [
-                    'total_data'   => $totalData,
+                    'total_data'   => $includeSummary ? $totalData : null,
                     'total_page'   => $totalPages,
                     'current_page' => $page,
                     'limit'        => $limit

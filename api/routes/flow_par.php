@@ -87,17 +87,8 @@ switch ($method) {
                 sendResponse(403, 'Ekspor Search Debitur sementara dinonaktifkan.');
                 exit;
             }
-            require_once __DIR__ . '/../helpers/rbac.php';
-            $canViewSavings = false;
-            try {
-                $rbacUser = rbacFindUserByEmployeeId($pdo, (string)($user['employee_id'] ?? ''));
-                $effective = $rbacUser ? rbacEffectivePermissions($pdo, $rbacUser) : null;
-                $searchAccess = $effective['permissions']['page:search_debitur'] ?? [];
-                $canViewSavings = !empty($searchAccess['can_view']) && !empty($searchAccess['can_view_savings']);
-            } catch (Throwable $e) {
-                error_log('Search Debitur savings permission lookup failed.');
-            }
-            $controller->searchDebiturKredit($input, $canViewSavings);
+            // Status tabungan sementara ditampilkan untuk seluruh pengguna Search Debitur.
+            $controller->searchDebiturKredit($input, true);
         } else {
             sendResponse(400, "Type tidak dikenali. Gunakan 'Flow Par', 'KL Baru', atau 'Last Created Nominatif'");
         }

@@ -75,7 +75,7 @@
             <th class="px-3 py-2 th text-right col-num"   data-sort="hari_menunggak_pokok">HMP</th> <!-- hmp -->
             <th class="px-3 py-2 th text-right col-num"   data-sort="hari_menunggak_bunga">HMB</th> <!-- hmb -->
             <th class="px-3 py-2 th text-right col-amt"   data-sort="totung">TOTUNG</th> <!-- totung -->
-            <th class="px-3 py-2 th text-right col-amt"   data-sort="saldo_tabungan">SALDO TAB</th> <!-- saldo_tabungan -->
+            <th class="px-3 py-2 th text-center col-amt">STATUS TABUNGAN</th>
 
             <th class="px-3 py-2 th text-right col-amt"   data-sort="saldo_bank">OSC (Bank)</th>
             <th class="px-3 py-2 th text-right col-amt"   data-sort="baki_debet_update">BD (ACT)</th>
@@ -489,7 +489,6 @@
     const tAB  = sum('angsuran_bunga');
     // ADDED totals
     const tTOTUNG = sum('totung');
-    const tSALDO_TAB = sum('saldo_tabungan');
 
     bodyTotal.innerHTML=`
       <tr class="sticky-total font-semibold">
@@ -506,7 +505,7 @@
         <td class="px-3 py-2 text-right col-num"></td> <!-- HMP total not shown -->
         <td class="px-3 py-2 text-right col-num"></td> <!-- HMB total not shown -->
         <td class="px-3 py-2 text-right col-amt">${rp(tTOTUNG)}</td> <!-- TOTUNG total -->
-        <td class="px-3 py-2 text-right col-amt">${rp(tSALDO_TAB)}</td> <!-- SALDO TAB total -->
+        <td class="px-3 py-2 text-center col-amt">-</td>
 
         <td class="px-3 py-2 text-right col-amt">${rp(tOSC)}</td>
         <td class="px-3 py-2 text-right col-amt">${rp(totalBD)}</td>
@@ -533,8 +532,18 @@
       // ADDED individual fields
       const hmp=(d.hari_menunggak_pokok===0||d.hari_menunggak_pokok)?d.hari_menunggak_pokok:'-';
       const hmb=(d.hari_menunggak_bunga===0||d.hari_menunggak_bunga)?d.hari_menunggak_bunga:'-';
-      const totungVal=Number(d.totung||0);
-      const saldoTabVal=Number(d.saldo_tabungan||0);
+      const totungVal=Number(d.tunggakan_pokok||0)+Number(d.tunggakan_bunga||0);
+      const saldoTabVal=d.saldo_tabungan===null||d.saldo_tabungan===undefined||d.saldo_tabungan===''?null:Number(d.saldo_tabungan);
+      const dueDay=Number(String(d.tgl_jatuh_tempo||'').slice(8,10));
+      const actualDate=String(BASE.harian_date||'').slice(0,10);
+      const actualParts=actualDate.split('-').map(Number);
+      let mappedDue='';
+      if(dueDay>=1&&dueDay<=31&&actualParts.length===3&&actualParts.every(Number.isFinite)){
+        const lastDay=new Date(Date.UTC(actualParts[0],actualParts[1],0)).getUTCDate();
+        mappedDue=`${actualParts[0]}-${String(actualParts[1]).padStart(2,'0')}-${String(Math.min(dueDay,lastDay)).padStart(2,'0')}`;
+      }
+      const savingsStatus=saldoTabVal===null?'Data tabungan tidak tersedia':saldoTabVal>=totungVal?'Saldo cukup':'Saldo kurang';
+      const savingsDueStatus=mappedDue?(mappedDue<=actualDate?'Sudah jatuh tempo angsuran':'Belum jatuh tempo angsuran'):'Tanggal angsuran tidak tersedia';
 
       const osc=Number(d.saldo_bank||0);
       const bd=Number(d.baki_debet_update||0);
@@ -563,7 +572,7 @@
           <td class="px-3 py-2 text-right col-num">${hmp}</td>
           <td class="px-3 py-2 text-right col-num">${hmb}</td>
           <td class="px-3 py-2 text-right col-amt">${totungVal?rp(totungVal):'-'}</td>
-          <td class="px-3 py-2 text-right col-amt">${saldoTabVal?rp(saldoTabVal):'-'}</td>
+          <td class="px-3 py-2 text-center col-amt" data-totung="${totungVal}" data-saldo-akhir="${saldoTabVal===null?'':saldoTabVal}"><strong>${savingsStatus}</strong><small class="block text-[9px] text-slate-500">${savingsDueStatus}</small></td>
 
           <td class="px-3 py-2 text-right col-amt">${rp(osc)}</td>
           <td class="px-3 py-2 text-right col-amt">${rp(bd)}</td>

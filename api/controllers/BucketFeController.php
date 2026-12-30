@@ -106,12 +106,12 @@ class BucketFeController {
         $dueDate = substr(trim((string)$dueDate), 0, 10);
         $actualDate = substr(trim((string)$actualDate), 0, 10);
         $dueDay = $this->dayOfMonth($dueDate);
-        $actualDay = $this->dayOfMonth($actualDate);
-        if ($dueDay === null || $actualDay === null) return false;
+        if ($dueDay === null || !preg_match('/^\d{4}-\d{2}-\d{2}$/', $actualDate)) return false;
 
-        $hasIsoDates = preg_match('/^\d{4}-\d{2}-\d{2}$/', $dueDate)
-            && preg_match('/^\d{4}-\d{2}-\d{2}$/', $actualDate);
-        return $hasIsoDates ? $dueDate <= $actualDate : $dueDay <= $actualDay;
+        $actual = DateTimeImmutable::createFromFormat('!Y-m-d', $actualDate);
+        if (!$actual) return false;
+        $mappedDueDay = min($dueDay, (int)$actual->format('t'));
+        return $mappedDueDay <= (int)$actual->format('d');
     }
 
     private function normalizeNominalField($field) {
@@ -400,7 +400,7 @@ class BucketFeController {
         $cols = "t2.no_rekening, t2.nama_nasabah, t2.alamat, t2.hp as no_hp, 
                  COALESCE(k.deskripsi_group1, t2.kode_group1) as kankas, 
                  COALESCE(ao_group.nama_ao, ao_id.nama_ao, ao_group_global.nama_ao, ao_id_global.nama_ao, '-') as nama_ao,
-                 COALESCE(tb.saldo_akhir, 0) as tabungan,
+                 tb.saldo_akhir as tabungan,
                   COALESCE(t2.{$nominalField}, 0) AS baki_debet, t2.hari_menunggak, t2.kode_produk, 
                   t2.kolektibilitas, t2.tunggakan_pokok, t2.tunggakan_bunga, t2.tgl_jatuh_tempo,
                   t2.jml_pinjaman, t2.jml_angsuran, t2.suku_bunga_per_tahun, t2.type_kredit, t2.tgl_realisasi,
@@ -543,7 +543,9 @@ class BucketFeController {
             $r['tunggakan_pokok'] = (float)($r['tunggakan_pokok'] ?? 0);
             $r['tunggakan_bunga'] = (float)($r['tunggakan_bunga'] ?? 0);
             $r['totung'] = $r['tunggakan_pokok'] + $r['tunggakan_bunga'];
-            $r['tabungan'] = (float)($r['tabungan'] ?? 0);
+            $hasSavingsBalance = $r['tabungan'] !== null && $r['tabungan'] !== '';
+            $saldoAkhir = $hasSavingsBalance ? (float)$r['tabungan'] : null;
+            $r['tabungan'] = $saldoAkhir;
             $bill = LoanInstallmentHelper::calculateMonthlyBill([
                 'jml_pinjaman' => $r['jml_pinjaman'] ?? 0,
                 'jml_angsuran' => $r['jml_angsuran'] ?? 0,
@@ -554,12 +556,15 @@ class BucketFeController {
             $r['kewajiban_angsuran_pokok'] = (float)$bill['pokok'];
             $r['kewajiban_angsuran_bunga'] = (float)$bill['bunga'];
             $r['kewajiban_angsuran'] = (float)$bill['total'];
-            $tunggakanSaldo = max(0, $r['tunggakan_pokok']) + max(0, $r['tunggakan_bunga']);
-            $tagihanBerjalan = $this->savingsDueReached($r['tgl_jatuh_tempo'] ?? null, $harian)
-                ? 0
-                : max(0, $r['kewajiban_angsuran']);
-            $kebutuhanSaldo = $tunggakanSaldo + $tagihanBerjalan;
-            $r['status_tabungan'] = $r['tabungan'] >= $kebutuhanSaldo ? 'Saldo cukup' : 'Saldo kurang';
+            $r['status_tabungan'] = $saldoAkhir === null
+                ? 'Data tabungan tidak tersedia'
+                : ($saldoAkhir >= $r['totung'] ? 'Saldo cukup' : 'Saldo kurang');
+            $dueDay = $this->dayOfMonth($r['tgl_jatuh_tempo'] ?? null);
+            $r['status_jatuh_tempo_angsuran'] = $dueDay === null
+                ? 'Tanggal angsuran tidak tersedia'
+                : ($this->savingsDueReached($r['tgl_jatuh_tempo'] ?? null, $harian)
+                    ? 'Sudah jatuh tempo angsuran'
+                    : 'Belum jatuh tempo angsuran');
             $r['total_bayar'] = (float)($r['total_bayar'] ?? 0);
             $r['bayar_pokok'] = (float)($r['bayar_pokok'] ?? 0);
             $r['bayar_bunga'] = (float)($r['bayar_bunga'] ?? 0);

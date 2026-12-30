@@ -1737,7 +1737,7 @@
             <th class="text-right">Tungg. Pokok</th>
             <th class="text-right">Tungg. Bunga</th>
             <th class="text-right">Tot. Tunggakan</th>
-            <th class="text-right">Saldo Tab</th>
+            <th class="text-center">Status Tabungan</th>
             <th class="text-center">JT</th>
             <th class="text-center">DPD</th>
             <th class="text-center">DPD TP</th>
@@ -1848,6 +1848,28 @@
   let detailRenderIsMobile = window.innerWidth < 768;
   let sortState = { column: null, direction: 1 };
   let currentFilter = { closing:'', harian:'', nominal:'saldo_bank' };
+  function fpSavingsState(row) {
+      const totung = Number(row.tunggakan_pokok || 0) + Number(row.tunggakan_bunga || 0);
+      const hasBalance = row.saldo_akhir !== null && row.saldo_akhir !== undefined && row.saldo_akhir !== '';
+      const saldoAkhir = hasBalance ? Number(row.saldo_akhir) : null;
+      const status = saldoAkhir === null || !Number.isFinite(saldoAkhir)
+          ? 'Saldo tidak tersedia'
+          : saldoAkhir >= totung ? 'Saldo cukup' : 'Saldo kurang';
+      const dueDate = String(row.tgl_jatuh_tempo || '').slice(0, 10);
+      const actualDate = String(currentFilter.harian || '').slice(0, 10);
+      const dueMatch = dueDate.match(/^\d{4}-\d{2}-(\d{2})$/);
+      const validActual = /^\d{4}-\d{2}-\d{2}$/.test(actualDate);
+      let mappedDueDate = '';
+      if (dueMatch && validActual) {
+          const [year, month] = actualDate.split('-').map(Number);
+          const dueDay = Math.min(Number(dueMatch[1]), new Date(Date.UTC(year, month, 0)).getUTCDate());
+          mappedDueDate = `${year}-${String(month).padStart(2, '0')}-${String(dueDay).padStart(2, '0')}`;
+      }
+      const dueStatus = !mappedDueDate
+          ? 'Tanggal angsuran tidak tersedia'
+          : mappedDueDate <= actualDate ? 'Sudah jatuh tempo angsuran' : 'Belum jatuh tempo angsuran';
+      return { totung, saldoAkhir, status, dueStatus };
+  }
   let currentDetailKode = ''; 
   let currentDetailKorwil = '';
   let currentDetailKlasifikasi = '';
@@ -2571,7 +2593,8 @@
       }
 
       target.innerHTML = rows.map(item => {
-          const totalTunggakan = num(item.total_tunggakan) > 0 ? num(item.total_tunggakan) : num(item.tunggakan_pokok) + num(item.tunggakan_bunga);
+          const savings = fpSavingsState(item);
+          const totalTunggakan = savings.totung;
           const hari = Number.isFinite(+item.hari_menunggak) ? +item.hari_menunggak : calcHariMenunggak(item.tgl_jatuh_tempo);
           return `
             <article class="fp-mobile-card">
@@ -2589,7 +2612,7 @@
               <div class="fp-mobile-metrics">
                 <div class="fp-mobile-metric"><div class="fp-mobile-label fp-nominal-detail-label">${fpNominalLabel()}</div><div class="fp-mobile-value">Rp ${fmtNom(item.baki_debet)}</div></div>
                 <div class="fp-mobile-metric"><div class="fp-mobile-label">Total Tunggakan</div><div class="fp-mobile-value red">Rp ${fmtNom(totalTunggakan)}</div></div>
-                <div class="fp-mobile-metric"><div class="fp-mobile-label">Saldo Tabungan</div><div class="fp-mobile-value green">Rp ${fmtNom(item.saldo_akhir)}</div></div>
+                <div class="fp-mobile-metric" data-totung="${savings.totung}" data-saldo-akhir="${savings.saldoAkhir ?? ''}"><div class="fp-mobile-label">Status Saldo Tabungan</div><div class="fp-mobile-value ${savings.status === 'Saldo cukup' ? 'green' : savings.status === 'Saldo kurang' ? 'red' : ''}">${fpEscape(savings.status)}<small class="block mt-1 text-[8px] leading-tight text-slate-500">${fpEscape(savings.dueStatus)}</small></div></div>
                 <div class="fp-mobile-metric"><div class="fp-mobile-label">DPD / TP / TB</div><div class="fp-mobile-value">${fmtInt(hari)} / ${fmtInt(item.hari_menunggak_pokok)} / ${fmtInt(item.hari_menunggak_bunga)}</div></div>
                 <div class="fp-mobile-metric"><div class="fp-mobile-label">Angsuran Pokok</div><div class="fp-mobile-value">Rp ${fmtNom(item.angsuran_pokok)}</div></div>
                 <div class="fp-mobile-metric"><div class="fp-mobile-label">Angsuran Bunga</div><div class="fp-mobile-value">Rp ${fmtNom(item.angsuran_bunga)}</div></div>
@@ -2635,12 +2658,13 @@
       const eom = endOfMonth(refDate) || endOfMonth(new Date());
 
       tbody.innerHTML = isMobile ? '' : detailDataView.map(item => {
+          const savings = fpSavingsState(item);
           const hari = Number.isFinite(+item.hari_menunggak) ? +item.hari_menunggak : calcHariMenunggak(item.tgl_jatuh_tempo);
           const jt = item.tgl_jatuh_tempo ? startOfDay(new Date(item.tgl_jatuh_tempo)) : null;
           const overdue = jt && jt.getTime() <= eom.getTime();
           const dpdTP = Number.isFinite(+item.hari_menunggak_pokok) ? +item.hari_menunggak_pokok : 0;
           const dpdTB = Number.isFinite(+item.hari_menunggak_bunga) ? +item.hari_menunggak_bunga : 0;
-          const totalTunggakan = num(item.total_tunggakan) > 0 ? num(item.total_tunggakan) : num(item.tunggakan_pokok) + num(item.tunggakan_bunga);
+          const totalTunggakan = savings.totung;
 
           return `
             <tr class="${overdue ? 'overdue' : ''}">
@@ -2652,7 +2676,7 @@
               <td class="text-right">${fmtNom(item.tunggakan_pokok)}</td>
               <td class="text-right">${fmtNom(item.tunggakan_bunga)}</td>
               <td class="text-right font-bold text-red-700 bg-red-50">${fmtNom(totalTunggakan)}</td>
-              <td class="text-right font-bold text-emerald-700">${fmtNom(item.saldo_akhir)}</td>
+              <td class="text-center" data-totung="${savings.totung}" data-saldo-akhir="${savings.saldoAkhir ?? ''}"><span class="font-bold ${savings.status === 'Saldo cukup' ? 'text-emerald-700' : savings.status === 'Saldo kurang' ? 'text-rose-700' : 'text-slate-500'}">${fpEscape(savings.status)}</span><small class="block mt-1 text-[8px] leading-tight text-slate-500">${fpEscape(savings.dueStatus)}</small></td>
               <td class="text-center">${formatJTByRule(item.tgl_jatuh_tempo)}</td>
               <td class="text-center font-bold">${fmtInt(hari)}</td>
               <td class="text-center ${dpdTP >= 90 ? 'hot90' : ''}">${fmtInt(dpdTP)}</td>
@@ -2678,7 +2702,7 @@
           <td class="text-right">${fmtNom(totals.tp)}</td>
           <td class="text-right">${fmtNom(totals.tb)}</td>
           <td class="text-right text-red-700">${fmtNom(totals.tt)}</td>
-          <td class="text-right">${fmtNom(totals.sa)}</td>
+          <td class="text-center">-</td>
           <td colspan="4"></td>
           <td class="text-right">${fmtNom(totals.ap)}</td>
           <td class="text-right">${fmtNom(totals.ab)}</td>
@@ -2808,7 +2832,8 @@
           <th style="background-color:#dbeafe;">TUNGG. POKOK</th>
           <th style="background-color:#dbeafe;">TUNGG. BUNGA</th>
           <th style="background-color:#fee2e2;">TOTAL TUNGGAKAN</th>
-          <th style="background-color:#dcfce7;">SALDO TABUNGAN</th>
+          <th style="background-color:#dcfce7;">STATUS SALDO TABUNGAN</th>
+          <th style="background-color:#dbeafe;">STATUS JATUH TEMPO ANGSURAN</th>
           <th style="background-color:#dbeafe;">TGL JATUH TEMPO</th>
           <th style="background-color:#dbeafe;">DPD</th>
           <th style="background-color:#dbeafe;">DPD TP</th>
@@ -2823,7 +2848,8 @@
         </tr></thead><tbody>`;
 
       rows.forEach(item => {
-          const totalTunggakan = num(item.total_tunggakan) > 0 ? num(item.total_tunggakan) : num(item.tunggakan_pokok) + num(item.tunggakan_bunga);
+          const savings = fpSavingsState(item);
+          const totalTunggakan = savings.totung;
           const hari = Number.isFinite(+item.hari_menunggak) ? +item.hari_menunggak : calcHariMenunggak(item.tgl_jatuh_tempo);
           table += `<tr>
             <td style="mso-number-format:'\@'">${fpEscape(item.no_rekening || '')}</td>
@@ -2834,7 +2860,8 @@
             <td>${num(item.tunggakan_pokok)}</td>
             <td>${num(item.tunggakan_bunga)}</td>
             <td>${totalTunggakan}</td>
-            <td>${num(item.saldo_akhir)}</td>
+            <td>${fpEscape(savings.status)}</td>
+            <td>${fpEscape(savings.dueStatus)}</td>
             <td>${fpEscape(item.tgl_jatuh_tempo || '')}</td>
             <td>${hari}</td>
             <td>${num(item.hari_menunggak_pokok)}</td>

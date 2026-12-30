@@ -10,6 +10,13 @@ const apiCall = (url, opt={}) => (window.apiFetch ? window.apiFetch(url,opt) : f
 let abortMainMob;
 let detailParamsMob = {}; 
 let detailPageMob = 1;
+let detailTotalPagesMob = 1;
+let detailTotalRecordsMob = 0;
+let detailAbortMob = null;
+let detailRequestIdMob = 0;
+const detailPageCacheMob = new Map();
+let detailPageCacheKeyMob = '';
+const DETAIL_PAGE_CACHE_TTL_MOB = 60000;
 let rekapDataCacheMob = null; 
 let mobCanExportDetail = false;
 const getTipeSaldoMob = () => document.getElementById('tipe_saldo_mob')?.value || 'saldo_bank';
@@ -370,6 +377,10 @@ async function openModalMob(bulanReal, bucket){
     Object.assign(detailParamsMob, getActiveMobFilterPayload());
 
     detailPageMob = 1;
+    detailTotalPagesMob = 1;
+    detailTotalRecordsMob = 0;
+    detailPageCacheMob.clear();
+    detailPageCacheKeyMob = '';
 
     document.getElementById('modalDetailMob').classList.remove('hidden');
     document.getElementById('badgeBucketDetail').innerText = `Bucket ${bucket}`;
@@ -437,24 +448,66 @@ window.filterTableDetail = function() {
 
 async function fetchDetailMob(){
     const tbody  = document.getElementById('bodyModalDetail');
+    const filterKey = JSON.stringify({ ...detailParamsMob, hitung_berdasarkan: getTipeSaldoMob() });
+    if (filterKey !== detailPageCacheKeyMob) {
+        detailPageCacheMob.clear();
+        detailPageCacheKeyMob = filterKey;
+        detailTotalPagesMob = 1;
+        detailTotalRecordsMob = 0;
+    }
 
-    tbody.setAttribute('aria-busy', 'true');
-    tbody.innerHTML = renderMobDetailSkeleton();
+    detailAbortMob?.abort();
+    detailAbortMob = null;
+    const requestId = ++detailRequestIdMob;
+    const cachedPage = detailPageCacheMob.get(detailPageMob);
+    let responseData = cachedPage && Date.now() - cachedPage.savedAt < DETAIL_PAGE_CACHE_TTL_MOB
+        ? cachedPage.data
+        : null;
 
     try {
-        const payload = { ...detailParamsMob, hitung_berdasarkan: getTipeSaldoMob(), page: detailPageMob };
-        const res = await apiCall(API_URL, { method: 'POST', headers: {'Content-Type':'application/json'}, body: JSON.stringify(payload) });
-        const json = await res.json();
-        
-        if(json.status !== 200) throw new Error(json.message);
+        if (!responseData) {
+            tbody.setAttribute('aria-busy', 'true');
+            tbody.innerHTML = renderMobDetailSkeleton();
+            const payload = {
+                ...detailParamsMob,
+                hitung_berdasarkan: getTipeSaldoMob(),
+                page: detailPageMob,
+                include_total: detailPageMob === 1
+            };
+            const requestController = new AbortController();
+            detailAbortMob = requestController;
+            const res = await apiCall(API_URL, {
+                method: 'POST',
+                headers: {'Content-Type':'application/json'},
+                body: JSON.stringify(payload),
+                signal: requestController.signal
+            });
+            const json = await res.json();
+            if (requestId !== detailRequestIdMob) return;
+            if (json.status !== 200) throw new Error(json.message);
+            responseData = json.data || {};
+            detailPageCacheMob.set(detailPageMob, { data: responseData, savedAt: Date.now() });
+            while (detailPageCacheMob.size > 10) detailPageCacheMob.delete(detailPageCacheMob.keys().next().value);
+        }
+        if (requestId !== detailRequestIdMob) return;
 
-        mobCanExportDetail = Boolean(json.data?.permissions?.can_export_detail);
+        if (responseData.total_records !== null && responseData.total_records !== undefined) {
+            detailTotalRecordsMob = Number(responseData.total_records) || 0;
+        }
+        if (responseData.total_pages !== null && responseData.total_pages !== undefined) {
+            detailTotalPagesMob = Math.max(1, Number(responseData.total_pages) || 1);
+        }
+
+        mobCanExportDetail = Boolean(responseData.permissions?.can_export_detail);
         syncMobExportPermissionUi();
         renderModalHeaderMigrasi();
 
-        const list = json.data?.data || [];
-        const totalRecords = json.data?.total_records || 0;
-        const totalPages   = json.data?.total_pages || 1;
+        const list = responseData.data || [];
+        const totalRecords = detailTotalRecordsMob;
+        const totalPages = detailTotalPagesMob;
+        document.getElementById('pageInfoDetail').innerText = `Hal ${detailPageMob} dari ${totalPages} (${fmt(totalRecords)} Data)`;
+        document.getElementById('btnPrevDetail').disabled = detailPageMob <= 1;
+        document.getElementById('btnNextDetail').disabled = detailPageMob >= totalPages;
 
         if(list.length === 0){
             tbody.innerHTML = `<tr class="mob-detail-state-row"><td colspan="${mobDetailColumnCount()}" class="mob-detail-state">Tidak ada data detail.</td></tr>`;
@@ -550,11 +603,22 @@ async function fetchDetailMob(){
         filterTableDetail();
 
     } catch(e){
+        if (e.name === 'AbortError' || requestId !== detailRequestIdMob) return;
         tbody.innerHTML = `<tr class="mob-detail-state-row"><td colspan="${mobDetailColumnCount()}" class="mob-detail-state is-error">Gagal mengambil detail.</td></tr>`;
-    } finally { tbody.setAttribute('aria-busy', 'false'); }
+    } finally {
+        if (requestId === detailRequestIdMob) {
+            detailAbortMob = null;
+            tbody.setAttribute('aria-busy', 'false');
+        }
+    }
 }
 
-window.changePageDetailMob = function(step) { detailPageMob += step; fetchDetailMob(); }
+window.changePageDetailMob = function(step) {
+    const nextPage = detailPageMob + Number(step || 0);
+    if (nextPage < 1 || nextPage > detailTotalPagesMob || nextPage === detailPageMob) return;
+    detailPageMob = nextPage;
+    fetchDetailMob();
+}
 
 function mobTsvCell(value) {
     return String(value ?? '').replace(/[\t\r\n]+/g, ' ').trim();

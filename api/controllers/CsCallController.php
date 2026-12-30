@@ -153,7 +153,7 @@ final class CsCallController
             $this->addPromiseResults($rows, $dates['actual']);
             foreach ($rows as &$row) {
                 $this->calculateRow($row, $dates['actual']);
-                $this->addSavingsStatus($row);
+                $this->addSavingsStatus($row, $dates['actual']);
             }
             unset($row);
         }
@@ -257,16 +257,24 @@ final class CsCallController
         return "(COALESCE({$alias}.kode_produk, '') = '127' OR (COALESCE({$alias}.kode_produk, '') = '139' AND COALESCE({$alias}.no_alternatif_1, '') = '1'))";
     }
 
-    private function addSavingsStatus(array &$row): void
+    private function addSavingsStatus(array &$row, string $actual): void
     {
         $balance = $row['__saldo_tabungan'] ?? null;
+        $totung = (float)($row['tunggakan_pokok'] ?? 0) + (float)($row['tunggakan_bunga'] ?? 0);
+        $row['totung'] = $totung;
         if ($balance === null || $balance === '') {
             $row['saldo_tabungan_status'] = 'UNAVAILABLE';
         } else {
-            $row['saldo_tabungan_status'] = (float)$balance >= (float)($row['kebutuhan_bayar'] ?? 0)
+            $row['saldo_tabungan_status'] = (float)$balance >= $totung
                 ? 'SUFFICIENT'
                 : 'INSUFFICIENT';
         }
+        $dueDate = substr(trim((string)($row['monthly_due_date'] ?? '')), 0, 10);
+        $actualDate = substr(trim($actual), 0, 10);
+        $row['status_jatuh_tempo_angsuran'] = preg_match('/^\d{4}-\d{2}-\d{2}$/', $dueDate)
+            && preg_match('/^\d{4}-\d{2}-\d{2}$/', $actualDate)
+                ? ($dueDate <= $actualDate ? 'Sudah jatuh tempo angsuran' : 'Belum jatuh tempo angsuran')
+                : 'Tanggal angsuran tidak tersedia';
         if ($this->canViewSavings) $row['saldo_tabungan'] = $balance === null ? null : (float)$balance;
         unset($row['__saldo_tabungan']);
     }

@@ -3147,6 +3147,23 @@ function formatModalAmount(value) {
     return Number(value || 0) === 0 ? '-' : fmt(value);
 }
 
+function migrasiSavingsState(row) {
+    const totung = Number(row.totung ?? (Number(row.tunggakan_pokok || 0) + Number(row.tunggakan_bunga || 0)));
+    const hasBalance = CAN_VIEW_MIGRASI_SAVINGS && row.tabungan !== null && row.tabungan !== undefined && row.tabungan !== '';
+    const saldoAkhir = hasBalance ? Number(row.tabungan) : null;
+    const status = row.status_tabungan || (saldoAkhir === null
+        ? 'Data tabungan tidak tersedia'
+        : saldoAkhir >= totung ? 'Saldo cukup' : 'Saldo kurang');
+    const dueStatus = row.status_jatuh_tempo_angsuran || 'Tanggal angsuran tidak tersedia';
+    const attrs = `data-totung="${totung}" data-saldo-akhir="${saldoAkhir === null ? '' : saldoAkhir}"`;
+    return { totung, saldoAkhir, status, dueStatus, attrs };
+}
+
+function migrasiSavingsStatusMarkup(row, className = '') {
+    const savings = migrasiSavingsState(row);
+    return `<span class="${className}">${escapeMigrasiHtml(savings.status)}</span><small class="block mt-0.5 text-[8px] md:text-[10px] leading-tight text-slate-500">${escapeMigrasiHtml(savings.dueStatus)}</small>`;
+}
+
 function renderMobileDetailMigrasi(rows) {
     const el = document.getElementById('mobileDetailMigrasi');
     if (!el) return;
@@ -3171,7 +3188,8 @@ function renderMobileDetailMigrasi(rows) {
                     <div class="mig-mobile-detail-item"><span>Plafon Pinjaman</span><strong>${formatModalAmount(x.jml_pinjaman)}</strong></div>
                     <div class="mig-mobile-detail-item"><span>Total Pembayaran</span><strong>${formatModalAmount(x.total_bayar)}</strong></div>
                     <div class="mig-mobile-detail-item"><span>Pembayaran Terakhir</span><strong>${formatDateMigrasi(x.tgl_bayar_terakhir)}</strong></div>
-                    <div class="mig-mobile-detail-item"><span>Status Tabungan</span><strong>${escapeMigrasiHtml(x.status_tabungan || '-')}</strong></div>
+                    <div class="mig-mobile-detail-item" ${migrasiSavingsState(x).attrs}><span>Totung</span><strong>${formatModalAmount(migrasiSavingsState(x).totung)}</strong></div>
+                    <div class="mig-mobile-detail-item" ${migrasiSavingsState(x).attrs}><span>Status Tabungan</span><strong>${migrasiSavingsStatusMarkup(x)}</strong></div>
                 </div>
             </article>`).join('');
         return;
@@ -3193,8 +3211,8 @@ function renderMobileDetailMigrasi(rows) {
                 <div class="mig-mobile-detail-item"><span>Kolektibilitas</span><strong>${escapeMigrasiHtml(x.kolektibilitas || '-')}</strong></div>
                 <div class="mig-mobile-detail-item"><span>Hari Menunggak</span><strong>${formatModalAmount(x.hari_menunggak)}</strong></div>
                 <div class="mig-mobile-detail-item"><span>Tunggakan Pokok / Bunga</span><strong><small class="block">Pokok ${formatModalAmount(x.tunggakan_pokok)}</small><small class="block">Bunga ${formatModalAmount(x.tunggakan_bunga)}</small></strong></div>
-                <div class="mig-mobile-detail-item"><span>Totung</span><strong>${formatModalAmount(x.totung)}</strong></div>
-                <div class="mig-mobile-detail-item"><span>Status Tabungan</span><strong>${escapeMigrasiHtml(x.status_tabungan || '-')}</strong></div>
+                <div class="mig-mobile-detail-item" ${migrasiSavingsState(x).attrs}><span>Totung</span><strong>${formatModalAmount(migrasiSavingsState(x).totung)}</strong></div>
+                <div class="mig-mobile-detail-item" ${migrasiSavingsState(x).attrs}><span>Status Tabungan</span><strong>${migrasiSavingsStatusMarkup(x)}</strong></div>
                 <div class="mig-mobile-detail-item"><span>Pembayaran Terakhir</span><strong>${formatModalAmount(x.total_bayar)}<small class="block text-[8px] md:text-[10px] font-medium text-slate-500">${formatDateMigrasi(x.tgl_bayar_terakhir)}</small></strong></div>
             </div>
             <div class="mig-mobile-detail-foot"><span>No HP: ${escapeMigrasiHtml(x.no_hp || '-')}</span><span>Kankas: ${escapeMigrasiHtml(x.kankas || '-')}</span></div>
@@ -3256,6 +3274,7 @@ function renderModalHeaderMigrasi() {
                 <th class="mod-freeze-nas-lunas px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[200px] md:w-[250px] text-left text-blue-900 rounded-tl-xl">Nama Nasabah / Rekening</th>
                 <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[180px] md:w-[240px] text-left">Alamat</th>
                 <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[130px] md:w-[170px] text-left text-blue-700">AO Kredit</th>
+                <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[100px] md:w-[120px] text-right">Totung</th>
                 <th class="px-2 md:px-3 py-1.5 md:py-2 border-b border-r border-slate-300 w-[110px] md:w-[130px] text-center">Status Tabungan</th>
                 <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[120px] md:w-[150px] text-right">Plafon Pinjaman</th>
                 <th class="px-2 md:px-4 py-1.5 md:py-2 border-b border-r border-slate-300 w-[120px] md:w-[150px] text-right">Total Pembayaran</th>
@@ -3320,7 +3339,7 @@ async function loadDetail(){
         
         if(d.length===0){
             const emptyColspan = modalState.to === 'O'
-                ? 7
+                ? 8
                 : 13;
             tb.innerHTML=`<tr><td colspan="${emptyColspan}" class="py-20 text-center text-slate-400 italic text-[10px] md:text-sm">Tidak ada data detail.</td></tr>`;
             renderMobileDetailMigrasi([]);
@@ -3331,9 +3350,10 @@ async function loadDetail(){
         let h = '';
         d.forEach(x=>{
             const aoName = String(x.nama_ao || '-');
-            const savingsStatusClass = x.status_tabungan === 'Saldo cukup'
+            const savings = migrasiSavingsState(x);
+            const savingsStatusClass = savings.status === 'Saldo cukup'
                 ? 'bg-emerald-50 text-emerald-700 border-emerald-200'
-                : x.status_tabungan === 'Saldo kurang'
+                : savings.status === 'Saldo kurang'
                     ? 'bg-rose-50 text-rose-700 border-rose-200'
                     : 'bg-slate-100 text-slate-600 border-slate-200';
             // 🔥 ALAMAT MAX 25 KARAKTER SAJA 🔥
@@ -3359,7 +3379,7 @@ async function loadDetail(){
                        <td class="px-2 md:px-3 py-1.5 md:py-2 text-right font-mono text-[9.5px] md:text-sm text-slate-600 border-r border-slate-100">${formatModalAmount(x.hari_menunggak)}</td>
                        <td class="px-2 md:px-4 py-1.5 md:py-2 text-right border-r border-slate-100"><small class="block text-[8px] md:text-[10px] font-medium text-slate-500">Pokok</small><strong class="block font-mono font-bold text-[9.5px] md:text-sm text-slate-700">${formatModalAmount(x.tunggakan_pokok)}</strong><small class="block text-[8px] md:text-[10px] font-medium text-slate-500">Bunga</small><strong class="block font-mono font-bold text-[9.5px] md:text-sm text-slate-700">${formatModalAmount(x.tunggakan_bunga)}</strong></td>
                        <td class="px-2 md:px-4 py-1.5 md:py-2 text-right font-mono font-bold text-[9.5px] md:text-sm text-slate-800 border-r border-slate-100">${formatModalAmount(x.totung)}</td>
-                        <td class="px-2 md:px-3 py-1.5 md:py-2 text-center border-r border-slate-100"><span class="inline-flex px-1.5 md:px-2.5 py-0.5 md:py-1 rounded-md md:rounded-lg text-[9px] md:text-[10px] font-bold border whitespace-nowrap ${savingsStatusClass}">${escapeMigrasiHtml(x.status_tabungan || '-')}</span></td>
+                        <td class="px-2 md:px-3 py-1.5 md:py-2 text-center" ${savings.attrs}>${migrasiSavingsStatusMarkup(x, `inline-flex flex-col items-center px-1.5 md:px-2.5 py-0.5 md:py-1 rounded-md md:rounded-lg text-[9px] md:text-[10px] font-bold border whitespace-nowrap ${savingsStatusClass}`)}</td>
                        <td class="px-2 md:px-4 py-1.5 md:py-2 text-right"><strong class="block font-mono font-bold text-[9.5px] md:text-sm text-slate-800">${formatModalAmount(x.total_bayar)}</strong><small class="block text-[8px] md:text-[10px] font-medium text-slate-500">${formatDateMigrasi(x.tgl_bayar_terakhir)}</small></td>
                     </tr>`;
             } else {
@@ -3371,7 +3391,8 @@ async function loadDetail(){
                       </td>
                       <td class="px-2 md:px-4 py-1.5 md:py-2 border-r border-slate-100 text-left text-slate-500 text-[9.5px] md:text-sm truncate" title="${alamatLengkap}">${alamatPendek}</td>
                       <td class="px-2 md:px-4 py-1.5 md:py-2 border-r border-slate-100 text-left font-bold text-[9.5px] md:text-sm text-blue-700 truncate" title="${escapeMigrasiHtml(aoName)}">${escapeMigrasiHtml(aoName)}</td>
-                      <td class="px-2 md:px-3 py-1.5 md:py-2 border-r border-slate-100 text-center"><span class="inline-flex px-1.5 md:px-2.5 py-0.5 md:py-1 rounded-md md:rounded-lg text-[9px] md:text-[10px] font-bold border whitespace-nowrap ${savingsStatusClass}">${escapeMigrasiHtml(x.status_tabungan || '-')}</span></td>
+                      <td class="px-2 md:px-4 py-1.5 md:py-2 border-r border-slate-100 text-right font-mono font-bold text-[9.5px] md:text-sm" ${savings.attrs}>${formatModalAmount(savings.totung)}</td>
+                      <td class="px-2 md:px-3 py-1.5 md:py-2 border-r border-slate-100 text-center" ${savings.attrs}>${migrasiSavingsStatusMarkup(x, `inline-flex flex-col items-center px-1.5 md:px-2.5 py-0.5 md:py-1 rounded-md md:rounded-lg text-[9px] md:text-[10px] font-bold border whitespace-nowrap ${savingsStatusClass}`)}</td>
                        <td class="px-2 md:px-4 py-1.5 md:py-2 border-r border-slate-100 text-right font-medium text-slate-600 bg-slate-50/50 text-[9.5px] md:text-sm">${formatModalAmount(x.jml_pinjaman)}</td>
                        <td class="px-2 md:px-4 py-1.5 md:py-2 border-r border-slate-100 text-right font-mono font-bold text-[9.5px] md:text-sm">${formatModalAmount(x.total_bayar)}</td>
                        <td class="px-2 md:px-3 py-1.5 md:py-2 text-center text-[9.5px] md:text-sm font-medium text-slate-600">${formatDateMigrasi(x.tgl_bayar_terakhir)}</td>
@@ -3389,7 +3410,7 @@ async function loadDetail(){
     } catch(e){
         console.error(e);
         const errorColspan = modalState.to === 'O'
-            ? 7
+            ? 8
             : 13;
         tb.innerHTML = `<tr><td colspan="${errorColspan}" class="py-16 text-center text-red-500 font-bold uppercase tracking-widest text-[10px] md:text-sm">Gagal memuat detail</td></tr>`;
     } 
@@ -3427,17 +3448,19 @@ async function exportExcelDetailMigrasi(event) {
 
         let csv = "";
         if (modalState.to !== 'O') {
-            csv = `No Rekening\tNama Nasabah\tAlamat\tNo HP\tKankas\tAO Kredit\t${getMigrasiNominalLabel()} Current\tStatus Migrasi\tKol\tHari Menunggak\tT. Pokok\tT. Bunga\tTotung\tStatus Tabungan\tTotal Bayar\tTgl Bayar\n`;
+            csv = `No Rekening\tNama Nasabah\tAlamat\tNo HP\tKankas\tAO Kredit\t${getMigrasiNominalLabel()} Current\tStatus Migrasi\tKol\tHari Menunggak\tT. Pokok\tT. Bunga\tTotung\tStatus Tabungan\tStatus Jatuh Tempo Angsuran\tTotal Bayar\tTgl Bayar\n`;
             rows.forEach(x => {
                 const noRekeningText = `="${String(x.no_rekening ?? '').replace(/"/g, '""')}"`;
-                csv += `${noRekeningText}\t${x.nama_nasabah}\t${x.alamat||''}\t'${x.no_hp||''}\t${x.kankas||''}\t${x.nama_ao||''}\t${Math.round(x.baki_debet)}\t${x.status_migrasi}\t${x.kolektibilitas||''}\t${Math.round(x.hari_menunggak||0)}\t${Math.round(x.tunggakan_pokok)}\t${Math.round(x.tunggakan_bunga)}\t${Math.round(x.totung)}\t${x.status_tabungan||'-'}\t${Math.round(x.total_bayar||0)}\t${x.tgl_bayar_terakhir||''}\n`;
+                const savings = migrasiSavingsState(x);
+                csv += `${noRekeningText}\t${x.nama_nasabah}\t${x.alamat||''}\t'${x.no_hp||''}\t${x.kankas||''}\t${x.nama_ao||''}\t${Math.round(x.baki_debet)}\t${x.status_migrasi}\t${x.kolektibilitas||''}\t${Math.round(x.hari_menunggak||0)}\t${Math.round(x.tunggakan_pokok)}\t${Math.round(x.tunggakan_bunga)}\t${Math.round(savings.totung)}\t${savings.status}\t${savings.dueStatus}\t${Math.round(x.total_bayar||0)}\t${x.tgl_bayar_terakhir||''}\n`;
             });
         } else {
-            csv = `Nama Nasabah\tNo Rekening\tID Nasabah\tAlamat\tAO Kredit\tStatus Tabungan\tPlafon Pinjaman\tTotal Pembayaran\tPembayaran Terakhir\n`;
+            csv = `Nama Nasabah\tNo Rekening\tID Nasabah\tAlamat\tAO Kredit\tTotung\tStatus Tabungan\tStatus Jatuh Tempo Angsuran\tPlafon Pinjaman\tTotal Pembayaran\tPembayaran Terakhir\n`;
             rows.forEach(x => {
                 const noRekeningText = `="${String(x.no_rekening ?? '').replace(/"/g, '""')}"`;
                 const nasabahIdText = `="${String(x.nasabah_id ?? '').replace(/"/g, '""')}"`;
-                csv += `${x.nama_nasabah}\t${noRekeningText}\t${nasabahIdText}\t${x.alamat||''}\t${x.nama_ao||''}\t${x.status_tabungan||'-'}\t${Math.round(x.jml_pinjaman||0)}\t${Math.round(x.total_bayar||0)}\t${x.tgl_bayar_terakhir||''}\n`;
+                const savings = migrasiSavingsState(x);
+                csv += `${x.nama_nasabah}\t${noRekeningText}\t${nasabahIdText}\t${x.alamat||''}\t${x.nama_ao||''}\t${Math.round(savings.totung)}\t${savings.status}\t${savings.dueStatus}\t${Math.round(x.jml_pinjaman||0)}\t${Math.round(x.total_bayar||0)}\t${x.tgl_bayar_terakhir||''}\n`;
             });
         }
 
