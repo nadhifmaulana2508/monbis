@@ -236,6 +236,11 @@
             const unitKerja = String(u.unit_kerja || '').trim().toLowerCase();
             const isBoardUser = unitKerja.includes('dewan komisaris') && unitKerja.includes('direksi');
             const isDev = (String(u.role || '').toLowerCase() === 'dev' || unitKerja === 'divisi operasional' || isBoardUser || unitKerja === 'divisi perencanaan dan litbang');
+            const hasReportAccess = [
+                'page:lapkeu_kantor', 'page:lap_neraca', 'page:lap_neraca_ak_akp',
+                'page:lap_laba_rugi', 'page:rekap_lapkeu', 'page:rbb_vs_realisasi',
+                'page:ikhtisar', 'page:paparan_rbb_realisasi', 'page:aging_kredit'
+            ].some(featureKey => window.MonbisRbac?.can?.(u, featureKey) === true);
             const isKpiAllowed = !isBoardUser && (isDev || unitKerja === 'divisi sdm dan umum');
             const isLayananDigitalAllowed = !isBoardUser && isDev;
             if (window.__RBAC_INITIAL__ && !window.__RBAC_FRESH_LOADED__) {
@@ -244,7 +249,7 @@
                 return true;
             }
             if (menuMonevDev) {
-                menuMonevDev.style.setProperty('display', isDev ? 'block' : 'none', 'important');
+                menuMonevDev.style.setProperty('display', isDev || hasReportAccess ? 'block' : 'none', 'important');
             }
             if (menuKpiBisnis) {
                 menuKpiBisnis.style.setProperty('display', isKpiAllowed ? 'block' : 'none', 'important');
