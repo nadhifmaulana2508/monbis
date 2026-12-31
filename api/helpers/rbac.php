@@ -54,6 +54,7 @@ function rbacFeatureCatalog(): array
         ['maping_ao_remedial', 'Mapping AO Remedial', 'Collection'],
         ['lapkeu_kantor', 'Laporan Keuangan', 'Laporan'],
         ['lap_neraca', 'Lap Neraca', 'Laporan'],
+        ['lap_neraca_ak_akp', 'Check AK/AKP Konsol', 'Laporan'],
         ['lap_laba_rugi', 'Lap Laba Rugi', 'Laporan'],
         ['rekap_lapkeu', 'Rekap Lapkeu', 'Laporan'],
         ['rbb_vs_realisasi', 'RBB vs Realisasi', 'Laporan'],
@@ -104,6 +105,19 @@ function rbacFeatureCatalog(): array
     }
 
     return $catalog;
+}
+
+function rbacSeedTemporaryAkAkpAccess(PDO $pdo): void
+{
+    $menuId = $pdo->query("SELECT id FROM rbac_menu WHERE feature_key = 'page:lap_neraca_ak_akp' AND is_active = 1 LIMIT 1")->fetchColumn();
+    if ($menuId === false) {
+        return;
+    }
+
+    $grant = $pdo->prepare("INSERT IGNORE INTO rbac_user_permission
+        (employee_id, menu_id, can_view, can_create, can_update, can_delete, can_export, is_active, updated_by)
+        VALUES ('102-119', :menu_id, 1, 0, 0, 0, 0, 1, '102-119')");
+    $grant->execute(['menu_id' => (int)$menuId]);
 }
 
 function rbacRetireUnusedOtherMenu(PDO $pdo): void
@@ -193,6 +207,7 @@ function rbacEnsureSchema(PDO $pdo): void
         $existingFeatureKeys = $pdo->query("SELECT feature_key FROM rbac_menu")->fetchAll(PDO::FETCH_COLUMN);
         $missingFeatureKeys = array_diff($catalogKeys, $existingFeatureKeys);
         if (!$missingFeatureKeys) {
+            rbacSeedTemporaryAkAkpAccess($pdo);
             $ready[$connectionKey] = true;
             return;
         }
@@ -342,6 +357,7 @@ function rbacEnsureSchema(PDO $pdo): void
     foreach (rbacFeatureCatalog() as $feature) {
         $insert->execute($feature);
     }
+    rbacSeedTemporaryAkAkpAccess($pdo);
     $dashboardMenuId = $pdo->query("SELECT id FROM rbac_menu WHERE feature_key = 'page:komitmen_dashboard' AND is_active = 1 LIMIT 1")->fetchColumn();
     if ($dashboardMenuId !== false) {
         $grantDashboardAdmin = $pdo->prepare("INSERT IGNORE INTO rbac_user_permission

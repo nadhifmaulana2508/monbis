@@ -168,6 +168,127 @@ class LaporanKeuanganController
         }
     }
 
+    public function apiGetAkAkpConsolidationCheck(array $input)
+    {
+        try {
+            $tanggal = trim((string)($input['harian_date'] ?? ''));
+            if ($tanggal === '') {
+                $tanggal = (string)$this->pdo->query("SELECT MAX(tanggal) FROM acc_history")->fetchColumn();
+            }
+            if (!preg_match('/^[0-9]{4}-[0-9]{2}-[0-9]{2}$/', $tanggal)) {
+                sendResponse(422, 'Tanggal laporan tidak valid.', null);
+                return;
+            }
+
+            $offices = [
+                'Kantor Pusat Manajemen', 'KC Utama', 'KC Rembang', 'KC Pati', 'KC Demak',
+                'KC Kendal', 'KC Salatiga', 'KC Semarang', 'KC Wonogiri', 'KC Kota Surakarta',
+                'KC Karanganyar', 'KC Sukoharjo', 'KC Sragen', 'KC Boyolali', 'KC Magelang',
+                'KC Wonosobo', 'KC Purworejo', 'KC Kebumen', 'KC Banjarnegara', 'KC Purbalingga',
+                'KC Banyumas', 'KC Cilacap', 'KC Tegal', 'KC Brebes', 'KC Kota Tegal',
+                'KC Pemalang', 'KC Kota Pekalongan', 'KC Pekalongan', 'KC Batang',
+            ];
+
+            $accountCodes = [];
+            for ($index = 0; $index <= 28; $index++) {
+                $accountCodes[] = (string)(11200 + $index);
+                $accountCodes[] = (string)(21000 + $index);
+            }
+            $codeParams = [];
+            $params = [':tanggal' => $tanggal];
+            foreach ($accountCodes as $index => $code) {
+                $placeholder = ':kode' . $index;
+                $codeParams[] = $placeholder;
+                $params[$placeholder] = $code;
+            }
+
+            $sql = "SELECT TRIM(kode_perk) AS kode_perk,
+                           TRIM(kode_kantor) AS kode_kantor,
+                           MAX(NULLIF(TRIM(nama_perk), '')) AS nama_perkiraan,
+                           SUM(saldo_akhir) AS saldo
+                    FROM acc_history
+                    WHERE tanggal = :tanggal
+                      AND kode_kantor BETWEEN '000' AND '028'
+                      AND kode_perk IN (" . implode(', ', $codeParams) . ")
+                    GROUP BY kode_perk, kode_kantor";
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute($params);
+
+            $balances = [];
+            $accountNames = [];
+            foreach ($stmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+                $accountCode = (string)$row['kode_perk'];
+                $officeCode = str_pad((string)$row['kode_kantor'], 3, '0', STR_PAD_LEFT);
+                $balances[$accountCode][$officeCode] = (float)$row['saldo'];
+                $accountNames[$accountCode] = trim((string)($row['nama_perkiraan'] ?? ''));
+            }
+
+            $pairs = [];
+            $balancedCount = 0;
+            $differenceCount = 0;
+            $totalAbsoluteDifference = 0.0;
+            $tolerance = 0.01;
+            for ($sourceIndex = 0; $sourceIndex <= 28; $sourceIndex++) {
+                $sourceCode = str_pad((string)$sourceIndex, 3, '0', STR_PAD_LEFT);
+                for ($targetIndex = 0; $targetIndex <= 28; $targetIndex++) {
+                    if ($sourceIndex === $targetIndex) continue;
+
+                    $targetCode = str_pad((string)$targetIndex, 3, '0', STR_PAD_LEFT);
+                    $akaCode = (string)(11200 + $targetIndex);
+                    $akpCode = (string)(21000 + $sourceIndex);
+                    $akaBalance = (float)($balances[$akaCode][$sourceCode] ?? 0);
+                    $akpBalance = (float)($balances[$akpCode][$targetCode] ?? 0);
+                    if (abs($akaBalance) <= $tolerance && abs($akpBalance) <= $tolerance) continue;
+
+                    $difference = $akaBalance - $akpBalance;
+                    $isBalanced = abs($difference) <= $tolerance;
+                    if ($isBalanced) {
+                        $balancedCount++;
+                    } else {
+                        $differenceCount++;
+                        $totalAbsoluteDifference += abs($difference);
+                    }
+                    $pairs[] = [
+                        'kantor_sumber_kode' => $sourceCode,
+                        'kantor_sumber' => $offices[$sourceIndex],
+                        'kantor_lawan_kode' => $targetCode,
+                        'kantor_lawan' => $offices[$targetIndex],
+                        'aka_kode' => $akaCode,
+                        'aka_nama' => $accountNames[$akaCode] ?? ('AKA ' . $offices[$targetIndex]),
+                        'aka_saldo' => $akaBalance,
+                        'akp_kode' => $akpCode,
+                        'akp_nama' => $accountNames[$akpCode] ?? ('AKP ' . $offices[$sourceIndex]),
+                        'akp_saldo' => $akpBalance,
+                        'selisih' => $difference,
+                        'status' => $isBalanced ? 'SEIMBANG' : 'PERLU CEK',
+                    ];
+                }
+            }
+
+            usort($pairs, static function (array $a, array $b): int {
+                $differenceOrder = abs((float)$b['selisih']) <=> abs((float)$a['selisih']);
+                if ($differenceOrder !== 0) return $differenceOrder;
+                return [$a['kantor_sumber_kode'], $a['kantor_lawan_kode']]
+                    <=> [$b['kantor_sumber_kode'], $b['kantor_lawan_kode']];
+            });
+
+            sendResponse(200, 'Berhasil memeriksa pasangan saldo AK/AKP konsolidasi.', [
+                'tanggal' => $tanggal,
+                'toleransi' => $tolerance,
+                'ringkasan' => [
+                    'pasangan_aktif' => count($pairs),
+                    'seimbang' => $balancedCount,
+                    'perlu_cek' => $differenceCount,
+                    'total_selisih_absolut' => $totalAbsoluteDifference,
+                ],
+                'pasangan' => $pairs,
+            ]);
+        } catch (Throwable $e) {
+            error_log('Gagal memeriksa pasangan AK/AKP konsolidasi: ' . $e->getMessage());
+            sendResponse(500, 'Gagal memeriksa pasangan saldo AK/AKP konsolidasi.', null);
+        }
+    }
+
     /**
      * =================================================================
      * 4. ENDPOINT: API LABA RUGI PIVOT (Kode 4, 5)

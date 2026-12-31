@@ -32,6 +32,9 @@ switch ($method) {
             // Menampilkan matrix 000-028 + Konsolidasi
             $controller->apiGetNeraca($input);
         } 
+        elseif ($type === 'lap_neraca_ak_akp_check') {
+            $controller->apiGetAkAkpConsolidationCheck($input);
+        }
         elseif ($type === 'default_acc_history_date') {
             $controller->apiGetDefaultAccHistoryDate();
         }
